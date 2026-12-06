@@ -108,19 +108,35 @@ type result struct {
 	omitted int
 }
 
-// generate scans the repo, applies its policy and writes the page.
+// part is one source and what its scanner found, placed in the repo.
+type part struct {
+	src     lang.Source
+	scan    facts.Scan
+	scanned bool
+	// command and report, when set, replace the language's coverage command.
+	command []string
+	report  string
+}
+
+// generate scans the repo's sources, applies its policy and writes the page.
 func generate(o options, stderr io.Writer, now func() time.Time) (result, error) {
-	l, err := pickLanguage(o.root, o.lang)
+	pol, written, err := policy.Load(o.root)
 	if err != nil {
 		return result{}, err
 	}
-	scan, err := l.Scan(o.root)
+	parts, chosen, err := pickSources(o, pol)
 	if err != nil {
 		return result{}, err
 	}
-	pol, err := loadPolicy(o.root, scan)
+	scan, err := scanAll(o.root, parts, chosen)
 	if err != nil {
 		return result{}, err
+	}
+	if !written {
+		pol = policy.Default(scan)
+		if err := policy.Write(o.root, pol); err != nil {
+			return result{}, err
+		}
 	}
 	found := len(scan.Modules)
 	scan, ranks, err := pol.Ranked(pol.OmitFrom(scan))
@@ -134,7 +150,7 @@ func generate(o options, stderr io.Writer, now func() time.Time) (result, error)
 	for _, n := range scan.Notes {
 		fmt.Fprintln(stderr, "umlv: note:", n)
 	}
-	scores, coverageAt := coverage(o, l, pol, scan, stderr)
+	scores, coverageAt := coverage(o, parts, stderr)
 	p := page.Build(scan, scores, page.Options{
 		Repo: filepath.Base(o.root), ScannedAt: now().UTC().Format(time.RFC3339), CoverageAt: coverageAt,
 		EditorPrefix: pol.EditorPrefix(o.root), Libraries: pol.Libraries, Bands: metrics.Bands,
@@ -144,47 +160,161 @@ func generate(o options, stderr io.Writer, now func() time.Time) (result, error)
 	return result{page: p, out: out, omitted: found - len(scan.Modules)}, err
 }
 
-// coverage returns the scores, and when their report was written: from a
-// fresh test run with --metrics, else from the last report on disk.
-// Problems only warn; the lamps stay unlit. When --metrics could not start
-// the tests, the report on disk is not read: it is older than the request.
-func coverage(o options, l lang.Language, pol policy.Policy, scan facts.Scan, stderr io.Writer) (facts.Scores, string) {
-	c := coverageCommand(l, pol, o.root)
-	if o.metrics && !runTests(o.root, c, stderr) {
-		fmt.Fprintln(stderr, "umlv:", l.CoverageHint)
-		return facts.Scores{}, ""
-	}
-	cov, at, err := readReport(o.root, l, c, scan)
-	if err != nil {
-		if o.metrics {
-			fmt.Fprintf(stderr, "umlv: %v. %s\n", err, l.CoverageHint)
+// pickSources says what to scan: the one language --lang names, else the
+// sources the policy lists, else whatever the repo's marker files show.
+// chosen is whether a person picked them, so that none may be skipped. The
+// policy's [coverage] replaces the first source's command, as it did when
+// there was only one.
+func pickSources(o options, pol policy.Policy) (parts []part, chosen bool, err error) {
+	switch {
+	case o.lang != "":
+		l, err := lang.ByName(o.lang, languages)
+		if err != nil {
+			return nil, true, usageError{err.Error()}
 		}
-		return facts.Scores{}, ""
+		parts, chosen = []part{{src: lang.Source{Lang: l}}}, true
+	case len(pol.Sources) > 0:
+		if parts, err = listed(o.root, pol.Sources); err != nil {
+			return nil, true, fmt.Errorf("%s: sources: %w", policy.File, err)
+		}
+		chosen = true
+	default:
+		if parts, err = detected(o.root); err != nil {
+			return nil, false, err
+		}
 	}
-	return metrics.Score(scan, &cov), at
+	if first := &parts[0]; len(first.command) == 0 && first.report == "" {
+		first.command, first.report = pol.Coverage.Command, pol.Coverage.Report
+	}
+	return parts, chosen, nil
 }
 
-// coverageCommand is the language's command, with the policy's overrides.
-func coverageCommand(l lang.Language, pol policy.Policy, root string) metrics.Command {
-	c := l.Coverage(root)
-	if len(pol.Coverage.Command) > 0 {
-		c.Args = pol.Coverage.Command
+// listed turns the policy's sources into parts: each needs a language umlv
+// knows and a folder that exists.
+func listed(root string, sources []policy.Source) ([]part, error) {
+	var parts []part
+	for _, s := range sources {
+		l, err := lang.ByName(s.Lang, languages)
+		if err != nil {
+			return nil, err
+		}
+		if st, err := os.Stat(filepath.Join(root, filepath.FromSlash(s.Root))); err != nil || !st.IsDir() {
+			return nil, fmt.Errorf("%q is not a folder in this repo", s.Root)
+		}
+		parts = append(parts, part{src: lang.Source{Lang: l, Root: s.Root}, command: s.Command, report: s.Report})
 	}
-	if pol.Coverage.Report != "" {
-		c.Report = pol.Coverage.Report
+	return parts, nil
+}
+
+// detected is a part for each source the repo's marker files show.
+func detected(root string) ([]part, error) {
+	found, err := lang.Sources(root, languages)
+	if err != nil {
+		return nil, fmt.Errorf("%w; pass --lang to choose one", err)
+	}
+	var parts []part
+	for _, src := range found {
+		parts = append(parts, part{src: src})
+	}
+	return parts, nil
+}
+
+// scanAll scans every source into its part and returns them merged. The
+// first source must scan, and so must every source a person chose; another
+// that umlv found by itself and cannot scan, for want of its toolchain say,
+// is left out with a note, as the repo's main language still makes a page.
+func scanAll(root string, parts []part, chosen bool) (facts.Scan, error) {
+	var scans []facts.Scan
+	var skipped []string
+	for i := range parts {
+		scan, err := parts[i].src.Scan(root)
+		if err != nil && (chosen || i == 0) {
+			return facts.Scan{}, err
+		}
+		if err != nil {
+			skipped = append(skipped, fmt.Sprintf("Left out %s: %s.", parts[i].src.Label(), explain(err)))
+			continue
+		}
+		parts[i].scan, parts[i].scanned = scan, true
+		scans = append(scans, scan)
+	}
+	merged := lang.Merge(scans)
+	if len(skipped) > 0 {
+		merged.Notes = append(append([]string{}, merged.Notes...), skipped...)
+	}
+	return merged, nil
+}
+
+// coverage returns the scores, and when the oldest report behind them was
+// written. Each source is measured by itself: from a fresh test run with
+// --metrics, else from its last report on disk. Problems only warn, and
+// that source's lamps stay unlit.
+func coverage(o options, parts []part, stderr io.Writer) (facts.Scores, string) {
+	scores, oldest := facts.Scores{}, ""
+	for _, p := range parts {
+		cov, at, ok := metrics.Coverage{}, "", false
+		if p.scanned {
+			cov, at, ok = measure(o, p, stderr)
+		}
+		if !ok {
+			continue
+		}
+		for id, s := range metrics.Score(p.scan, &cov) {
+			scores[id] = s
+		}
+		if oldest == "" || at < oldest {
+			oldest = at
+		}
+	}
+	return scores, oldest
+}
+
+// measure reads one source's coverage, running its tests first with
+// --metrics. When --metrics could not start the tests, the report on disk
+// is not read: it is older than the request.
+func measure(o options, p part, stderr io.Writer) (metrics.Coverage, string, bool) {
+	dir := filepath.Join(o.root, filepath.FromSlash(p.src.Root))
+	c := coverageCommand(p, dir)
+	if o.metrics && !runTests(dir, p.src, c, stderr) {
+		fmt.Fprintln(stderr, "umlv:", p.src.Lang.CoverageHint)
+		return metrics.Coverage{}, "", false
+	}
+	cov, at, err := readReport(dir, p.src.Lang, c, p.scan)
+	if err != nil {
+		if o.metrics {
+			fmt.Fprintf(stderr, "umlv: %v. %s\n", err, p.src.Lang.CoverageHint)
+		}
+		return metrics.Coverage{}, "", false
+	}
+	return p.src.Placed(cov), at, true
+}
+
+// coverageCommand is the language's command for the source in dir, with the
+// policy's overrides.
+func coverageCommand(p part, dir string) metrics.Command {
+	c := p.src.Lang.Coverage(dir)
+	if len(p.command) > 0 {
+		c.Args = p.command
+	}
+	if p.report != "" {
+		c.Report = p.report
 	}
 	return c
 }
 
-// runTests runs the coverage command and reports whether it ran, even to a
-// failing exit. It warns when it did not start.
-func runTests(root string, c metrics.Command, stderr io.Writer) bool {
+// runTests runs the source's coverage command in dir and reports whether it
+// ran, even to a failing exit. It warns when it did not start.
+func runTests(dir string, src lang.Source, c metrics.Command, stderr io.Writer) bool {
 	if len(c.Args) == 0 {
-		fmt.Fprintln(stderr, "umlv: no known way to run this repo's tests; set [coverage] in .umlv/policy.toml")
+		fmt.Fprintf(stderr, "umlv: no known way to run the %s tests; set a coverage command in %s\n", src.Label(), policy.File)
 		return false
 	}
-	fmt.Fprintln(stderr, "umlv: running", strings.Join(c.Args, " "))
-	err := metrics.Run(root, c, stderr)
+	where := ""
+	if src.Root != "" {
+		where = " in " + src.Root
+	}
+	fmt.Fprintf(stderr, "umlv: running %s%s\n", strings.Join(c.Args, " "), where)
+	err := metrics.Run(dir, c, stderr)
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
 		fmt.Fprintf(stderr, "umlv: tests exited with code %d; using whatever report they wrote\n", exit.ExitCode())
@@ -210,31 +340,6 @@ func readReport(root string, l lang.Language, c metrics.Command, scan facts.Scan
 		return metrics.Coverage{}, "", fmt.Errorf("could not read the coverage report: %w", err)
 	}
 	return cov, st.ModTime().UTC().Format(time.RFC3339), nil
-}
-
-func pickLanguage(root, name string) (lang.Language, error) {
-	if name != "" {
-		l, err := lang.ByName(name, languages)
-		if err != nil {
-			return l, usageError{err.Error()}
-		}
-		return l, nil
-	}
-	l, err := lang.Detect(root, languages)
-	if err != nil {
-		return l, fmt.Errorf("%w; pass --lang to choose one", err)
-	}
-	return l, nil
-}
-
-// loadPolicy reads the repo's policy, writing the default on a first scan.
-func loadPolicy(root string, scan facts.Scan) (policy.Policy, error) {
-	p, ok, err := policy.Load(root)
-	if err != nil || ok {
-		return p, err
-	}
-	p = policy.Default(scan)
-	return p, policy.Write(root, p)
 }
 
 var installHints = map[string]string{

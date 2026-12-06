@@ -21,7 +21,9 @@ umlv --metrics --no-open <repo>   # also runs the repo's tests with coverage: ca
 - Stdout is one summary line: how many modules, and how many of each grade. When imports break the
   policy's dependency rule, a line on stderr says how many.
 - It writes only inside `<repo>/.umlv/` and does not git-ignore it. Keep it out of commits.
-- A repo with several languages is read as the first of Go, Python, TypeScript; `--lang` picks another.
+- A repo with several languages is scanned as one: every language with a marker file at the top,
+  plus other languages found in sub-folders (Go with a `web/package.json` also scans `web` as
+  TypeScript). `--lang` scans just that one from the top. `--metrics` runs each language's tests.
 - Exit 1 means it stopped (read stderr: a missing tool, an unreadable policy); exit 2 means bad flags.
 
 ## data.json
@@ -29,6 +31,7 @@ umlv --metrics --no-open <repo>   # also runs the repo's tests with coverage: ca
 | Field | Meaning |
 |---|---|
 | `modules[].id` | What imports point at: a repo-relative file path (TypeScript, Python), or a Go import path |
+| `modules[].lang` | `go`, `typescript` or `python` |
 | `modules[].tree` | Array: the module's place in the folder tree, ending with its own name, e.g. `["cart","basket"]` for `src/cart/basket.ts`. Not the file path |
 | `modules[].source` | Repo-relative file, or directory for a Go package |
 | `modules[].grade` | `green`, `amber`, `red`, or `unlit` (not measured) |

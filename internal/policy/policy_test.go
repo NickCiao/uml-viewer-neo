@@ -401,3 +401,41 @@ func TestTheDefaultPolicyShowsHowToSetLevelsButSetsNone(t *testing.T) {
 		t.Fatalf("levels = %v, err = %v", p.Levels, err)
 	}
 }
+
+func TestLoadReadsSourcesAndTidiesTheirRoots(t *testing.T) {
+	root := t.TempDir()
+	os.MkdirAll(filepath.Join(root, ".umlv"), 0o755)
+	write := func(text string) { os.WriteFile(filepath.Join(root, File), []byte(text), 0o644) }
+	write("[[sources]]\nlang = \"go\"\nroot = \".\"\n" +
+		"[[sources]]\nlang = \"typescript\"\nroot = \"./web/\"\ncommand = [\"npm\", \"run\", \"cover\"]\nreport = \"cov/final.json\"\n")
+	p, _, err := Load(root)
+	want := []Source{{Lang: "go"}, {Lang: "typescript", Root: "web", Command: []string{"npm", "run", "cover"}, Report: "cov/final.json"}}
+	if err != nil || !reflect.DeepEqual(p.Sources, want) {
+		t.Fatalf("sources = %+v, err = %v", p.Sources, err)
+	}
+	for _, bad := range []string{
+		"[[sources]]\nroot = \"web\"\n",                         // no language
+		"[[sources]]\nlang = \"go\"\nroot = \"../elsewhere\"\n", // outside the repo
+		"[[sources]]\nlang = \"go\"\nroot = \"web/../..\"\n",
+		"[[sources]]\nlang = \"go\"\nroot = \"/etc\"\n",
+	} {
+		write(bad)
+		if _, _, err := Load(root); err == nil || !strings.Contains(err.Error(), "each of sources needs a lang, and a root inside the repo") {
+			t.Fatalf("%q: err = %v", bad, err)
+		}
+	}
+}
+
+func TestTheDefaultPolicyShowsHowToListSourcesButListsNone(t *testing.T) {
+	root := t.TempDir()
+	if err := Write(root, Policy{Editor: "vscode"}); err != nil {
+		t.Fatal(err)
+	}
+	text, _ := os.ReadFile(filepath.Join(root, File))
+	if !strings.Contains(string(text), "# [[sources]]\n# lang = \"go\"\n") {
+		t.Fatalf("written policy:\n%s", text)
+	}
+	if p, _, err := Load(root); err != nil || p.Sources != nil {
+		t.Fatalf("sources = %v, err = %v", p.Sources, err)
+	}
+}

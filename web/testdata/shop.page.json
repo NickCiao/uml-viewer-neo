@@ -12,6 +12,7 @@
   "modules": [
     {
       "id": "src/cart/basket.ts",
+      "lang": "typescript",
       "tree": [
         "cart",
         "basket"
@@ -49,6 +50,7 @@
     },
     {
       "id": "src/cart/index.ts",
+      "lang": "typescript",
       "tree": [
         "cart"
       ],
@@ -63,6 +65,7 @@
     },
     {
       "id": "src/checkout.ts",
+      "lang": "typescript",
       "tree": [
         "checkout"
       ],
@@ -103,6 +106,7 @@
     },
     {
       "id": "src/index.ts",
+      "lang": "typescript",
       "tree": [
         "shop"
       ],
@@ -117,6 +121,7 @@
     },
     {
       "id": "src/pricing.ts",
+      "lang": "typescript",
       "tree": [
         "pricing"
       ],
