@@ -56,16 +56,14 @@ export function renderDiagram(view, pos, ui) {
       .filter(Boolean).join(' ');
     const cy = G.padY + G.line / 2;
     const tx = G.padX + G.lamp + G.gap;
-    const usedBy = badgeText(b.usedBy.on.length, b.usedBy.off.length);
-    const uses = badgeText(b.uses.on.length, b.uses.off.length);
+    const usedBy = badge(b.usedBy, 'used by', p.w - 4, -9);
+    const uses = badge(b.uses, 'uses', p.w - 4, p.h + 14);
     return `<g class="${cls}" data-key="${esc(b.key)}" transform="translate(${p.x},${p.y})">` +
       `<rect width="${p.w}" height="${p.h}" rx="2"/>` +
       `<circle class="lamp lamp-${b.grade}" cx="${G.padX + G.lamp / 2}" cy="${cy}" r="${G.lamp / 2}"><title>${esc(lampText(b))}</title></circle>` +
       `<text class="name" x="${tx}" y="${cy + 4.5}"><title>${esc(b.name)}</title>${esc(b.label)}</text>` +
       (b.detail ? `<text class="detail" x="${tx}" y="${cy + G.line + 4}">${esc(b.detail)}</text>` : '') +
-      (usedBy ? `<text class="badge" x="${p.w - 4}" y="-9" text-anchor="end"><title>${esc('used by: ' + partnerNames(b.usedBy))}</title>${usedBy}</text>` : '') +
-      (uses ? `<text class="badge" x="${p.w - 4}" y="${p.h + 14}" text-anchor="end"><title>${esc('uses: ' + partnerNames(b.uses))}</title>${uses}</text>` : '') +
-      '</g>';
+      usedBy + uses + '</g>';
   }).join('');
 
   const libs = view.libraries.map((l) => {
@@ -103,8 +101,21 @@ function lampText(b) {
   return `Grade: ${b.grade} (μ + σ = ${fmt(b.stats.mu + b.stats.sigma)})`;
 }
 
+// A badge counts a box's partners on one side. When an import to or from
+// one of them breaks the dependency rule it is marked ✗ and red, which is
+// the only sign of it while the partner is outside this folder or the arrows
+// are off; hovering names the partners, the offending ones marked.
+function badge(side, what, x, y) {
+  const text = badgeText(side.on.length, side.off.length);
+  if (!text) return '';
+  const bad = side.bad.length > 0;
+  return `<text class="badge${bad ? ' bad' : ''}" x="${x}" y="${y}" text-anchor="end">` +
+    `<title>${esc(`${what}: ${partnerNames(side)}`)}</title>${bad ? '✗ ' : ''}${text}</text>`;
+}
+
 function partnerNames(side) {
-  return [...side.on.map(displayName), ...side.off.map((k) => `${k} (outside)`)].join(', ');
+  const mark = (k) => (side.bad.includes(k) ? ' ✗' : '');
+  return [...side.on.map((k) => displayName(k) + mark(k)), ...side.off.map((k) => `${k} (outside)${mark(k)}`)].join(', ');
 }
 
 // A timestamp as the viewer's local YYYY-MM-DD HH:MM, with the exact ISO string on hover.
@@ -126,9 +137,9 @@ export function renderHeader(page, view, notice, ui) {
     : '<span><span class="lamp-dot lamp-unlit"></span>not measured: run <code>umlv --metrics</code></span>';
   const times = `<span class="label">scanned</span> ${stamp(page.scannedAt)} · <span class="label">coverage</span> ` +
     (page.coverageAt ? stamp(page.coverageAt) : 'none yet');
-  // With levels in the policy, the legend also counts the arrows here that break them.
+  // With levels in the policy, the legend also counts the imports that break them, repo-wide.
   const rule = view.levels
-    ? `<span>${BAD_MARK} ${view.breaks} break${view.breaks === 1 ? 's' : ''} ${RULE}</span>` : '';
+    ? `<span>${BAD_MARK} ${view.breaks} import${view.breaks === 1 ? ' breaks' : 's break'} ${RULE}</span>` : '';
   return `<nav class="crumbs">${crumbs}</nav>` +
     `<div class="legend">${legend}<span>→ imports</span>${rule}` +
     '<span><b>3+2</b> partners: used by above, uses below; +n outside this folder</span>' +
@@ -160,7 +171,8 @@ const statsLine = (s) => `<p class="stats">CRAP mean ${fmt(s.mu)} · spread ${fm
 // labelled "This module" to keep it apart from the folder's.
 function moduleSection(page, m, title) {
   let html = `<a class="path" href="${link(page, m.source)}">${esc(m.source || '.')}</a>`;
-  if (m.level) html += `<p class="stats">Level ${m.level} of ${page.levels}, counted from the outside in</p>`;
+  // On a box that is also a folder the level is the module's own; the folder can span several.
+  if (m.level) html += `<p class="stats">${title === 'This module' ? 'This module\'s level: ' : 'Level '}${m.level} of ${page.levels}, counted from the outside in</p>`;
   if (m.grade === 'unlit') return html + `<p>${title}: not measured</p>`;
   if (!m.stats) return html + `<p>${title}: ${m.grade} (no functions to score)</p>`;
   const band = (page.bands || {})[m.grade] || '';
@@ -203,7 +215,7 @@ function folderSection(page, b) {
 // marked on both of its ends.
 function partners(title, side) {
   if (side.on.length + side.off.length === 0) return '';
-  const bad = (k) => (side.bad.includes(k) ? ` <span class="bad">✗ breaks ${RULE}</span>` : '');
+  const bad = (k) => (side.bad.includes(k) ? ` <span class="bad"><span class="x">✗</span> breaks ${RULE}</span>` : '');
   const items = side.on.map((k) => `<li>${esc(displayName(k))}${bad(k)}</li>`).join('') +
     side.off.map((k) => `<li class="off">${esc(k)} (outside)${bad(k)}</li>`).join('');
   return `<h3>${title}</h3><ul>${items}</ul>`;

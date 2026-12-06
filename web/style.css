@@ -47,7 +47,10 @@ code { color: var(--cream); }
 .head-hi { fill: var(--cream); }
 .head-bad { fill: var(--lamp-red); }
 .bad-mark { vertical-align: 0; }
-#card .bad { font-size: 12px; color: var(--lamp-red); }
+.badge.bad { fill: var(--lamp-red); }
+/* The words stay in a text colour that passes AA; the red is the mark's. */
+#card .bad { font-size: 12px; color: var(--cream-dim); }
+#card .bad .x { color: var(--lamp-red); }
 
 .lamp { vector-effect: non-scaling-stroke; }
 .lamp-green { fill: var(--lamp-green); }

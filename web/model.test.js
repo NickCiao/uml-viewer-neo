@@ -102,8 +102,46 @@ test('an import that breaks the dependency rule marks its arrow and the boxes at
   assert.deepEqual(box(view, 'cart').usedBy.bad, ['pricing']);
   assert.deepEqual(box(view, 'checkout').uses.bad, []);
   assert.deepEqual([view.levels, view.breaks], [3, 1]);
-  // inside cart/ the arrow is off screen, so only the box says so
-  assert.equal(viewAt(page, ['cart']).breaks, 0);
+  // inside cart/ the arrow is off screen, but the legend's count is the whole repo's
+  assert.equal(viewAt(page, ['cart']).breaks, 1);
+});
+
+// orders/ holds a (level 2) and b (level 1); deep under shared/ sits x (level 1); a also uses a library.
+// a's imports of b and x break the rule; its import of c, in its own level, does not.
+const ruled = { levels: 2, libraries: [{ id: 'lib:zod', name: 'zod' }], modules: [
+  { id: 'o/a', tree: ['orders', 'a'], grade: 'unlit', level: 2, uses: ['lib:zod', 'o/b', 'o/c', 's/x'], breaks: ['o/b', 's/x'], functions: [] },
+  { id: 'o/b', tree: ['orders', 'b'], grade: 'unlit', level: 1, uses: [], functions: [] },
+  { id: 'o/c', tree: ['orders', 'c'], grade: 'unlit', level: 2, uses: [], functions: [] },
+  { id: 's/x', tree: ['shared', 'deep', 'x'], grade: 'unlit', level: 1, uses: [], functions: [] }] };
+
+test('only the imports that break the rule are marked: not a module\'s other imports, and never a library', () => {
+  const view = viewAt(ruled, ['orders']);
+  const arrow = (to) => view.arrows.find((a) => a.from === 'orders/a' && a.to === to);
+  assert.equal(arrow('orders/b').breaks, true); // marked below the top level too
+  assert.equal(arrow('orders/c').breaks, undefined);
+  assert.equal(arrow('lib:zod').breaks, undefined);
+  assert.deepEqual(arrow('lib:zod').imports, [{ from: 'a', to: 'zod' }]);
+  assert.deepEqual(box(view, 'orders/a').uses.bad, ['orders/b', 'shared']);
+  assert.deepEqual(box(view, 'orders/c').usedBy.bad, []);
+});
+
+test('a break to or from outside this folder marks the partner by the name it is listed under', () => {
+  const a = box(viewAt(ruled, ['orders']), 'orders/a');
+  assert.deepEqual(a.uses.off, ['shared']);
+  assert.ok(a.uses.bad.includes('shared'));
+  const x = box(viewAt(ruled, ['shared']), 'shared/deep');
+  assert.deepEqual(x.usedBy, { on: [], off: ['orders'], bad: ['orders'] });
+});
+
+test('a folder box counts the breaks hidden inside it, and the legend counts imports, not arrows', () => {
+  const top = viewAt(ruled, []);
+  assert.equal(box(top, 'orders').hidden, 1); // a → b, both inside orders/
+  assert.equal(box(top, 'orders').detail, '3 modules · 0 measured · ✗ 1 rule break inside');
+  assert.equal(box(top, 'shared').hidden, 0);
+  assert.equal(box(top, 'shared').detail, '1 module · 0 measured');
+  assert.equal(top.breaks, 2); // two imports, though only orders/ → shared/ is an arrow here
+  assert.equal(top.arrows.filter((x) => x.breaks).length, 1);
+  assert.equal(viewAt(ruled, ['orders']).breaks, 2);
 });
 
 test('a page without levels has no rule to break, and breaking imports lead an arrow\'s list', () => {

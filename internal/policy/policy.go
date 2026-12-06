@@ -21,14 +21,37 @@ import (
 const File = ".umlv/policy.toml"
 
 type Policy struct {
-	Libraries []string   `toml:"libraries"`
-	Omit      []string   `toml:"omit"`
-	Levels    [][]string `toml:"levels"`
-	Editor    string     `toml:"editor"`
+	Libraries []string `toml:"libraries"`
+	Omit      []string `toml:"omit"`
+	Levels    []Level  `toml:"levels"`
+	Editor    string   `toml:"editor"`
 	Coverage  struct {
 		Command []string `toml:"command"`
 		Report  string   `toml:"report"`
 	} `toml:"coverage"`
+}
+
+// Level is one level of the dependency rule: the folders or modules in it.
+type Level []string
+
+var errLevels = errors.New(`levels must be a list of lists of names, such as [["cmd"], ["app", "web"], ["domain"]]`)
+
+// UnmarshalTOML reads one level, so that a flat list of names, the likeliest
+// slip, gets an answer a person can act on.
+func (l *Level) UnmarshalTOML(v any) error {
+	names, ok := v.([]any)
+	if !ok {
+		return errLevels
+	}
+	*l = Level{}
+	for _, n := range names {
+		name, ok := n.(string)
+		if !ok {
+			return errLevels
+		}
+		*l = append(*l, name)
+	}
+	return nil
 }
 
 // Default is the policy written on a repo's first scan.
@@ -113,35 +136,60 @@ func Load(root string) (p Policy, ok bool, err error) {
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
 		return Policy{}, false, nil
 	}
-	if _, err := toml.DecodeFile(path, &p); err != nil {
+	meta, err := toml.DecodeFile(path, &p)
+	if err != nil {
 		var perr toml.ParseError
 		if errors.As(err, &perr) {
 			return Policy{}, true, fmt.Errorf("%s:%d: %s", path, perr.Position.Line, perr.Message)
 		}
 		return Policy{}, true, fmt.Errorf("%s: %w", path, err)
 	}
-	if p.Editor == "" {
-		p.Editor = "vscode"
+	if unknown := meta.Undecoded(); len(unknown) > 0 {
+		// a typo, or a key that landed below a [table] header and so inside that table
+		return Policy{}, true, fmt.Errorf("%s: unknown key %q; a key written below a [table] header belongs to that table", path, unknown[0].String())
 	}
-	if p.Editor != "vscode" && p.Editor != "cursor" {
-		return Policy{}, true, fmt.Errorf("%s: editor must be \"vscode\" or \"cursor\", not %q", path, p.Editor)
-	}
-	if twice := repeated(p.Levels); twice != "" {
-		return Policy{}, true, fmt.Errorf("%s: levels names %q twice; a folder or module belongs to one level", path, twice)
+	if err := p.check(); err != nil {
+		return Policy{}, true, fmt.Errorf("%s: %w", path, err)
 	}
 	return p, true, nil
 }
 
-// repeated is the first name that levels lists more than once, however it is
-// written, or "".
-func repeated(levels [][]string) string {
-	seen := map[string]bool{}
+// check fills in what the file left out and rejects what umlv cannot use.
+func (p *Policy) check() error {
+	if p.Editor == "" {
+		p.Editor = "vscode"
+	}
+	if p.Editor != "vscode" && p.Editor != "cursor" {
+		return fmt.Errorf("editor must be \"vscode\" or \"cursor\", not %q", p.Editor)
+	}
+	p.Levels = filled(p.Levels)
+	if twice := repeated(p.Levels); twice != "" {
+		return fmt.Errorf("levels names %q in two levels; a folder or module belongs to one", twice)
+	}
+	return nil
+}
+
+// filled is levels without the empty ones, which would only shift the count.
+func filled(levels []Level) []Level {
+	var out []Level
 	for _, level := range levels {
+		if len(entries(level)) > 0 {
+			out = append(out, level)
+		}
+	}
+	return out
+}
+
+// repeated is the first name that two different levels list, however it is
+// written, or "".
+func repeated(levels []Level) string {
+	seen := map[string]int{}
+	for i, level := range levels {
 		for _, e := range entries(level) {
-			if seen[e.path] {
+			if at, ok := seen[e.path]; ok && at != i {
 				return e.raw
 			}
-			seen[e.path] = true
+			seen[e.path] = i
 		}
 	}
 	return ""
@@ -164,7 +212,8 @@ func (p Policy) OmitFrom(scan facts.Scan) facts.Scan {
 	drop := make([]bool, len(scan.Modules))
 	var unmatched []string
 	for _, e := range list {
-		path, found := reading(scan.Modules, e), false
+		path, _ := reading(scan.Modules, e)
+		found := false
 		for i, m := range scan.Modules {
 			if within(path(m), e.path) {
 				drop[i], found = true, true
@@ -188,34 +237,110 @@ func (p Policy) OmitFrom(scan facts.Scan) facts.Scan {
 	return scan
 }
 
-// Ranked gives every module the levels list covers its level, 1 for the
-// first, outermost one, keyed by module ID. The most specific entry wins, so
-// "internal/policy" can sit in another level than "internal". The scan it
-// returns has a note for each entry that matched nothing.
-func (p Policy) Ranked(scan facts.Scan) (facts.Scan, map[string]int) {
-	ranks, depth := map[string]int{}, map[string]int{}
-	notes := append([]string{}, scan.Notes...)
-	for i, level := range p.Levels {
-		for _, e := range entries(level) {
-			path, found := reading(scan.Modules, e), false
-			for _, m := range scan.Modules {
-				if !within(path(m), e.path) {
-					continue
-				}
-				found = true
-				if len(e.path) > depth[m.ID] {
-					ranks[m.ID], depth[m.ID] = i+1, len(e.path)
-				}
-			}
-			if !found {
-				notes = append(notes, fmt.Sprintf("Nothing matches %q under levels in %s.", e.raw, File))
-			}
+// cover is one name in the levels and the modules it covers, by their index
+// in the scan. byPlace is whether the name was read as the page names a box
+// rather than as a path in the repo, and depth how many folders deep it is.
+type cover struct {
+	level   int
+	raw     string
+	modules []int
+	byPlace bool
+	depth   int
+}
+
+// closer is whether c covers a module more closely than d: it covers fewer
+// modules, or as many from deeper down the same tree, as "internal/cart"
+// does beside an "internal" that holds nothing else.
+func (c cover) closer(d cover) bool {
+	if len(c.modules) != len(d.modules) {
+		return len(c.modules) < len(d.modules)
+	}
+	return c.byPlace == d.byPlace && c.depth > d.depth
+}
+
+// Ranked gives every module the levels cover its level, 1 for the first,
+// outermost one, keyed by module ID. When several names cover a module, the
+// closest wins, so "internal/policy" can sit in another level than
+// "internal" whichever way each is spelt. Two names in different levels
+// that cover a module equally closely, as two spellings of one folder do,
+// are an error. The scan it returns has a note for each name
+// that matched nothing, and one saying how many modules no level covers.
+func (p Policy) Ranked(scan facts.Scan) (facts.Scan, map[string]int, error) {
+	covers, notes := p.covers(scan)
+	over := make([][]cover, len(scan.Modules))
+	for _, c := range covers {
+		for _, i := range c.modules {
+			over[i] = append(over[i], c)
 		}
 	}
-	if len(notes) > len(scan.Notes) {
-		scan.Notes = notes
+	ranks := map[string]int{}
+	var unranked []string
+	for i, m := range scan.Modules {
+		if len(over[i]) == 0 {
+			unranked = append(unranked, m.Place())
+			continue
+		}
+		win, err := closest(over[i], m)
+		if err != nil {
+			return scan, nil, err
+		}
+		ranks[m.ID] = win.level
 	}
-	return scan, ranks
+	if len(covers) > 0 && len(unranked) > 0 {
+		notes = append(notes, fmt.Sprintf("Levels in %s cover %d of %d modules; imports to or from the rest are not checked: %s.",
+			File, len(ranks), len(scan.Modules), sample(unranked, 3)))
+	}
+	if len(notes) > 0 {
+		scan.Notes = append(append([]string{}, scan.Notes...), notes...)
+	}
+	return scan, ranks, nil
+}
+
+// covers resolves every name in the levels to the modules it covers, with a
+// note for each that covers none.
+func (p Policy) covers(scan facts.Scan) (covers []cover, notes []string) {
+	for i, level := range p.Levels {
+		for _, e := range entries(level) {
+			path, byPlace := reading(scan.Modules, e)
+			c := cover{level: i + 1, raw: e.raw, byPlace: byPlace, depth: strings.Count(e.path, "/")}
+			for j, m := range scan.Modules {
+				if within(path(m), e.path) {
+					c.modules = append(c.modules, j)
+				}
+			}
+			if len(c.modules) == 0 {
+				notes = append(notes, fmt.Sprintf("Nothing matches %q under levels in %s.", e.raw, File))
+				continue
+			}
+			covers = append(covers, c)
+		}
+	}
+	return covers, notes
+}
+
+// closest is the cover that covers m most closely. Another just as close
+// in a different level leaves m with no one level, which is an error.
+func closest(over []cover, m facts.Module) (cover, error) {
+	win := over[0]
+	for _, c := range over[1:] {
+		if c.closer(win) {
+			win = c
+		}
+	}
+	for _, c := range over {
+		if c.level != win.level && !win.closer(c) {
+			return cover{}, fmt.Errorf("levels: %q and %q cover %s equally closely but are in different levels; name it in one", win.raw, c.raw, m.Place())
+		}
+	}
+	return win, nil
+}
+
+// sample is the first n of names, and how many more there are.
+func sample(names []string, n int) string {
+	if len(names) <= n {
+		return strings.Join(names, ", ")
+	}
+	return fmt.Sprintf("%s and %d more", strings.Join(names[:n], ", "), len(names)-n)
 }
 
 // entry is one folder or module the policy names: as written, and as a path
@@ -234,15 +359,15 @@ func entries(names []string) []entry {
 }
 
 // reading is how e is compared with a module: with its place on the page
-// when some box goes by e's name, else with its path in the repo, so a
-// folder that could be named both ways is not taken twice.
-func reading(modules []facts.Module, e entry) func(facts.Module) string {
+// when some box goes by e's name, which byPlace reports, else with its path
+// in the repo, so a folder that could be named both ways is not taken twice.
+func reading(modules []facts.Module, e entry) (path func(facts.Module) string, byPlace bool) {
 	for _, m := range modules {
 		if within(m.Place(), e.path) {
-			return facts.Module.Place
+			return facts.Module.Place, true
 		}
 	}
-	return facts.Module.Source
+	return facts.Module.Source, false
 }
 
 func within(path, entry string) bool {

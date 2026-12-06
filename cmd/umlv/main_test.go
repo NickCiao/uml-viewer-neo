@@ -181,8 +181,9 @@ func TestSummaryWithNoModulesNamesTheCauseNotMetrics(t *testing.T) {
 func TestLevelsMarkTheImportsThatBreakTheDependencyRule(t *testing.T) {
 	dir := copyShop(t)
 	os.MkdirAll(filepath.Join(dir, ".umlv"), 0o755)
-	// the cart is listed outside the shop that imports it, and one name is a typo
-	os.WriteFile(filepath.Join(dir, ".umlv/policy.toml"), []byte("levels = [[\"internal\"], [\"shop\", \"shpo\"]]\n"), 0o644)
+	policy := func(text string) { os.WriteFile(filepath.Join(dir, ".umlv/policy.toml"), []byte(text), 0o644) }
+	// the cart is listed outside the shop that imports it, with a level between them that is only a typo
+	policy("levels = [[\"internal\"], [\"shpo\"], [\"shop\"]]\n")
 	code, out, errOut, _ := umlv(t, "--no-open", dir)
 	if code != 0 || !strings.Contains(errOut, "umlv: 1 import breaks the dependency rule\n") ||
 		!strings.Contains(errOut, `umlv: note: Nothing matches "shpo" under levels`) {
@@ -193,14 +194,45 @@ func TestLevelsMarkTheImportsThatBreakTheDependencyRule(t *testing.T) {
 	}
 	p := readPage(t, dir)
 	shop := p.Modules[0]
-	if p.Levels != 2 || shop.ID != "github.com/acme/shop" || shop.Level != 2 ||
+	if p.Levels != 3 || shop.ID != "github.com/acme/shop" || shop.Level != 3 ||
 		!reflect.DeepEqual(shop.Breaks, []string{"github.com/acme/shop/internal/cart"}) || p.Modules[1].Level != 1 {
 		t.Fatalf("levels = %d, modules = %+v", p.Levels, p.Modules)
 	}
 	// the right way round, nothing is said
-	os.WriteFile(filepath.Join(dir, ".umlv/policy.toml"), []byte("levels = [[\"shop\"], [\"internal\"]]\n"), 0o644)
-	if _, _, errOut, _ := umlv(t, "--no-open", dir); strings.Contains(errOut, "dependency rule") {
+	policy("levels = [[\"shop\"], [\"internal\"]]\n")
+	if _, _, errOut, _ := umlv(t, "--no-open", dir); strings.Contains(errOut, "dependency rule") || strings.Contains(errOut, "note:") {
 		t.Fatalf("stderr = %s", errOut)
+	}
+}
+
+func TestLevelsAreReadAfterOmitAndCountOnlyWhenTheyRankSomething(t *testing.T) {
+	dir := copyShop(t)
+	os.MkdirAll(filepath.Join(dir, ".umlv"), 0o755)
+	policy := func(text string) { os.WriteFile(filepath.Join(dir, ".umlv/policy.toml"), []byte(text), 0o644) }
+	// an omitted module is no longer there for a level to name
+	policy("omit = [\"internal\"]\nlevels = [[\"internal\"], [\"shop\"]]\n")
+	code, _, errOut, _ := umlv(t, "--no-open", dir)
+	if code != 0 || !strings.Contains(errOut, `Nothing matches "internal" under levels`) || strings.Contains(errOut, "dependency rule") {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	if p := readPage(t, dir); p.Levels != 2 || p.Modules[0].Level != 2 {
+		t.Fatalf("levels = %d, modules = %+v", p.Levels, p.Modules)
+	}
+	// names that rank nothing leave no rule on the page, and a note says no module is covered
+	policy("levels = [[\"cdm\"], [\"intrenal\"]]\n")
+	_, _, errOut, _ = umlv(t, "--no-open", dir)
+	if p := readPage(t, dir); p.Levels != 0 || !strings.Contains(errOut, `Nothing matches "cdm" under levels`) {
+		t.Fatalf("levels = %d: %s", p.Levels, errOut)
+	}
+	// part of the repo ranked: a note says how much is not
+	policy("levels = [[\"shop\"]]\n")
+	if _, _, errOut, _ = umlv(t, "--no-open", dir); !strings.Contains(errOut, "umlv: note: Levels in .umlv/policy.toml cover 1 of 2 modules; imports to or from the rest are not checked: internal/cart.") {
+		t.Fatalf("stderr = %s", errOut)
+	}
+	// two names for one module in two levels stop the run
+	policy("levels = [[\"internal/cart\"], [\"shop\"], [\"./internal/cart/\"]]\n")
+	if code, _, errOut, _ := umlv(t, "--no-open", dir); code != 1 || !strings.Contains(errOut, `policy.toml: levels names "./internal/cart/" in two levels`) {
+		t.Fatalf("exit %d: %s", code, errOut)
 	}
 }
 
@@ -330,6 +362,35 @@ func TestSummaryPointsToTheWarningRatherThanAskingForMetricsAfterMetricsRan(t *t
 	_, out, _, _ := umlv(t, "--metrics", "--no-open", dir)
 	if !strings.Contains(out, "none measured (see the warning above)") || strings.Contains(out, "run with --metrics") {
 		t.Fatalf("--metrics summary = %q", out)
+	}
+}
+
+// The tutorial gives a levels line for examples/bakery and says nothing
+// breaks it; this reads that very line, so the two cannot drift apart.
+func TestTheTutorialsLevelsRankTheWholeExampleAndNothingBreaksThem(t *testing.T) {
+	text, err := os.ReadFile("../../docs/tutorial.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := regexp.MustCompile(`(?m)^    (levels = .*)$`).FindSubmatch(text)
+	if line == nil {
+		t.Fatal("docs/tutorial.md has no levels line")
+	}
+	dir := copyTree(t, "../../examples/bakery", "bakery")
+	os.MkdirAll(filepath.Join(dir, ".umlv"), 0o755)
+	os.WriteFile(filepath.Join(dir, ".umlv/policy.toml"), append(line[1], '\n'), 0o644)
+	code, _, errOut, _ := umlv(t, "--no-open", dir)
+	if code != 0 || strings.Contains(errOut, "note:") || strings.Contains(errOut, "dependency rule") {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	p := readPage(t, dir)
+	levels := map[string]int{}
+	for _, m := range p.Modules {
+		levels[m.ID] = m.Level
+	}
+	want := map[string]int{"bakery/cmd/bakery": 1, "bakery/report": 2, "bakery/orders/cart": 3, "bakery/orders/checkout": 3, "bakery/menu": 4, "bakery/money": 5}
+	if p.Levels != 5 || !reflect.DeepEqual(levels, want) {
+		t.Fatalf("levels = %d, modules = %v", p.Levels, levels)
 	}
 }
 

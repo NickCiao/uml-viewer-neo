@@ -123,7 +123,14 @@ func generate(o options, stderr io.Writer, now func() time.Time) (result, error)
 		return result{}, err
 	}
 	found := len(scan.Modules)
-	scan, ranks := pol.Ranked(pol.OmitFrom(scan))
+	scan, ranks, err := pol.Ranked(pol.OmitFrom(scan))
+	if err != nil {
+		return result{}, fmt.Errorf("%s: %w", policy.File, err)
+	}
+	levels := len(pol.Levels)
+	if len(ranks) == 0 {
+		levels = 0 // no module is in any level, so there is no rule to show
+	}
 	for _, n := range scan.Notes {
 		fmt.Fprintln(stderr, "umlv: note:", n)
 	}
@@ -131,7 +138,7 @@ func generate(o options, stderr io.Writer, now func() time.Time) (result, error)
 	p := page.Build(scan, scores, page.Options{
 		Repo: filepath.Base(o.root), ScannedAt: now().UTC().Format(time.RFC3339), CoverageAt: coverageAt,
 		EditorPrefix: pol.EditorPrefix(o.root), Libraries: pol.Libraries, Bands: metrics.Bands,
-		Levels: len(pol.Levels), Ranks: ranks,
+		Levels: levels, Ranks: ranks,
 	})
 	out, err := write(o.root, p)
 	return result{page: p, out: out, omitted: found - len(scan.Modules)}, err

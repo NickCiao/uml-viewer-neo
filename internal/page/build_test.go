@@ -119,9 +119,13 @@ func TestBuildMarksImportsThatPointToAnOuterLevel(t *testing.T) {
 	if pricing.Level != 3 || !reflect.DeepEqual(pricing.Breaks, []string{"src/cart/basket.ts"}) {
 		t.Fatalf("pricing = %+v", pricing)
 	}
-	// inward, within a level, and to a library are all allowed
+	// inward and to a library are allowed
 	if checkout := find(p, "src/checkout.ts"); checkout.Level != 1 || checkout.Breaks != nil {
 		t.Fatalf("checkout = %+v", checkout)
+	}
+	// so is staying in a level: the shop imports checkout, both in the first
+	if shop := find(p, "src/index.ts"); shop.Level != 1 || !reflect.DeepEqual(shop.Uses, []string{"src/checkout.ts"}) || shop.Breaks != nil {
+		t.Fatalf("shop = %+v", shop)
 	}
 	// an end the policy does not rank is not judged
 	o := shopOptions()
