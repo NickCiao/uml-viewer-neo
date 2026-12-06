@@ -54,7 +54,9 @@ func shopScores() facts.Scores {
 func shopOptions() Options {
 	return Options{Repo: "shop", ScannedAt: "2026-09-30T20:00:00Z", CoverageAt: "2026-09-30T19:59:00Z",
 		EditorPrefix: "vscode://file/repo/", Libraries: []string{"zod"},
-		Bands: map[string]string{"green": "8 or less", "amber": "over 8, up to 12", "red": "over 12"}}
+		Bands: map[string]string{"green": "8 or less", "amber": "over 8, up to 12", "red": "over 12"},
+		// shop and checkout outermost, then cart, then pricing: pricing's import of basket points back out
+		Levels: 3, Ranks: map[string]int{"src/index.ts": 1, "src/checkout.ts": 1, "src/cart/index.ts": 2, "src/cart/basket.ts": 2, "src/pricing.ts": 3}}
 }
 
 func find(p facts.Page, id string) facts.PageModule {
@@ -105,6 +107,32 @@ func TestBuildCarriesScoresAndLeavesUnmeasuredModulesUnlit(t *testing.T) {
 	cart := find(p, "src/cart/index.ts")
 	if cart.Grade != facts.Unlit || cart.Stats != nil {
 		t.Fatalf("cart = %+v", cart)
+	}
+}
+
+func TestBuildMarksImportsThatPointToAnOuterLevel(t *testing.T) {
+	p := Build(shopScan(), shopScores(), shopOptions())
+	if p.Levels != 3 {
+		t.Fatalf("levels = %d", p.Levels)
+	}
+	pricing := find(p, "src/pricing.ts")
+	if pricing.Level != 3 || !reflect.DeepEqual(pricing.Breaks, []string{"src/cart/basket.ts"}) {
+		t.Fatalf("pricing = %+v", pricing)
+	}
+	// inward, within a level, and to a library are all allowed
+	if checkout := find(p, "src/checkout.ts"); checkout.Level != 1 || checkout.Breaks != nil {
+		t.Fatalf("checkout = %+v", checkout)
+	}
+	// an end the policy does not rank is not judged
+	o := shopOptions()
+	delete(o.Ranks, "src/cart/basket.ts")
+	if got := find(Build(shopScan(), shopScores(), o), "src/pricing.ts").Breaks; got != nil {
+		t.Fatalf("unranked target: breaks = %v", got)
+	}
+	o = shopOptions()
+	delete(o.Ranks, "src/pricing.ts")
+	if got := find(Build(shopScan(), shopScores(), o), "src/pricing.ts"); got.Breaks != nil || got.Level != 0 {
+		t.Fatalf("unranked importer: %+v", got)
 	}
 }
 

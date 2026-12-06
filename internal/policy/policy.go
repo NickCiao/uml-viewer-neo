@@ -21,9 +21,10 @@ import (
 const File = ".umlv/policy.toml"
 
 type Policy struct {
-	Libraries []string `toml:"libraries"`
-	Omit      []string `toml:"omit"`
-	Editor    string   `toml:"editor"`
+	Libraries []string   `toml:"libraries"`
+	Omit      []string   `toml:"omit"`
+	Levels    [][]string `toml:"levels"`
+	Editor    string     `toml:"editor"`
 	Coverage  struct {
 		Command []string `toml:"command"`
 		Report  string   `toml:"report"`
@@ -85,6 +86,11 @@ func Write(root string, p Policy) error {
 		"# name, by their path in the repo (\"src/generated\"). Each also covers\n" +
 		"# everything inside it.\n" +
 		"omit = " + list(p.Omit) + "\n\n" +
+		"# The dependency rule. List the levels from the outside in: entry points\n" +
+		"# first, the core last, each a list of folders or modules named as omit\n" +
+		"# names them. An import may point down the list or stay in its level; one\n" +
+		"# that points back up is drawn red and dashed.\n" +
+		"# levels = [[\"cmd\"], [\"app\", \"web\"], [\"domain\"]]\n\n" +
 		"# Editor for source links: \"vscode\" or \"cursor\".\n" +
 		"editor = " + strconv.Quote(p.Editor) + "\n\n" +
 		"# To replace the language's coverage command, uncomment and edit.\n" +
@@ -120,7 +126,25 @@ func Load(root string) (p Policy, ok bool, err error) {
 	if p.Editor != "vscode" && p.Editor != "cursor" {
 		return Policy{}, true, fmt.Errorf("%s: editor must be \"vscode\" or \"cursor\", not %q", path, p.Editor)
 	}
+	if twice := repeated(p.Levels); twice != "" {
+		return Policy{}, true, fmt.Errorf("%s: levels names %q twice; a folder or module belongs to one level", path, twice)
+	}
 	return p, true, nil
+}
+
+// repeated is the first name that levels lists more than once, however it is
+// written, or "".
+func repeated(levels [][]string) string {
+	seen := map[string]bool{}
+	for _, level := range levels {
+		for _, e := range entries(level) {
+			if seen[e.path] {
+				return e.raw
+			}
+			seen[e.path] = true
+		}
+	}
+	return ""
 }
 
 // EditorPrefix is the start of a source link: append a repo-relative path,
@@ -130,24 +154,17 @@ func (p Policy) EditorPrefix(root string) string {
 }
 
 // OmitFrom leaves out the modules the omit list names; an entry also covers
-// what is under it. An entry is read as the page names a box when some box
-// goes by it, else as a path in the repo, so a folder named both ways is not
-// taken twice. Notes say how many were left out and name any entry that
+// what is under it. Notes say how many were left out and name any entry that
 // matched nothing, which is most likely a typo.
 func (p Policy) OmitFrom(scan facts.Scan) facts.Scan {
-	entries := omitEntries(p.Omit)
-	if len(entries) == 0 {
+	list := entries(p.Omit)
+	if len(list) == 0 {
 		return scan
 	}
 	drop := make([]bool, len(scan.Modules))
-	notes := append([]string{}, scan.Notes...)
 	var unmatched []string
-	for _, e := range entries {
-		path := facts.Module.Source
-		if anyWithin(scan.Modules, facts.Module.Place, e.path) {
-			path = facts.Module.Place
-		}
-		found := false
+	for _, e := range list {
+		path, found := reading(scan.Modules, e), false
 		for i, m := range scan.Modules {
 			if within(path(m), e.path) {
 				drop[i], found = true, true
@@ -163,6 +180,7 @@ func (p Policy) OmitFrom(scan facts.Scan) facts.Scan {
 			kept = append(kept, m)
 		}
 	}
+	notes := append([]string{}, scan.Notes...)
 	if n := len(scan.Modules) - len(kept); n > 0 {
 		notes = append(notes, fmt.Sprintf("Left out %d module%s named under omit in %s.", n, plural(n), File))
 	}
@@ -170,28 +188,61 @@ func (p Policy) OmitFrom(scan facts.Scan) facts.Scan {
 	return scan
 }
 
-// omitEntry is one entry of the omit list as written, and as a path without
-// a leading "./" or surrounding slashes.
-type omitEntry struct{ raw, path string }
+// Ranked gives every module the levels list covers its level, 1 for the
+// first, outermost one, keyed by module ID. The most specific entry wins, so
+// "internal/policy" can sit in another level than "internal". The scan it
+// returns has a note for each entry that matched nothing.
+func (p Policy) Ranked(scan facts.Scan) (facts.Scan, map[string]int) {
+	ranks, depth := map[string]int{}, map[string]int{}
+	notes := append([]string{}, scan.Notes...)
+	for i, level := range p.Levels {
+		for _, e := range entries(level) {
+			path, found := reading(scan.Modules, e), false
+			for _, m := range scan.Modules {
+				if !within(path(m), e.path) {
+					continue
+				}
+				found = true
+				if len(e.path) > depth[m.ID] {
+					ranks[m.ID], depth[m.ID] = i+1, len(e.path)
+				}
+			}
+			if !found {
+				notes = append(notes, fmt.Sprintf("Nothing matches %q under levels in %s.", e.raw, File))
+			}
+		}
+	}
+	if len(notes) > len(scan.Notes) {
+		scan.Notes = notes
+	}
+	return scan, ranks
+}
 
-// omitEntries drops empty entries, which would otherwise cover the whole repo.
-func omitEntries(omit []string) []omitEntry {
-	var out []omitEntry
-	for _, raw := range omit {
+// entry is one folder or module the policy names: as written, and as a path
+// without a leading "./" or surrounding slashes.
+type entry struct{ raw, path string }
+
+// entries drops empty names, which would otherwise cover the whole repo.
+func entries(names []string) []entry {
+	var out []entry
+	for _, raw := range names {
 		if path := strings.Trim(strings.TrimPrefix(raw, "./"), "/"); path != "" {
-			out = append(out, omitEntry{raw, path})
+			out = append(out, entry{raw, path})
 		}
 	}
 	return out
 }
 
-func anyWithin(modules []facts.Module, path func(facts.Module) string, entry string) bool {
+// reading is how e is compared with a module: with its place on the page
+// when some box goes by e's name, else with its path in the repo, so a
+// folder that could be named both ways is not taken twice.
+func reading(modules []facts.Module, e entry) func(facts.Module) string {
 	for _, m := range modules {
-		if within(path(m), entry) {
-			return true
+		if within(m.Place(), e.path) {
+			return facts.Module.Place
 		}
 	}
-	return false
+	return facts.Module.Source
 }
 
 func within(path, entry string) bool {

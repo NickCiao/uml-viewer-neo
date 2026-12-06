@@ -87,9 +87,34 @@ test('inside a folder, its own module is a box and outside partners become badge
   assert.deepEqual(view.boxes.map((b) => b.key), ['cart', 'cart/basket']);
   assert.equal(box(view, 'cart').kind, 'module');
   const basket = box(view, 'cart/basket');
-  assert.deepEqual(basket.usedBy, { on: ['cart'], off: ['checkout', 'pricing'] });
-  assert.deepEqual(basket.uses, { on: [], off: [] });
+  assert.deepEqual(basket.usedBy, { on: ['cart'], off: ['checkout', 'pricing'], bad: ['pricing'] });
+  assert.deepEqual(basket.uses, { on: [], off: [], bad: [] });
   assert.deepEqual(view.libraries, []);
+});
+
+test('an import that breaks the dependency rule marks its arrow and the boxes at both ends', () => {
+  const view = viewAt(page, []);
+  const arrow = (from, to) => view.arrows.find((a) => a.from === from && a.to === to);
+  assert.equal(arrow('pricing', 'cart').breaks, true);
+  assert.deepEqual(arrow('pricing', 'cart').imports, [{ from: 'pricing', to: 'cart/basket', breaks: true }]);
+  assert.equal(arrow('checkout', 'cart').breaks, undefined);
+  assert.deepEqual(box(view, 'pricing').uses.bad, ['cart']);
+  assert.deepEqual(box(view, 'cart').usedBy.bad, ['pricing']);
+  assert.deepEqual(box(view, 'checkout').uses.bad, []);
+  assert.deepEqual([view.levels, view.breaks], [3, 1]);
+  // inside cart/ the arrow is off screen, so only the box says so
+  assert.equal(viewAt(page, ['cart']).breaks, 0);
+});
+
+test('a page without levels has no rule to break, and breaking imports lead an arrow\'s list', () => {
+  const plain = { ...page, levels: undefined, modules: page.modules.map((m) => ({ ...m, breaks: undefined, level: undefined })) };
+  assert.deepEqual([viewAt(plain, []).levels, viewAt(plain, []).breaks], [0, 0]);
+  const two = { libraries: [], levels: 2, modules: [
+    { id: 'o/a', tree: ['orders', 'a'], grade: 'unlit', uses: ['m'], functions: [] },
+    { id: 'o/z', tree: ['orders', 'z'], grade: 'unlit', uses: ['m'], breaks: ['m'], functions: [] },
+    { id: 'm', tree: ['money'], grade: 'unlit', uses: [], functions: [] }] };
+  assert.deepEqual(viewAt(two, []).arrows[0].imports, [
+    { from: 'orders/z', to: 'money', breaks: true }, { from: 'orders/a', to: 'money' }]);
 });
 
 test('the legend counts boxes at this level by lamp', () => {

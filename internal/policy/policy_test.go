@@ -217,3 +217,85 @@ func TestOmitFromWithNothingToOmitKeepsEverything(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 }
+
+func rankScan() facts.Scan {
+	return facts.Scan{Notes: []string{"from the scanner"}, Modules: []facts.Module{
+		{ID: "cmd/app", Path: "cmd/app", Dir: "cmd/app"},
+		{ID: "internal/lang", Path: "internal/lang", Dir: "internal/lang"},
+		{ID: "internal/lang/golang", Path: "internal/lang/golang", Dir: "internal/lang/golang"},
+		{ID: "internal/policy", Path: "internal/policy", Dir: "internal/policy"},
+		{ID: "internal/facts", Path: "internal/facts", Dir: "internal/facts"},
+		{ID: "web", Path: "web", Dir: "web"},
+	}}
+}
+
+func TestRankedGivesEachModuleTheLevelOfItsMostSpecificEntry(t *testing.T) {
+	pol := Policy{Levels: [][]string{{"cmd"}, {"internal/", "./internal/lang/golang"}, {"internal/facts"}}}
+	scan, ranks := pol.Ranked(rankScan())
+	want := map[string]int{"cmd/app": 1, "internal/lang": 2, "internal/lang/golang": 2, "internal/policy": 2, "internal/facts": 3}
+	if !reflect.DeepEqual(ranks, want) {
+		t.Fatalf("ranks = %v", ranks)
+	}
+	if len(scan.Notes) != 1 {
+		t.Fatalf("notes = %q", scan.Notes)
+	}
+	// a deeper entry in an earlier level still wins over a shallower one in a later level
+	_, ranks = Policy{Levels: [][]string{{"internal/lang"}, {"internal"}}}.Ranked(rankScan())
+	if ranks["internal/lang/golang"] != 1 || ranks["internal/policy"] != 2 || ranks["web"] != 0 {
+		t.Fatalf("ranks = %v", ranks)
+	}
+}
+
+func TestRankedNotesALevelEntryThatMatchesNothingAndKeepsTheScan(t *testing.T) {
+	in := rankScan()
+	scan, ranks := Policy{Levels: [][]string{{"cmd", "./cdm/"}, {""}}}.Ranked(in)
+	want := []string{"from the scanner", `Nothing matches "./cdm/" under levels in .umlv/policy.toml.`}
+	if !reflect.DeepEqual(scan.Notes, want) || len(ranks) != 1 {
+		t.Fatalf("notes = %q, ranks = %v", scan.Notes, ranks)
+	}
+	if len(in.Notes) != 1 {
+		t.Fatal("Ranked changed the scan it was given")
+	}
+	if scan, ranks := (Policy{}).Ranked(in); len(ranks) != 0 || !reflect.DeepEqual(scan, in) {
+		t.Fatalf("no levels: %v, %+v", ranks, scan)
+	}
+}
+
+func TestRankedReadsAnEntryAsABoxNameBeforeARepoPath(t *testing.T) {
+	scan := facts.Scan{Modules: []facts.Module{
+		{ID: "src/cart/basket.ts", Path: "cart/basket", File: "src/cart/basket.ts"},
+		{ID: "src/gen/api.ts", Path: "gen/api", File: "src/gen/api.ts"},
+	}}
+	_, ranks := Policy{Levels: [][]string{{"cart"}, {"src/gen"}}}.Ranked(scan)
+	if ranks["src/cart/basket.ts"] != 1 || ranks["src/gen/api.ts"] != 2 {
+		t.Fatalf("ranks = %v", ranks)
+	}
+}
+
+func TestLoadRejectsAFolderNamedInTwoLevels(t *testing.T) {
+	root := t.TempDir()
+	os.MkdirAll(filepath.Join(root, ".umlv"), 0o755)
+	os.WriteFile(filepath.Join(root, File), []byte("levels = [[\"cmd\"], [\"app\", \"./cmd/\"]]\n"), 0o644)
+	if _, _, err := Load(root); err == nil || !strings.Contains(err.Error(), `levels names "./cmd/" twice`) {
+		t.Fatalf("err = %v", err)
+	}
+	os.WriteFile(filepath.Join(root, File), []byte("levels = [[\"cmd\"], [\"app\"]]\n"), 0o644)
+	p, _, err := Load(root)
+	if err != nil || !reflect.DeepEqual(p.Levels, [][]string{{"cmd"}, {"app"}}) {
+		t.Fatalf("levels = %v, err = %v", p.Levels, err)
+	}
+}
+
+func TestTheDefaultPolicyShowsHowToSetLevelsButSetsNone(t *testing.T) {
+	root := t.TempDir()
+	if err := Write(root, Policy{Editor: "vscode"}); err != nil {
+		t.Fatal(err)
+	}
+	text, _ := os.ReadFile(filepath.Join(root, File))
+	if !strings.Contains(string(text), "\n# levels = [[\"cmd\"], [\"app\", \"web\"], [\"domain\"]]\n") {
+		t.Fatalf("written policy:\n%s", text)
+	}
+	if p, _, err := Load(root); err != nil || p.Levels != nil {
+		t.Fatalf("levels = %v, err = %v", p.Levels, err)
+	}
+}

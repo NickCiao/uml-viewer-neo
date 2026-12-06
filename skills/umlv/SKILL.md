@@ -18,7 +18,8 @@ umlv --metrics --no-open <repo>   # also runs the repo's tests with coverage: ca
 - Always pass `--no-open`; without it a browser opens on the human's screen.
 - `--metrics` runs the repo's own test suite. Do it only when running tests is acceptable here.
   A plain run reuses the last coverage report, so grades survive between runs.
-- Stdout is one summary line: how many modules, and how many of each grade.
+- Stdout is one summary line: how many modules, and how many of each grade. When imports break the
+  policy's dependency rule, a line on stderr says how many.
 - It writes only inside `<repo>/.umlv/` and does not git-ignore it. Keep it out of commits.
 - A repo with several languages is read as the first of Go, Python, TypeScript; `--lang` picks another.
 - Exit 1 means it stopped (read stderr: a missing tool, an unreadable policy); exit 2 means bad flags.
@@ -34,6 +35,7 @@ umlv --metrics --no-open <repo>   # also runs the repo's tests with coverage: ca
 | `modules[].stats` | `mu`, `sigma`, `max` of the module's function CRAP scores; absent when unlit, or when the module has no functions (then green) |
 | `modules[].functions[]` | `name`, `file`, `line`, `exported` (other modules can call it), `cc`, and when measured `coverage` (0 to 1) and `crap` |
 | `modules[].uses` | IDs of the modules it imports, and `lib:<name>` for libraries listed in the policy |
+| `levels`, `modules[].level`, `modules[].breaks` | Only when the policy sets `levels` (the dependency rule): how many levels there are, the module's level counted from the outside in (absent when unranked), and the IDs in `uses` that sit in a level further out, which the rule forbids |
 | `folders` | Keyed by folder path (`"cart"`, `"internal/lang"`): `grade`, `stats` and `functions`, pooled over every measured function under the folder; absent when nothing under it was measured |
 | `coverageAt` | When the coverage report was written; absent means never measured |
 | `bands` | Each grade's cut-off on μ + σ, in words |
@@ -55,6 +57,8 @@ jq -r --arg id src/db.ts '.modules[] | select(.uses | index($id)) | .id' "$D"
 jq -r --arg id src/db.ts '.modules[] | select(.id == $id) | .uses[]' "$D"
 # Never measured
 jq -r '.modules[] | select(.grade == "unlit") | .id' "$D"
+# Imports that break the dependency rule (needs levels in the policy)
+jq -r '.modules[] | .id as $from | (.breaks // [])[] | "\($from) -> \(.)"' "$D"
 ```
 
 ## Reading the numbers

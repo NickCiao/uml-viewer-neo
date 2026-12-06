@@ -45,7 +45,8 @@ test('the diagram has a box per key, a lamp per box and an arrow per pair', () =
   const svg = renderDiagram(top, fakePos(top), on);
   for (const b of top.boxes) assert.ok(svg.includes(`data-key="${b.key}"`));
   assert.ok(svg.includes('class="lamp lamp-red"'));
-  assert.equal((svg.match(/class="arrow"/g) || []).length, top.arrows.length);
+  assert.equal((svg.match(/class="arrow"/g) || []).length, top.arrows.length - 1);
+  assert.equal((svg.match(/class="arrow bad"/g) || []).length, 1); // pricing→cart breaks the dependency rule
   assert.ok(svg.includes('checkout → pricing'));
 });
 
@@ -58,22 +59,53 @@ test('hovering an arrow to or from a folder lists the imports behind it; between
 
 test('an arrow lists at most ten imports and counts the rest', () => {
   const imports = Array.from({ length: 12 }, (_, i) => ({ from: `a/m${i}`, to: 'b' }));
-  const text = arrowText('a/', 'b/', imports).split('\n');
+  const text = arrowText('a/', 'b/', imports, true).split('\n');
   assert.equal(text[0], 'a/ → b/ (12 imports)');
   assert.deepEqual(text.slice(1, 3), ['a/m0 → b', 'a/m1 → b']);
   assert.equal(text.length, 12);
   assert.equal(text[11], '… and 2 more');
-  assert.equal(arrowText('a', 'b', []), 'a → b');
+  assert.equal(arrowText('a', 'b', [{ from: 'a', to: 'b' }], false), 'a → b');
+});
+
+test('an arrow that breaks the dependency rule is red and dashed, with its own head, and says which imports', () => {
+  const svg = renderDiagram(top, fakePos(top), on);
+  assert.ok(/<title>pricing → cart\/ \(1 import, ✗ 1 breaks the dependency rule\)\n✗ pricing → cart\/basket<\/title>/.test(svg));
+  assert.equal((svg.match(/class="arrow bad"[^>]*marker-end="url\(#head-bad\)"/g) || []).length, 1);
+  assert.ok(svg.includes('<marker id="head-bad"'));
+  // between two modules there is no list, so the arrow says it itself
+  assert.equal(arrowText('a', 'b', [{ from: 'a', to: 'b', breaks: true }], false), 'a → b\n✗ breaks the dependency rule');
+  const mixed = [{ from: 'x/1', to: 'b', breaks: true }, { from: 'x/2', to: 'b', breaks: true }, { from: 'x/3', to: 'b' }];
+  assert.equal(arrowText('x/', 'b', mixed, true).split('\n')[0], 'x/ → b (3 imports, ✗ 2 break the dependency rule)');
+});
+
+test('the legend counts the arrows that break the dependency rule, only when the policy has levels', () => {
+  assert.ok(renderHeader(page, top, null, on).includes('</svg> 1 breaks the dependency rule</span>'));
+  assert.ok(renderHeader(page, viewAt(page, ['cart']), null, on).includes('<path class="arrow bad" d="M0,4 H17"/><path class="head-bad" d="M16,0 L24,4 L16,8 z"/></svg> 0 break the dependency rule</span>'));
+  const plain = { ...page, levels: undefined };
+  assert.ok(!renderHeader(plain, viewAt(plain, []), null, on).includes('dependency rule'));
+});
+
+test('a card says its module\'s level and marks the partners the dependency rule forbids', () => {
+  const pricing = renderCard(page, top, 'pricing');
+  assert.ok(pricing.includes('<p class="stats">Level 3 of 3, counted from the outside in</p>'));
+  assert.ok(pricing.includes('<h3>Uses</h3><ul><li>cart <span class="bad">✗ breaks the dependency rule</span></li></ul>'));
+  const cart = renderCard(page, top, 'cart');
+  assert.ok(cart.includes('<li>pricing <span class="bad">✗ breaks the dependency rule</span></li>'));
+  assert.ok(cart.includes('<li>checkout</li>'));
+  assert.ok(cart.includes('Level 2 of 3')); // its own module's level; the folder itself can span levels
+  const basket = renderCard(page, viewAt(page, ['cart']), 'cart/basket');
+  assert.ok(basket.includes('<li class="off">pricing (outside) <span class="bad">✗ breaks the dependency rule</span></li>'));
 });
 
 test('selecting a box highlights its arrows and fades and dims the rest', () => {
   const svg = renderDiagram(top, fakePos(top), { selected: 'pricing', arrows: true });
-  assert.equal((svg.match(/class="arrow hi"/g) || []).length, 2); // checkout→pricing, pricing→cart
+  assert.equal((svg.match(/class="arrow hi"/g) || []).length, 1); // checkout→pricing
+  assert.equal((svg.match(/class="arrow hi bad"/g) || []).length, 1); // pricing→cart, against the dependency rule
   assert.equal((svg.match(/class="arrow faded"/g) || []).length, top.arrows.length - 2);
   assert.ok(/class="box selected" data-key="pricing"/.test(svg));
   assert.ok(/class="box dim" data-key="shop"/.test(svg));
   // highlighted arrows get the cream head, the rest keep the grey one
-  assert.equal((svg.match(/class="arrow hi"[^>]*marker-end="url\(#head-hi\)"/g) || []).length, 2);
+  assert.equal((svg.match(/class="arrow hi"[^>]*marker-end="url\(#head-hi\)"/g) || []).length, 1);
   assert.equal((svg.match(/class="arrow faded"[^>]*marker-end="url\(#head\)"/g) || []).length, top.arrows.length - 2);
 });
 
