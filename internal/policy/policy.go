@@ -29,6 +29,17 @@ type Policy struct {
 		Command []string `toml:"command"`
 		Report  string   `toml:"report"`
 	} `toml:"coverage"`
+	Sources []Source `toml:"sources"`
+}
+
+// Source is one language to scan and the folder to scan it from, relative
+// to the repo and "" for the repo itself. Command and Report, when set,
+// replace that source's coverage command and report path.
+type Source struct {
+	Lang    string   `toml:"lang"`
+	Root    string   `toml:"root"`
+	Command []string `toml:"command"`
+	Report  string   `toml:"report"`
 }
 
 // Level is one level of the dependency rule: the folders or modules in it.
@@ -118,7 +129,13 @@ func Write(root string, p Policy) error {
 		"editor = " + strconv.Quote(p.Editor) + "\n\n" +
 		"# To replace the language's coverage command, uncomment and edit.\n" +
 		"# {report} in the command becomes the report path.\n" +
-		"# [coverage]\n# command = [\"make\", \"cover\"]\n# report = \"build/cover.out\"\n"
+		"# [coverage]\n# command = [\"make\", \"cover\"]\n# report = \"build/cover.out\"\n\n" +
+		"# What to scan. Left alone, umlv scans every language whose marker file\n" +
+		"# (go.mod, package.json, pyproject.toml ...) it finds at the top of the\n" +
+		"# repo, and in sub-folders for languages the top does not have. To choose\n" +
+		"# yourself, list the sources; each may set its own coverage command and\n" +
+		"# report, relative to its root.\n" +
+		"# [[sources]]\n# lang = \"go\"\n# [[sources]]\n# lang = \"typescript\"\n# root = \"web\"\n"
 	return os.WriteFile(path, []byte(text), 0o644)
 }
 
@@ -154,6 +171,16 @@ func Load(root string) (p Policy, ok bool, err error) {
 	return p, true, nil
 }
 
+// tidy writes the root as a clean path with forward slashes, "" for the repo
+// itself, and reports whether the source can be used.
+func (s *Source) tidy() bool {
+	outside := filepath.IsAbs(s.Root)
+	if s.Root = strings.Trim(filepath.ToSlash(filepath.Clean(s.Root)), "/"); s.Root == "." {
+		s.Root = ""
+	}
+	return s.Lang != "" && !outside && s.Root != ".." && !strings.HasPrefix(s.Root, "../")
+}
+
 // check fills in what the file left out and rejects what umlv cannot use.
 func (p *Policy) check() error {
 	if p.Editor == "" {
@@ -161,6 +188,11 @@ func (p *Policy) check() error {
 	}
 	if p.Editor != "vscode" && p.Editor != "cursor" {
 		return fmt.Errorf("editor must be \"vscode\" or \"cursor\", not %q", p.Editor)
+	}
+	for i := range p.Sources {
+		if !p.Sources[i].tidy() {
+			return errors.New("each of sources needs a lang, and a root inside the repo")
+		}
 	}
 	p.Levels = filled(p.Levels)
 	if twice := repeated(p.Levels); twice != "" {

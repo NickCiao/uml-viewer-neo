@@ -20,7 +20,7 @@ const golden = "../../web/testdata/shop.page.json"
 func project(id string) facts.Import { return facts.Import{To: id, Project: true} }
 
 func shopScan() facts.Scan {
-	return facts.Scan{Lang: "typescript", Notes: []string{"Left out 1 file."}, Modules: []facts.Module{
+	scan := facts.Scan{Lang: "typescript", Notes: []string{"Left out 1 file."}, Modules: []facts.Module{
 		{ID: "src/index.ts", Path: "", Name: "shop", File: "src/index.ts", Imports: []facts.Import{project("src/checkout.ts")}},
 		{ID: "src/checkout.ts", Path: "checkout", Name: "checkout", File: "src/checkout.ts",
 			Imports: []facts.Import{project("src/cart/basket.ts"), project("src/pricing.ts"),
@@ -38,6 +38,10 @@ func shopScan() facts.Scan {
 				{Name: "Basket.add", File: "src/cart/basket.ts", Start: 4, End: 6, CC: 3, Exported: true},
 				{Name: "Basket.full", File: "src/cart/basket.ts", Start: 8, End: 8, CC: 9, Exported: true}}},
 	}}
+	for i := range scan.Modules {
+		scan.Modules[i].Lang = "typescript"
+	}
+	return scan
 }
 
 func shopScores() facts.Scores {

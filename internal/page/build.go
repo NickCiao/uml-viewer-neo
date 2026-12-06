@@ -38,7 +38,7 @@ func Build(scan facts.Scan, scores facts.Scores, o Options) facts.Page {
 	for _, m := range scan.Modules {
 		score, measured := scores[m.ID]
 		pm := facts.PageModule{
-			ID: m.ID, Tree: tree(m), Name: m.Name, Source: m.Source(), Grade: facts.Unlit, Level: o.Ranks[m.ID],
+			ID: m.ID, Lang: m.Lang, Tree: tree(m), Name: m.Name, Source: m.Source(), Grade: facts.Unlit, Level: o.Ranks[m.ID],
 			Functions: []facts.PageFunction{}, Uses: uses(m, ids, o.Libraries, used),
 		}
 		pm.Breaks = breaks(pm, o.Ranks)

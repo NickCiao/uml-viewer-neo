@@ -32,9 +32,11 @@ type Function struct {
 }
 
 // Module is the unit a language imports. ID is what imports point at; Path
-// is its place in the folder tree ("" for the repo's root module).
+// is its place in the folder tree ("" for the repo's root module). Lang is
+// the language it is written in, filled in once its source is known.
 type Module struct {
 	ID        string     `json:"ns"`
+	Lang      string     `json:"lang,omitempty"`
 	Path      string     `json:"path"`
 	Name      string     `json:"name"`
 	File      string     `json:"file,omitempty"`
@@ -127,6 +129,7 @@ type Page struct {
 // an outer level, which the dependency rule forbids.
 type PageModule struct {
 	ID        string         `json:"id"`
+	Lang      string         `json:"lang,omitempty"`
 	Tree      []string       `json:"tree"`
 	Name      string         `json:"name"`
 	Source    string         `json:"source"`

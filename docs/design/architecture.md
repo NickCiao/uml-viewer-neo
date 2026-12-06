@@ -48,8 +48,8 @@ TypeScript and Python repos:
 - Other agents can use it well: the page data is also written as plain
   JSON, and a skill teaches agents to run `umlv` and query that file.
 
-**Not in version 1:** mutation testing, proposals, repos that mix languages,
-Rust, live rescanning. See [Later](#later).
+**Not in version 1:** mutation testing, proposals, Rust, live rescanning. See
+[Later](#later).
 
 ## Command line
 
@@ -58,7 +58,8 @@ umlv [--metrics] [--lang go|typescript|python] [--no-open] [repo]
 ```
 
 `repo` defaults to the current directory. `--metrics` runs the repo's tests
-with coverage first. `--lang` overrides detection. `--no-open` writes the
+with coverage first. `--lang` scans that one language from the top of the
+repo, whatever else is there. `--no-open` writes the
 page without opening a browser, for scripts and agents. Every run ends with
 one summary line: how many modules, how many of each grade, and where the
 page is.
@@ -301,9 +302,10 @@ languages cannot drift apart.
 |---|---|---|
 | `libraries` | Outside libraries drawn as ovals; a name also covers its sub-packages (`ai` covers `ai/test`) | The 8 imported by the most modules |
 | `levels` | The dependency rule: lists of folders or modules, named as `omit` names them, from the outside in (entry points first, the core last). When several names cover a module the closest wins: the one covering the fewest modules, whichever way each is spelt, so `internal/policy` can sit in another level than `internal`. An import that points to a level further out is marked in the page data; `umlv` says how many there are on standard error. A name in two levels stops the run, and so do two spellings of one folder in two levels. A name that matches nothing gets a note, and so do modules no level covers. Levels that rank no module put no rule on the page | None: nothing is checked |
+| `sources` | What to scan, as `[[sources]]` tables: a `lang`, a `root` folder (the repo itself when left out) and, optionally, that source's own coverage `command` and `report`, relative to its root | Every language found by its marker file |
 | `omit` | Folders or modules left out of the page, its grades and the summary, named by their place in the tree (`orders/legacy`) or, when no box goes by that name, their path in the repo (`src/generated`); an entry also covers what is inside it. A note says how many were left out and names any entry that matched nothing | Nothing |
 | `editor` | Editor for source links: `vscode` or `cursor` | `vscode` |
-| `coverage.command`, `coverage.report` | Replace the language's test command and report path | See [Languages](#languages) |
+| `coverage.command`, `coverage.report` | Replace the first source's test command and report path | See [Languages](#languages) |
 
 ## Languages
 
@@ -312,6 +314,21 @@ recognise it, how to scan it, and how to run and read its coverage, along
 with its scanner script, its sample repo and its captured reports. A
 language can be read, tested and removed on its own; adding one means adding
 a package and naming it in `cmd/umlv`, nothing else.
+
+A repo can hold several languages. Each language scanned from one folder is
+a **source**. Left alone, `umlv` takes every language with a marker file at
+the top of the repo, then looks up to three folders down, past vendored
+code, build output and test data, for languages no folder above already
+has: a Go repo with `web/package.json` gets a TypeScript source at `web`,
+while a Go module nested in a Go module stays a project of its own. The
+policy's `sources` lists them by hand instead. Every source is scanned from
+its own folder and placed in the repo: its files, its place in the folder
+tree and, where modules go by file, its module IDs get the folder in front.
+The scans are then merged, each module saying its language. When a Go
+package and a file would land on the same place, the file goes by its file
+name. Sources are measured one by one, each by its own command run in its
+own folder, so one language's missing report leaves only its own lamps
+unlit; a source in a sub-folder keeps its raw reports in its own `.umlv/`.
 
 | Language | Recognised by | A module is | Scanned by | Coverage |
 |---|---|---|---|---|
@@ -373,7 +390,7 @@ arrow is 1.5px, the selection border 2px, and a lamp 10px across.
 |---|---|---|
 | `cmd/umlv` | Flags, the list of languages, wiring, all printing and exit codes | everything |
 | `internal/facts` | The shared types: modules, functions, scores, grades, page data | nothing |
-| `internal/lang` | What every language provides (recognise, scan, coverage command, report reader), and the code that runs a scanner script | `facts`, `metrics` |
+| `internal/lang` | What every language provides (recognise, scan, coverage command, report reader); finding a repo's sources, placing each one's scan and coverage in the repo, and merging the scans; and the code that runs a scanner script | `facts`, `metrics` |
 | `internal/lang/golang` | The Go scanner, inside the binary; the cover-profile reader | `lang`, `facts`, `metrics` |
 | `internal/lang/typescript` | `tsscan.js` and a pinned TypeScript compiler, embedded; the istanbul reader | `lang`, `facts`, `metrics` |
 | `internal/lang/python` | `pyscan.py`, embedded; the coverage.py reader | `lang`, `facts`, `metrics` |
@@ -405,6 +422,7 @@ would only be incomplete.
 | The repo's toolchain (`go`, `node`, `python3`) is missing | Stop; name the tool and how to install it |
 | No language recognised | Stop; suggest `--lang` |
 | A scanner fails | Stop; show its error output |
+| A source `umlv` found by itself in a sub-folder, or second at the top, cannot be scanned | Leave it out with a note; the first source still makes a page. A source named by `--lang` or the policy stops the run instead |
 | `policy.toml` does not parse | Stop; give the file and line |
 | `policy.toml` has a key `umlv` does not know, such as a typo or a key written below a `[table]` header | Stop; name the key |
 | `levels` is not a list of lists, or puts one folder in two levels | Stop; say which |
@@ -433,6 +451,5 @@ repo, once in colour and once in greyscale.
 |---|---|
 | Mutation testing (`--mutate`) | gremlins, mutmut, Stryker; adds the M lamp |
 | Proposals | Alternative groupings of folders, viewed as their own diagram; `model.js` keeps building the folder tree separate from viewing one level of it, so a proposal is just another tree |
-| Mixed-language repos | Run several languages over one repo and combine their modules; needed to scan this repo's own `web/` |
 | Python class edges, Rust | Inheritance and Protocol/ABC edges; a Rust scanner |
 | Live rescan | An optional small server, if refreshing proves annoying |
