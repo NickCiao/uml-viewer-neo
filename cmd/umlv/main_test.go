@@ -131,9 +131,13 @@ func TestOmitLeavesModulesOffThePageAndSaysSo(t *testing.T) {
 	dir := copyShop(t)
 	os.MkdirAll(filepath.Join(dir, ".umlv"), 0o755)
 	os.WriteFile(filepath.Join(dir, ".umlv/policy.toml"), []byte("omit = [\"internal\"]\n"), 0o644)
-	code, _, errOut, _ := umlv(t, "--no-open", dir)
+	code, out, errOut, _ := umlv(t, "--no-open", dir)
 	if code != 0 || !strings.Contains(errOut, "umlv: note: Left out 1 module named under omit") {
 		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	// a note, and modules left: the usual summary, in the singular
+	if !strings.HasPrefix(out, "umlv: 1 module, none measured (run with --metrics) → ") {
+		t.Fatalf("summary = %q", out)
 	}
 	p := readPage(t, dir)
 	if len(p.Modules) != 1 || p.Modules[0].ID != "github.com/acme/shop" || len(p.Modules[0].Uses) != 0 {
@@ -142,29 +146,35 @@ func TestOmitLeavesModulesOffThePageAndSaysSo(t *testing.T) {
 }
 
 func TestSummarySaysOneModuleInTheSingular(t *testing.T) {
-	one := facts.Page{Modules: []facts.PageModule{{ID: "a", Grade: facts.Unlit}}}
-	if got := summary(one, "out", false); got != "umlv: 1 module, none measured (run with --metrics) → out" {
+	one := result{out: "out", page: facts.Page{Modules: []facts.PageModule{{ID: "a", Grade: facts.Unlit}}}}
+	if got := summary(one, false); got != "umlv: 1 module, none measured (run with --metrics) → out" {
 		t.Fatalf("unmeasured: %q", got)
 	}
-	one.Modules[0].Grade = facts.Green
-	if got := summary(one, "out", true); got != "umlv: 1 module: 0 red, 0 amber, 1 green, 0 unlit → out" {
+	one.page.Modules[0].Grade = facts.Green
+	if got := summary(one, true); got != "umlv: 1 module: 0 red, 0 amber, 1 green, 0 unlit → out" {
 		t.Fatalf("measured: %q", got)
 	}
 }
 
-func TestSummaryWithNoModulesPointsToTheNotesNotToMetrics(t *testing.T) {
+func TestSummaryWithNoModulesNamesTheCauseNotMetrics(t *testing.T) {
 	dir := copyShop(t)
 	os.MkdirAll(filepath.Join(dir, ".umlv"), 0o755)
 	os.WriteFile(filepath.Join(dir, ".umlv/policy.toml"), []byte("omit = [\"shop\", \"internal\"]\n"), 0o644)
-	code, out, errOut, _ := umlv(t, "--no-open", dir)
-	if code != 0 || !strings.Contains(errOut, "Left out 2 modules") {
-		t.Fatalf("exit %d: %s", code, errOut)
+	for _, flag := range []string{"--no-open", "--metrics"} {
+		code, out, errOut, _ := umlv(t, flag, "--no-open", dir)
+		if code != 0 || !strings.Contains(errOut, "Left out 2 modules") {
+			t.Fatalf("%s: exit %d: %s", flag, code, errOut)
+		}
+		if !strings.HasPrefix(out, "umlv: no modules to show: omit in .umlv/policy.toml leaves out all 2 → ") {
+			t.Fatalf("%s: summary = %q", flag, out)
+		}
 	}
-	if !strings.HasPrefix(out, "umlv: no modules to show (see the notes above) → ") || strings.Contains(out, "--metrics") {
-		t.Fatalf("summary = %q", out)
-	}
-	if got := summary(facts.Page{}, "out", false); got != "umlv: no modules to show → out" {
-		t.Fatalf("with no notes: %q", got)
+	// a scan that finds nothing says so, whatever notes there are and with or without --metrics
+	empty := result{out: "out", page: facts.Page{Notes: []string{"Nothing matches \"x\" under omit."}}}
+	for _, ranMetrics := range []bool{false, true} {
+		if got := summary(empty, ranMetrics); got != "umlv: no modules found → out" {
+			t.Fatalf("found nothing: %q", got)
+		}
 	}
 }
 
