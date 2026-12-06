@@ -19,6 +19,8 @@ const SKIP_DIRS = new Set([
   'node_modules', 'dist', 'build', 'out', 'coverage', 'vendor', 'tmp', 'temp',
   '__tests__', '__mocks__', '__fixtures__', 'test', 'tests', 'e2e', 'fixtures',
   'mutants', 'reports',
+  // other languages' build output, test data and installed packages, met when a repo mixes languages
+  'testdata', 'third_party', 'site-packages', 'venv', 'htmlcov', '_build', '__pycache__',
 ]);
 const SKIP_FILE = /(\.d\.[cm]?ts$)|(\.(test|spec|stories|config)\.[^.]+$)|(^\..+rc\.[cm]?js$)/;
 
@@ -121,9 +123,23 @@ function main() {
     if (spec.startsWith('.')) {
       const base = path.resolve(path.dirname(from), spec);
       const bare = base.replace(/\.[cm]?jsx?$/, '');
-      return firstKnown([base, bare, path.join(base, 'index'), path.join(bare, 'index')]);
+      const bases = [base, bare, path.join(base, 'index'), path.join(bare, 'index')];
+      return firstKnown(bases) || outside(bases);
     }
     return workspaceEntry(spec);
+  }
+
+  // A relative import can leave the scanned folder for a sibling project in
+  // the same repo. The file is reported as it is on disk, so that umlv can
+  // join the two when it scans the sibling as well.
+  function outside(bases) {
+    for (const base of bases) {
+      for (const ext of ['', '.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs']) {
+        const file = base + ext;
+        if (!file.startsWith(root + path.sep) && SOURCE.test(file) && fs.existsSync(file) && fs.statSync(file).isFile()) return file;
+      }
+    }
+    return null;
   }
 
   function packageName(spec) {
@@ -351,7 +367,16 @@ function main() {
     for (const m of modules) m.path = m.path.slice(prefix.length + 1);
   }
 
-  process.stdout.write(JSON.stringify({ lang: 'typescript', prefix, modules, notes: [] }));
+  // The names other code imports this project's folders by: its own package
+  // name and its workspaces', each with its folder.
+  const packages = {};
+  for (const [name, dir] of workspaces) packages[name] = rel(dir);
+  try {
+    const own = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).name;
+    if (own) packages[own] = '';
+  } catch (_) { /* no manifest at the top, or not a readable one */ }
+
+  process.stdout.write(JSON.stringify({ lang: 'typescript', prefix, modules, notes: [], packages }));
 }
 
 main();

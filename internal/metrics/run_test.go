@@ -135,3 +135,40 @@ func TestRunFailsWhenTheStaleReportCannotBeRemoved(t *testing.T) {
 		t.Fatalf("err = %v, out = %q: a stale report left in place must stop the run", err, out.String())
 	}
 }
+
+func TestRunFillsInTheReportsFolderAndTakesAnAbsoluteReport(t *testing.T) {
+	root, elsewhere := t.TempDir(), t.TempDir()
+	c := Command{Args: []string{"sh", "-c", "pwd > {reportdir}/where.txt; echo hi > {report}"}, Report: "cov/out.txt"}
+	if err := Run(root, c, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.ReportIn(root); got != filepath.Join(root, "cov/out.txt") {
+		t.Fatalf("report = %q", got)
+	}
+	for _, name := range []string{"cov/out.txt", "cov/where.txt"} {
+		if _, err := os.Stat(filepath.Join(root, name)); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	// an absolute report is used as it stands, though the command still runs in root
+	c.Report = filepath.Join(elsewhere, "raw", "out.txt")
+	if err := Run(root, c, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	where, err := os.ReadFile(filepath.Join(elsewhere, "raw", "where.txt"))
+	if got, _ := filepath.EvalSymlinks(strings.TrimSpace(string(where))); err != nil || got != mustEval(t, root) {
+		t.Fatalf("ran in %q, err %v", where, err)
+	}
+	if c.ReportIn(root) != c.Report {
+		t.Fatalf("report = %q", c.ReportIn(root))
+	}
+}
+
+func mustEval(t *testing.T, path string) string {
+	t.Helper()
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return real
+}

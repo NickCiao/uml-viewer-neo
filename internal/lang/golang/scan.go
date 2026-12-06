@@ -46,7 +46,7 @@ func Scan(root string) (facts.Scan, error) {
 	prefix := modulePath(pkgs)
 	requires := readRequires(filepath.Join(root, "go.mod"))
 
-	scan := facts.Scan{Lang: "go", Prefix: prefix, Modules: []facts.Module{}}
+	scan := facts.Scan{Lang: "go", Prefix: scannedPath(pkgs, root), Modules: []facts.Module{}}
 	for _, p := range pkgs {
 		if len(p.GoFiles)+len(p.CgoFiles) == 0 {
 			continue
@@ -94,6 +94,26 @@ func modulePath(pkgs []listed) string {
 		if p.Module != nil && p.Module.Path != "" {
 			return p.Module.Path
 		}
+	}
+	return ""
+}
+
+// scannedPath is the import path of the folder at root, which a coverage
+// profile's file names are made relative to. It is the module's path, with
+// the way down from go.mod added when root is a folder inside the module.
+func scannedPath(pkgs []listed, root string) string {
+	for _, p := range pkgs {
+		if p.Module == nil || p.Module.Path == "" {
+			continue
+		}
+		if real, err := filepath.EvalSymlinks(root); err == nil {
+			root = real
+		}
+		rel, err := filepath.Rel(p.Module.Dir, root)
+		if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
+			return p.Module.Path
+		}
+		return p.Module.Path + "/" + filepath.ToSlash(rel)
 	}
 	return ""
 }

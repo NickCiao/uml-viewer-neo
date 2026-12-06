@@ -302,10 +302,10 @@ languages cannot drift apart.
 |---|---|---|
 | `libraries` | Outside libraries drawn as ovals; a name also covers its sub-packages (`ai` covers `ai/test`) | The 8 imported by the most modules |
 | `levels` | The dependency rule: lists of folders or modules, named as `omit` names them, from the outside in (entry points first, the core last). When several names cover a module the closest wins: the one covering the fewest modules, whichever way each is spelt, so `internal/policy` can sit in another level than `internal`. An import that points to a level further out is marked in the page data; `umlv` says how many there are on standard error. A name in two levels stops the run, and so do two spellings of one folder in two levels. A name that matches nothing gets a note, and so do modules no level covers. Levels that rank no module put no rule on the page | None: nothing is checked |
-| `sources` | What to scan, as `[[sources]]` tables: a `lang`, a `root` folder (the repo itself when left out) and, optionally, that source's own coverage `command` and `report`, relative to its root | Every language found by its marker file |
+| `sources` | What to scan, as `[[sources]]` tables: a `lang`, a `root` folder inside the repo (the repo itself when left out) and, optionally, that source's own coverage `command` and `report`, relative to its root. The same language and folder twice stops the run | Every language found by its marker file |
 | `omit` | Folders or modules left out of the page, its grades and the summary, named by their place in the tree (`orders/legacy`) or, when no box goes by that name, their path in the repo (`src/generated`); an entry also covers what is inside it. A note says how many were left out and names any entry that matched nothing | Nothing |
 | `editor` | Editor for source links: `vscode` or `cursor` | `vscode` |
-| `coverage.command`, `coverage.report` | Replace the first source's test command and report path | See [Languages](#languages) |
+| `coverage.command`, `coverage.report` | Replace the first source's test command and report path, where that source does not set its own. A report path must stay inside the folder its tests run in: `umlv` removes the old report before a run | See [Languages](#languages) |
 
 ## Languages
 
@@ -317,18 +317,38 @@ a package and naming it in `cmd/umlv`, nothing else.
 
 A repo can hold several languages. Each language scanned from one folder is
 a **source**. Left alone, `umlv` takes every language with a marker file at
-the top of the repo, then looks up to three folders down, past vendored
-code, build output and test data, for languages no folder above already
-has: a Go repo with `web/package.json` gets a TypeScript source at `web`,
-while a Go module nested in a Go module stays a project of its own. The
-policy's `sources` lists them by hand instead. Every source is scanned from
-its own folder and placed in the repo: its files, its place in the folder
-tree and, where modules go by file, its module IDs get the folder in front.
-The scans are then merged, each module saying its language. When a Go
-package and a file would land on the same place, the file goes by its file
-name. Sources are measured one by one, each by its own command run in its
-own folder, so one language's missing report leaves only its own lamps
-unlit; a source in a sub-folder keeps its raw reports in its own `.umlv/`.
+the top of the repo, then looks up to three folders down for languages no
+folder above already has: a Go repo with `web/package.json` gets a
+TypeScript source at `web`, while a Go module nested in a Go module stays a
+project of its own. It does not look in vendored code, build output, or
+folders of tests and examples, where a marker file is someone else's project
+or a fixture. The policy's `sources` lists them by hand instead.
+
+Every source is scanned from its own folder and placed in the repo: its
+files and, where modules go by file, its module IDs get the folder in front.
+A scanner that has the repo to itself shortens the folder tree, dropping a
+`src` level or the one package everything sits in. Beside other sources that
+would put a file into a folder it is not in, so then every module sits where
+its file really is. The scans are then merged, each module saying its
+language:
+
+- A module two sources both scanned is kept once.
+- Two different modules with one ID, as two Go modules both named `app`
+  have, are told apart: the later one has its folder added, `app (b)`, and a
+  note says so.
+- Two modules on one place in the tree both show: a file beside a Go package
+  of the same name goes by its file name, `page.ts`.
+- An import one source could only call a library becomes an arrow when
+  another source has what it means: a Go import path that is a module's ID,
+  a package name another TypeScript source goes by, or a relative import
+  that leaves the folder. Python imports are not joined across sources.
+
+Sources are measured one by one, each by its own command run in its own
+folder, so one language's missing report leaves only its own lamps unlit,
+and a source the policy omits altogether is not measured. The page's
+coverage time is the oldest report's. A source in a sub-folder keeps its raw
+report under the repo's own `.umlv/raw/`, in a folder named after it, so
+`umlv` still writes in one place.
 
 | Language | Recognised by | A module is | Scanned by | Coverage |
 |---|---|---|---|---|
@@ -422,7 +442,8 @@ would only be incomplete.
 | The repo's toolchain (`go`, `node`, `python3`) is missing | Stop; name the tool and how to install it |
 | No language recognised | Stop; suggest `--lang` |
 | A scanner fails | Stop; show its error output |
-| A source `umlv` found by itself in a sub-folder, or second at the top, cannot be scanned | Leave it out with a note; the first source still makes a page. A source named by `--lang` or the policy stops the run instead |
+| A source `umlv` found by itself, other than the first, cannot be scanned | Leave it out with a note; the first source still makes a page, and no policy is written until a whole scan can fill it in. The first source, or one named by `--lang` or the policy, stops the run instead |
+| A source's `root` is not a folder, or leads out of the repo; a report path leaves its folder | Stop; say which |
 | `policy.toml` does not parse | Stop; give the file and line |
 | `policy.toml` has a key `umlv` does not know, such as a typo or a key written below a `[table]` header | Stop; name the key |
 | `levels` is not a list of lists, or puts one folder in two levels | Stop; say which |

@@ -6,6 +6,7 @@ package metrics
 import (
 	"fmt"
 	"math"
+	"path/filepath"
 	"strings"
 
 	"uml-viewer-neo/internal/facts"
@@ -30,11 +31,20 @@ type Coverage struct {
 	Units []Unit
 }
 
-// Command runs a repo's tests with coverage. {report} in Args becomes the
-// report's absolute path; Report is relative to the repo root.
+// Command runs a repo's tests with coverage. In Args, {report} becomes the
+// report's absolute path and {reportdir} the folder it is in. Report is
+// relative to the folder the command runs in, unless it is absolute.
 type Command struct {
 	Args, Env []string
 	Report    string
+}
+
+// ReportIn is the report's path when the command runs in dir.
+func (c Command) ReportIn(dir string) string {
+	if filepath.IsAbs(c.Report) {
+		return c.Report
+	}
+	return filepath.Join(dir, c.Report)
 }
 
 const greenMax, amberMax = 8.0, 12.0

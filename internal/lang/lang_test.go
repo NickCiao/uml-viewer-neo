@@ -66,7 +66,7 @@ func TestSourcesFindsInSubFoldersOnlyLanguagesNoFolderAboveHas(t *testing.T) {
 		"go.mod",
 		"web/package.json",                             // a new language: a source
 		"web/widgets/package.json",                     // typescript already covers web
-		"examples/bakery/go.mod",                       // go already covers the repo
+		"tools/bakery/go.mod",                          // go already covers the repo
 		"internal/x/testdata/package.json",             // test data
 		"node_modules/dep/pyproject.toml",              // other people's code
 		".cache/pyproject.toml", "_old/pyproject.toml", // hidden and set aside
@@ -77,6 +77,30 @@ func TestSourcesFindsInSubFoldersOnlyLanguagesNoFolderAboveHas(t *testing.T) {
 	}
 	os.MkdirAll(filepath.Join(dir, "docs/package.json"), 0o755) // a folder is no marker
 	if got := labels(t, dir); !reflect.DeepEqual(got, []string{"go", "python (a/b/c)", "typescript (web)"}) {
+		t.Fatalf("got %v", got)
+	}
+}
+
+func TestSourcesDoesNotStartOneInTestsExamplesOrOtherPeoplesCode(t *testing.T) {
+	dir := t.TempDir()
+	mark(t, dir, "go.mod")
+	for name := range notSources {
+		mark(t, dir, name+"/package.json")
+		mark(t, dir, "pkg/"+name+"/pyproject.toml")
+	}
+	for _, name := range []string{"tests", "e2e", "fixtures", "examples", "site-packages", "htmlcov", "testdata", "vendor"} {
+		if !notSources[name] {
+			t.Errorf("%s may start a source", name)
+		}
+	}
+	if got := labels(t, dir); !reflect.DeepEqual(got, []string{"go"}) {
+		t.Fatalf("got %v", got)
+	}
+	// a folder that only starts like one of them is not one of them
+	mark(t, dir, "tests2/package.json")
+	mark(t, dir, "web/package.json") // nor does "web" cover its sibling "web2"
+	mark(t, dir, "web2/pyproject.toml")
+	if got := labels(t, dir); !reflect.DeepEqual(got, []string{"go", "typescript (tests2)", "typescript (web)", "python (web2)"}) {
 		t.Fatalf("got %v", got)
 	}
 }
@@ -103,42 +127,52 @@ func TestSourcesNamesTheMarkersItLookedFor(t *testing.T) {
 	}
 }
 
-// found is what a scanner reports from inside the folder it was given.
+// found is what a scanner reports from inside the folder it was given. Like
+// a real one it has shortened the tree: src/ is gone from the places.
 func found() facts.Scan {
-	return facts.Scan{Lang: "x", Prefix: "example.com/m", Notes: []string{"a note"}, Modules: []facts.Module{
-		{ID: "index.js", Path: "", Name: "web", File: "index.js"},
-		{ID: "ui/app.js", Path: "ui/app", Name: "app", File: "ui/app.js",
-			Imports:   []facts.Import{{To: "index.js", Project: true}, {To: "zod", Module: "zod"}},
-			Functions: []facts.Function{{Name: "start", File: "ui/app.js", Start: 3}}},
-		{ID: "example.com/m", Path: "", Name: "m", Dir: ""},
-		{ID: "example.com/m/cart", Path: "cart", Name: "cart", Dir: "cart",
-			Imports:   []facts.Import{{To: "example.com/m", Project: true}},
-			Functions: []facts.Function{{Name: "Add", File: "cart/cart.go", Start: 9}}},
-	}}
+	return facts.Scan{Lang: "x", Prefix: "example.com/m", Notes: []string{"a note"}, Packages: map[string]string{"@acme/web": "", "@acme/ui": "packages/ui"},
+		Modules: []facts.Module{
+			{ID: "src/index.js", Path: "", Name: "web", File: "src/index.js"},
+			{ID: "src/ui/app.js", Path: "ui/app", Name: "app", File: "src/ui/app.js",
+				Imports:   []facts.Import{{To: "src/index.js", Project: true}, {To: "zod", Module: "zod"}, {To: "../lib/x.js", Project: true}},
+				Functions: []facts.Function{{Name: "start", File: "src/ui/app.js", Start: 3}}},
+			{ID: "example.com/m", Path: "", Name: "m", Dir: ""},
+			{ID: "example.com/m/cart", Path: "cart", Name: "cart", Dir: "cart",
+				Imports:   []facts.Import{{To: "example.com/m", Project: true}},
+				Functions: []facts.Function{{Name: "Add", File: "cart/cart.go", Start: 9}}},
+		}}
 }
 
 func TestScanPlacesASubFolderSourceInTheRepo(t *testing.T) {
 	var scanned string
 	files := Language{Name: "typescript", FileIDs: true, Scan: func(root string) (facts.Scan, error) { scanned = root; return found(), nil }}
-	got, err := Source{Lang: files, Root: "web"}.Scan("/repo")
-	if err != nil || scanned != filepath.Join("/repo", "web") {
+	got, err := Source{Lang: files, Root: "apps/web"}.Scan("/repo", true)
+	if err != nil || scanned != filepath.Join("/repo", "apps/web") {
 		t.Fatalf("scanned %q, err %v", scanned, err)
 	}
 	index, app := got.Modules[0], got.Modules[1]
-	if index.ID != "web/index.js" || index.File != "web/index.js" || index.Place() != "web" || index.Lang != "typescript" || index.Dir != "" {
+	if index.ID != "apps/web/src/index.js" || index.File != "apps/web/src/index.js" || index.Place() != "apps/web" || index.Lang != "typescript" || index.Dir != "" {
 		t.Fatalf("index = %+v", index)
 	}
-	if app.ID != "web/ui/app.js" || app.Path != "web/ui/app" || app.Functions[0].File != "web/ui/app.js" ||
-		app.Imports[0].To != "web/index.js" || app.Imports[1].To != "zod" {
+	// alone, the scanner's own shortened tree is kept below the folder
+	if app.ID != "apps/web/src/ui/app.js" || app.Path != "apps/web/ui/app" || app.Functions[0].File != "apps/web/src/ui/app.js" ||
+		app.Imports[0].To != "apps/web/src/index.js" || app.Imports[1].To != "zod" {
 		t.Fatalf("app = %+v", app)
+	}
+	// an import that left the scanned folder lands on the repo path it means
+	if app.Imports[2].To != "apps/lib/x.js" {
+		t.Fatalf("import = %+v", app.Imports[2])
 	}
 	if got.Prefix != "example.com/m" || len(got.Notes) != 1 {
 		t.Fatalf("scan = %+v", got)
 	}
+	if want := map[string]string{"@acme/web": "apps/web", "@acme/ui": "apps/web/packages/ui"}; !reflect.DeepEqual(got.Packages, want) {
+		t.Fatalf("packages = %v", got.Packages)
+	}
 
 	// Import paths need no placing, but the folders and files do.
 	paths := Language{Name: "go", Scan: func(string) (facts.Scan, error) { return found(), nil }}
-	got, _ = Source{Lang: paths, Root: "backend"}.Scan("/repo")
+	got, _ = Source{Lang: paths, Root: "backend"}.Scan("/repo", true)
 	root, cart := got.Modules[2], got.Modules[3]
 	if root.ID != "example.com/m" || root.Dir != "backend" || root.Place() != "backend" || root.Source() != "backend" {
 		t.Fatalf("root = %+v", root)
@@ -149,9 +183,31 @@ func TestScanPlacesASubFolderSourceInTheRepo(t *testing.T) {
 	}
 }
 
-func TestScanAtTheRepoItselfOnlyNamesTheLanguage(t *testing.T) {
+func TestScanBesideOtherSourcesPutsEachFileWhereItReallyIs(t *testing.T) {
 	l := Language{Name: "typescript", FileIDs: true, Scan: func(string) (facts.Scan, error) { return found(), nil }}
-	got, _ := Source{Lang: l}.Scan("/repo")
+	got, _ := Source{Lang: l}.Scan("/repo", false)
+	// at the top of the repo, src/ is back: beside Go's folders the short tree would lie
+	if index, app := got.Modules[0], got.Modules[1]; index.Path != "src" || app.Path != "src/ui/app" || app.ID != "src/ui/app.js" {
+		t.Fatalf("index = %+v, app = %+v", index, app)
+	}
+	// a package with no file keeps the place its scanner gave it
+	if cart := got.Modules[3]; cart.Path != "cart" {
+		t.Fatalf("cart = %+v", cart)
+	}
+	got, _ = Source{Lang: l, Root: "web"}.Scan("/repo", false)
+	if index, app := got.Modules[0], got.Modules[1]; index.Path != "web/src" || app.Path != "web/src/ui/app" {
+		t.Fatalf("index = %+v, app = %+v", index, app)
+	}
+	for file, want := range map[string]string{"a/b.py": "a/b", "a/__init__.py": "a", "__init__.py": "", "index.ts": "", "x/index.d.ts": "x/index.d", "noext": "noext"} {
+		if got := filePlace(file); got != want {
+			t.Errorf("filePlace(%q) = %q, want %q", file, got, want)
+		}
+	}
+}
+
+func TestScanAtTheRepoItselfAloneOnlyNamesTheLanguage(t *testing.T) {
+	l := Language{Name: "typescript", FileIDs: true, Scan: func(string) (facts.Scan, error) { return found(), nil }}
+	got, _ := Source{Lang: l}.Scan("/repo", true)
 	want := found()
 	for i := range want.Modules {
 		want.Modules[i].Lang = "typescript"
@@ -160,7 +216,7 @@ func TestScanAtTheRepoItselfOnlyNamesTheLanguage(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 	failing := Language{Name: "go", Scan: func(string) (facts.Scan, error) { return facts.Scan{}, errors.New("boom") }}
-	if _, err := (Source{Lang: failing, Root: "x"}).Scan("/repo"); err == nil || err.Error() != "boom" {
+	if _, err := (Source{Lang: failing, Root: "x"}).Scan("/repo", true); err == nil || err.Error() != "boom" {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -180,29 +236,116 @@ func TestPlacedPutsACoverageReportInTheRepo(t *testing.T) {
 	}
 }
 
-func TestMergeKeepsEachModuleOnceAndRenamesAPlaceTakenTwice(t *testing.T) {
+func merge(sources []Source, scans ...facts.Scan) facts.Scan {
+	var refs []*facts.Scan
+	for i := range scans {
+		refs = append(refs, &scans[i])
+	}
+	return Merge(sources, refs)
+}
+
+func places(scan facts.Scan) map[string]string {
+	out := map[string]string{}
+	for _, m := range scan.Modules {
+		out[m.ID] = m.Place()
+	}
+	return out
+}
+
+var (
+	goSrc = Source{Lang: goLang}
+	tsSrc = Source{Lang: tsLang}
+)
+
+func TestMergeKeepsAModuleScannedTwiceOnceAndShowsTwoOnOnePlace(t *testing.T) {
 	goScan := facts.Scan{Lang: "go", Notes: []string{"from go"}, Modules: []facts.Module{
 		{ID: "m/internal/page", Path: "internal/page", Name: "page", Dir: "internal/page"}}}
 	tsScan := facts.Scan{Lang: "typescript", Notes: []string{"from ts"}, Modules: []facts.Module{
 		{ID: "internal/page.ts", Path: "internal/page", Name: "page", File: "internal/page.ts"},
 		{ID: "web/app.js", Path: "web/app", Name: "app", File: "web/app.js"}}}
 	again := facts.Scan{Lang: "typescript", Modules: []facts.Module{{ID: "web/app.js", Path: "web/app", File: "web/app.js"}}}
-	for _, order := range [][]facts.Scan{{goScan, tsScan, again}, {tsScan, goScan, again}} {
-		got := Merge(order)
-		places := map[string]string{}
-		for _, m := range got.Modules {
-			places[m.ID] = m.Place()
-		}
-		want := map[string]string{"m/internal/page": "internal/page", "internal/page.ts": "internal/page.ts", "web/app.js": "web/app"}
-		if !reflect.DeepEqual(places, want) || len(got.Modules) != 3 {
-			t.Fatalf("places = %v", places)
+	// the one with a file goes by its place and extension, whichever came first
+	want := map[string]string{"m/internal/page": "internal/page", "internal/page.ts": "internal/page.ts", "web/app.js": "web/app"}
+	for _, got := range []facts.Scan{merge([]Source{goSrc, tsSrc, tsSrc}, goScan, tsScan, again), merge([]Source{tsSrc, goSrc, tsSrc}, tsScan, goScan, again)} {
+		if !reflect.DeepEqual(places(got), want) || len(got.Modules) != 3 {
+			t.Fatalf("places = %v", places(got))
 		}
 		if len(got.Notes) != 2 || !strings.Contains(got.Lang, "+") {
 			t.Fatalf("notes %q, lang %q", got.Notes, got.Lang)
 		}
 	}
-	if got := Merge([]facts.Scan{goScan}); !reflect.DeepEqual(got, goScan) {
+	if got := merge([]Source{goSrc}, goScan); !reflect.DeepEqual(got, goScan) {
 		t.Fatalf("one scan: %+v", got)
+	}
+	// a shortened place gets the extension, not the whole file path, so it stays beside its siblings
+	short := facts.Scan{Lang: "typescript", Modules: []facts.Module{{ID: "web/src/internal/page.ts", Path: "internal/page", File: "web/src/internal/page.ts"}}}
+	if got := places(merge([]Source{goSrc, tsSrc}, goScan, short)); got["web/src/internal/page.ts"] != "internal/page.ts" {
+		t.Fatalf("places = %v", got)
+	}
+	// two with no file both show: the later is numbered
+	a := facts.Scan{Lang: "go", Modules: []facts.Module{{ID: "one/shop", Path: "shop", Dir: "shop"}}}
+	b := facts.Scan{Lang: "go", Modules: []facts.Module{{ID: "two/shop", Path: "shop", Dir: "shop/nested"}, {ID: "three/shop", Path: "shop", Dir: "shop/other"}}}
+	if got, want := places(merge([]Source{goSrc, goSrc}, a, b)), map[string]string{"one/shop": "shop", "two/shop": "shop (2)", "three/shop": "shop (3)"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("places = %v", got)
+	}
+}
+
+func TestMergeTellsApartTwoModulesWithOneIDAndKeepsTheirImports(t *testing.T) {
+	a := facts.Scan{Lang: "go", Modules: []facts.Module{
+		{ID: "app", Path: "services/a", Dir: "services/a", Imports: []facts.Import{{To: "app/db", Project: true}}},
+		{ID: "app/db", Path: "services/a/db", Dir: "services/a/db"}}}
+	b := facts.Scan{Lang: "go", Modules: []facts.Module{
+		{ID: "app", Path: "services/b", Dir: "services/b", Imports: []facts.Import{{To: "app/db", Project: true}, {To: "app/queue", Project: true}}},
+		{ID: "app/db", Path: "services/b/db", Dir: "services/b/db"},
+		{ID: "app/queue", Path: "services/b/queue", Dir: "services/b/queue"}}}
+	srcA, srcB := Source{Lang: goLang, Root: "services/a"}, Source{Lang: goLang, Root: "services/b"}
+	got := Merge([]Source{srcA, srcB}, []*facts.Scan{&a, &b})
+	want := map[string]string{"app": "services/a", "app/db": "services/a/db",
+		"app (services/b)": "services/b", "app/db (services/b)": "services/b/db", "app/queue": "services/b/queue"}
+	if !reflect.DeepEqual(places(got), want) {
+		t.Fatalf("places = %v", places(got))
+	}
+	// service b's main still imports its own db, under its new ID, and the module only it has
+	if imps := got.Modules[2].Imports; imps[0].To != "app/db (services/b)" || imps[1].To != "app/queue" {
+		t.Fatalf("imports = %+v", imps)
+	}
+	// the scan it came from is renamed too, so each is scored under its own ID
+	if b.Modules[0].ID != "app (services/b)" || b.Modules[1].ID != "app/db (services/b)" || a.Modules[0].ID != "app" {
+		t.Fatalf("a = %+v, b = %+v", a.Modules, b.Modules)
+	}
+	if len(got.Notes) != 1 || got.Notes[0] != `2 modules of go (services/b) share an ID with another source's and have " (services/b)" added to theirs.` {
+		t.Fatalf("notes = %q", got.Notes)
+	}
+}
+
+func TestMergePointsALibraryImportAtTheModuleAnotherSourceHas(t *testing.T) {
+	api := facts.Scan{Lang: "go", Modules: []facts.Module{{ID: "acme/api", Path: "services/api", Dir: "services/api",
+		Imports: []facts.Import{{To: "acme/util", Module: "acme/util"}, {To: "fmt", Std: true, Module: "fmt"}, {To: "acme/gone", Module: "acme/gone"}}}}}
+	util := facts.Scan{Lang: "go", Modules: []facts.Module{{ID: "acme/util", Path: "libs/util", Dir: "libs/util"}}}
+	web := facts.Scan{Lang: "typescript", Modules: []facts.Module{{ID: "apps/web/src/main.ts", Path: "apps/web/src/main", File: "apps/web/src/main.ts",
+		Imports: []facts.Import{{To: "@acme/ui", Module: "@acme/ui"}, {To: "@acme/icons", Module: "@acme/icons"}, {To: "zod", Module: "zod"}}}}}
+	ui := facts.Scan{Lang: "typescript", Packages: map[string]string{"@acme/ui": "packages/ui", "@acme/icons": "packages/icons"},
+		Modules: []facts.Module{
+			{ID: "packages/ui/src/index.ts", Path: "packages/ui/src", File: "packages/ui/src/index.ts",
+				Imports: []facts.Import{{To: "@acme/ui", Module: "@acme/ui"}}}, // itself, by name: not an import of itself
+			{ID: "packages/icons/index.js", Path: "packages/icons", File: "packages/icons/index.js"}}}
+	got := merge([]Source{goSrc, goSrc, tsSrc, tsSrc}, api, util, web, ui)
+	imports := map[string][]facts.Import{}
+	for _, m := range got.Modules {
+		imports[m.ID] = m.Imports
+	}
+	if imps := imports["acme/api"]; !reflect.DeepEqual(imps[0], facts.Import{To: "acme/util", Project: true}) || imps[1].Project || imps[2].Project {
+		t.Fatalf("api imports = %+v", imps)
+	}
+	wantWeb := []facts.Import{{To: "packages/ui/src/index.ts", Project: true}, {To: "packages/icons/index.js", Project: true}, {To: "zod", Module: "zod"}}
+	if !reflect.DeepEqual(imports["apps/web/src/main.ts"], wantWeb) {
+		t.Fatalf("web imports = %+v", imports["apps/web/src/main.ts"])
+	}
+	if imps := imports["packages/ui/src/index.ts"]; imps[0].Project {
+		t.Fatalf("ui imports = %+v", imps)
+	}
+	if api.Modules[0].Imports[0].Project {
+		t.Fatal("Merge changed the imports of the scan it was given")
 	}
 }
 

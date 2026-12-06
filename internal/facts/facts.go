@@ -63,12 +63,15 @@ func (m Module) Place() string {
 	return m.Path
 }
 
-// Scan is everything one scanner reports about a repo.
+// Scan is everything one scanner reports about a repo. Packages, when a
+// scanner knows them, are the names code elsewhere imports its folders by:
+// a package name, and the folder it stands for.
 type Scan struct {
-	Lang    string   `json:"lang"`
-	Prefix  string   `json:"prefix"`
-	Modules []Module `json:"modules"`
-	Notes   []string `json:"notes,omitempty"`
+	Lang     string            `json:"lang"`
+	Prefix   string            `json:"prefix"`
+	Modules  []Module          `json:"modules"`
+	Notes    []string          `json:"notes,omitempty"`
+	Packages map[string]string `json:"packages,omitempty"`
 }
 
 // Grade is a module's lamp.

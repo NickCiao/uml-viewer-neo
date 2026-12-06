@@ -439,3 +439,36 @@ func TestTheDefaultPolicyShowsHowToListSourcesButListsNone(t *testing.T) {
 		t.Fatalf("sources = %v, err = %v", p.Sources, err)
 	}
 }
+
+func TestLoadRejectsASourceListedTwiceOrWithNothingSaid(t *testing.T) {
+	for text, want := range map[string]string{
+		"[[sources]]\nlang = \"go\"\n[[sources]]\nlang = \"go\"\nroot = \"./\"\n":                   `sources lists go at "" twice`,
+		"[[sources]]\nlang = \"go\"\nroot = \"web\"\n[[sources]]\nlang = \"go\"\nroot = \"web/\"\n": `sources lists go at "web" twice`,
+		"[[sources]]\n": "each of sources needs a lang",
+	} {
+		if _, err := loadText(t, text); err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("%q: err = %v", text, err)
+		}
+	}
+	// the same folder for two languages is two sources
+	if p, err := loadText(t, "[[sources]]\nlang = \"go\"\n[[sources]]\nlang = \"typescript\"\n"); err != nil || len(p.Sources) != 2 {
+		t.Fatalf("sources = %v, err = %v", p.Sources, err)
+	}
+}
+
+// umlv removes the old report before a test run, so the path must not reach outside.
+func TestLoadRejectsAReportPathThatLeavesItsFolder(t *testing.T) {
+	for _, text := range []string{
+		"[coverage]\nreport = \"../outside.txt\"\n",
+		"[coverage]\nreport = \"/etc/passwd\"\n",
+		"[coverage]\nreport = \"build/../../outside.txt\"\n",
+		"[[sources]]\nlang = \"go\"\nreport = \"../../outside.txt\"\n",
+	} {
+		if _, err := loadText(t, text); err == nil || !strings.Contains(err.Error(), "a coverage report must be a path inside the folder its tests run in") {
+			t.Fatalf("%q: err = %v", text, err)
+		}
+	}
+	if _, err := loadText(t, "[coverage]\nreport = \"build/../cover.out\"\n[[sources]]\nlang = \"go\"\nreport = \"cov/final.json\"\n"); err != nil {
+		t.Fatalf("paths that stay inside: %v", err)
+	}
+}
