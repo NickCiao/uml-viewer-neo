@@ -99,7 +99,6 @@ func TestScanLeavesOutOtherLanguagesVendoredCodeAndTestData(t *testing.T) {
 }
 
 func TestScanSaysWhichImportsAClassInheritsFromOrImplements(t *testing.T) {
-	root := t.TempDir()
 	files := map[string]string{
 		"zoo/__init__.py": "",
 		"zoo/animals.py": "from typing import Protocol\nfrom abc import ABC, ABCMeta\nimport abc\n" +
@@ -125,6 +124,28 @@ func TestScanSaysWhichImportsAClassInheritsFromOrImplements(t *testing.T) {
 		// a module by itself is no base
 		"zoo/odd.py": "from zoo import animals\nclass Odd(animals): pass\n",
 	}
+	got := kindsOf(t, files)
+	want := map[string]string{
+		"zoo/dog.py -> zoo/animals.py":    facts.Inherits,
+		"zoo/duck.py -> zoo/animals.py":   facts.Implements,
+		"zoo/fish.py -> zoo/animals.py":   facts.Implements,
+		"zoo/bird.py -> zoo/animals.py":   facts.Implements,
+		"zoo/hare.py -> zoo/animals.py":   facts.Implements,
+		"zoo/both.py -> zoo/animals.py":   facts.Inherits,
+		"zoo/crate.py -> zoo/generic.py":  facts.Inherits,
+		"zoo/keeper.py -> zoo/animals.py": "",
+		"zoo/odd.py -> zoo/animals.py":    "",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("kinds = %v", got)
+	}
+}
+
+// kindsOf scans the files as a project and gives "module -> import": kind
+// for every import of a project module.
+func kindsOf(t *testing.T, files map[string]string) map[string]string {
+	t.Helper()
+	root := t.TempDir()
 	for name, src := range files {
 		os.MkdirAll(filepath.Join(root, filepath.Dir(name)), 0o755)
 		if err := os.WriteFile(filepath.Join(root, name), []byte(src), 0o644); err != nil {
@@ -143,16 +164,133 @@ func TestScanSaysWhichImportsAClassInheritsFromOrImplements(t *testing.T) {
 			}
 		}
 	}
+	return got
+}
+
+func TestScanTellsARealInterfaceFromALookalike(t *testing.T) {
+	got := kindsOf(t, map[string]string{
+		"net/__init__.py": "",
+		// Protocol and ABC count only when they are typing's and abc's own
+		"net/wire.py": "from asyncio import Protocol\nclass Wire(Protocol): pass\n" +
+			"class ABC: pass\nclass Frame(ABC): pass\n",
+		"net/ports.py": "from typing import Protocol as P\nimport typing as t\nimport typing_extensions\nimport abc\n" +
+			"class Port(P): pass\nclass Plug(t.Protocol): pass\nclass Jack(typing_extensions.Protocol): pass\n" +
+			"class Meta(metaclass=abc.ABCMeta): pass\n" +
+			// a nested class is judged by itself, not by a top-level class of its name
+			"class Outer:\n    class Inner(P): pass\nclass Inner: pass\n",
+		// the usual fallback for an old Python keeps the name a marker
+		"net/compat.py": "try:\n    from typing import Protocol\nexcept ImportError:\n    Protocol = object\n" +
+			"class Old(Protocol): pass\n",
+		"net/a.py": "from net.wire import Wire\nclass A(Wire): pass\n",
+		"net/b.py": "from net.wire import Frame\nclass B(Frame): pass\n",
+		"net/c.py": "from net.ports import Port\nclass C(Port): pass\n",
+		"net/d.py": "from net.ports import Plug\nclass D(Plug): pass\n",
+		"net/e.py": "from net.ports import Jack\nclass E(Jack): pass\n",
+		"net/f.py": "from net.ports import Meta\nclass F(Meta): pass\n",
+		"net/g.py": "from net.ports import Outer\nclass G(Outer.Inner): pass\n",
+		"net/h.py": "from net.ports import Inner\nclass H(Inner): pass\n",
+		"net/i.py": "from net.compat import Old\nclass I(Old): pass\n",
+		// a class that takes the marker's name over is no marker
+		"net/mine.py": "from typing import Protocol\nclass Protocol: pass\nclass Mine(Protocol): pass\n",
+		"net/l.py":    "from net.mine import Mine\nclass L(Mine): pass\n",
+		// a module of the project's own called typing is not the standard one
+		"net/typing.py": "class Protocol: pass\n",
+		"net/rel.py":    "from .typing import Protocol\nclass Rel(Protocol): pass\n",
+		"net/k.py":      "from net.rel import Rel\nclass K(Rel): pass\n",
+		// an interface that extends an interface inherits, as in TypeScript
+		"net/j.py": "from typing import Protocol\nfrom net.ports import Port\nclass J(Port, Protocol): pass\n",
+	})
 	want := map[string]string{
-		"zoo/dog.py -> zoo/animals.py":    facts.Inherits,
-		"zoo/duck.py -> zoo/animals.py":   facts.Implements,
-		"zoo/fish.py -> zoo/animals.py":   facts.Implements,
-		"zoo/bird.py -> zoo/animals.py":   facts.Implements,
-		"zoo/hare.py -> zoo/animals.py":   facts.Implements,
-		"zoo/both.py -> zoo/animals.py":   facts.Inherits,
-		"zoo/crate.py -> zoo/generic.py":  facts.Inherits,
-		"zoo/keeper.py -> zoo/animals.py": "",
-		"zoo/odd.py -> zoo/animals.py":    "",
+		"net/a.py -> net/wire.py":     facts.Inherits,
+		"net/b.py -> net/wire.py":     facts.Inherits,
+		"net/c.py -> net/ports.py":    facts.Implements,
+		"net/d.py -> net/ports.py":    facts.Implements,
+		"net/e.py -> net/ports.py":    facts.Implements,
+		"net/f.py -> net/ports.py":    facts.Implements,
+		"net/g.py -> net/ports.py":    facts.Implements,
+		"net/h.py -> net/ports.py":    facts.Inherits,
+		"net/i.py -> net/compat.py":   facts.Implements,
+		"net/j.py -> net/ports.py":    facts.Inherits,
+		"net/l.py -> net/mine.py":     facts.Inherits,
+		"net/rel.py -> net/typing.py": facts.Inherits,
+		"net/k.py -> net/rel.py":      facts.Inherits,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("kinds = %v", got)
+	}
+}
+
+func TestScanFollowsABaseToTheModuleThatDefinesIt(t *testing.T) {
+	got := kindsOf(t, map[string]string{
+		"ports/__init__.py": "from .repo import Repo\nfrom .repo import Plain as Simple\nfrom . import loop\n",
+		"ports/repo.py":     "from abc import ABC\nclass Repo(ABC): pass\nclass Plain: pass\n",
+		// two modules that hand each other a name end the search, not hang it
+		"ports/loop.py":   "from ports.back import Ring\n",
+		"ports/back.py":   "from ports.loop import Ring\n",
+		"app/__init__.py": "",
+		// the arrow still goes to the module imported from
+		"app/store.py": "from ports import Repo\nclass Store(Repo): pass\n",
+		"app/plain.py": "from ports import Simple\nclass Mine(Simple): pass\n",
+		"app/ring.py":  "from ports.loop import Ring\nclass Band(Ring): pass\n",
+		// a class reached through a package with no import of its module gets an arrow of its own
+		"app/deep.py": "import ports\nclass Deep(ports.repo.Repo): pass\n",
+		// the second of two dotted imports, and a kind on an import that is not the first
+		"app/two.py": "import ports.back\nimport ports.repo\nclass Two(ports.repo.Plain): pass\n",
+	})
+	want := map[string]string{
+		"ports/__init__.py -> ports/repo.py": "",
+		"ports/__init__.py -> ports/loop.py": "",
+		"ports/loop.py -> ports/back.py":     "",
+		"ports/back.py -> ports/loop.py":     "",
+		"app/store.py -> ports/__init__.py":  facts.Implements,
+		"app/plain.py -> ports/__init__.py":  facts.Inherits,
+		"app/ring.py -> ports/loop.py":       facts.Inherits,
+		"app/deep.py -> ports/__init__.py":   "",
+		"app/deep.py -> ports/repo.py":       facts.Implements,
+		"app/two.py -> ports/back.py":        "",
+		"app/two.py -> ports/repo.py":        facts.Inherits,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("kinds = %v", got)
+	}
+}
+
+func TestScanReadsABaseByTheNamesInScopeAtItsClass(t *testing.T) {
+	got := kindsOf(t, map[string]string{
+		"zoo/__init__.py": "",
+		"zoo/animals.py":  "class Animal: pass\n",
+		"zoo/fast.py":     "class Base: pass\n",
+		"zoo/slow.py":     "class Base: pass\n",
+		// a class or an assignment that takes the name over ends the import's hold on it
+		"zoo/own.py":   "from zoo.animals import Animal\nclass Animal: pass\nclass Dog(Animal): pass\n",
+		"zoo/given.py": "from zoo.animals import Animal\nAnimal = object\nclass Dog(Animal): pass\n",
+		// but the class that takes it over may itself be built on the import
+		"zoo/wrap.py": "from zoo.animals import Animal\nclass Animal(Animal): pass\n",
+		// an import inside a function binds nothing a class outside it sees
+		"zoo/local.py": "def f():\n    from zoo.animals import Animal\nclass Animal: pass\nclass Dog(Animal): pass\n",
+		// nor is a class inside a function read: its bases may be the function's own
+		"zoo/inner.py": "from zoo.animals import Animal\ndef make(Animal):\n    class Dog(Animal): pass\n",
+		// either import of a try/except pair may be the base
+		"zoo/pair.py": "try:\n    from zoo.fast import Base\nexcept ImportError:\n    from zoo.slow import Base\nclass X(Base): pass\n",
+		// an import under an if binds, and storing on a module does not take its name over
+		"zoo/cond.py": "import sys\nimport zoo.animals as a\nif sys.platform:\n    from zoo.fast import Base\n" +
+			"a.flag = 1\nclass X(Base): pass\nclass Y(a.Animal): pass\n",
+		// a base reached through the module's own name is no import of itself
+		"zoo/selfish.py": "import zoo.selfish\nclass A: pass\nclass B(zoo.selfish.A): pass\n",
+		// bases that are not names are passed over
+		"zoo/odd.py": "from zoo.animals import Animal\nbases = [Animal]\nclass A(*bases): pass\nclass B(type('C', (), {})): pass\n",
+	})
+	want := map[string]string{
+		"zoo/own.py -> zoo/animals.py":   "",
+		"zoo/given.py -> zoo/animals.py": "",
+		"zoo/wrap.py -> zoo/animals.py":  facts.Inherits,
+		"zoo/local.py -> zoo/animals.py": "",
+		"zoo/inner.py -> zoo/animals.py": "",
+		"zoo/pair.py -> zoo/fast.py":     facts.Inherits,
+		"zoo/pair.py -> zoo/slow.py":     facts.Inherits,
+		"zoo/cond.py -> zoo/fast.py":     facts.Inherits,
+		"zoo/cond.py -> zoo/animals.py":  facts.Inherits,
+		"zoo/odd.py -> zoo/animals.py":   "",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("kinds = %v", got)

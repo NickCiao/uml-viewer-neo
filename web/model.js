@@ -25,6 +25,11 @@ export function shorten(name, max = 24) {
   return name.slice(0, head) + '…' + name.slice(name.length - (keep - head));
 }
 
+// What an object holds under a module's or folder's name. The names are the
+// repo's own, and one called "toString" or "constructor" must not find what
+// every object inherits.
+export const own = (obj, key) => (obj && Object.hasOwn(obj, key) ? obj[key] : undefined);
+
 const keyOf = (segs) => segs.join('/');
 const under = (tree, folder) => folder.every((s, i) => tree[i] === s);
 
@@ -111,7 +116,7 @@ export function viewAt(page, folder) {
       if (!t) continue;
       const to = boxKey(t);
       const bad = (m.breaks || []).includes(target);
-      const kind = (m.kinds || {})[target];
+      const kind = own(m.kinds, target);
       if (from !== null && to !== null) {
         // Both ends in one folder box: no arrow at this level, so the box counts the break.
         if (from === to && bad) boxes.get(from).hidden += 1;
@@ -134,7 +139,7 @@ export function viewAt(page, folder) {
   const counts = { red: 0, amber: 0, green: 0, unlit: 0 };
   const list = [...boxes.values()].sort((a, b) => a.key.localeCompare(b.key)).map((b) => {
     const measured = b.members.filter((m) => m.grade !== 'unlit').length;
-    const pool = b.folder ? (page.folders || {})[b.key] || null : null;
+    const pool = b.folder ? own(page.folders, b.key) || null : null;
     const grade = b.folder ? (pool ? pool.grade : 'unlit') : b.module.grade;
     // A folder's lamp pools its functions, so a red module inside a calmer
     // folder is named on the box rather than hidden by the average.
@@ -162,8 +167,11 @@ export function viewAt(page, folder) {
     key: l.id, id: l.id, name: l.name,
     width: Math.ceil(l.name.length * GEOMETRY.detailW + 2 * GEOMETRY.libPad), height: GEOMETRY.libH,
   }));
-  // Rule-breaking imports first, so a long list never cuts them off.
-  const byName = (a, b) => (b.breaks ? 1 : 0) - (a.breaks ? 1 : 0) || a.from.localeCompare(b.from) || a.to.localeCompare(b.to);
+  // Rule-breaking imports first, then those that inherit or implement, so a
+  // long list never cuts off what the arrow's colour and head are showing.
+  const first = (is) => (a, b) => (is(b) ? 1 : 0) - (is(a) ? 1 : 0);
+  const byName = (a, b) => first((i) => i.breaks)(a, b) || first((i) => i.kind)(a, b) ||
+    a.from.localeCompare(b.from) || a.to.localeCompare(b.to);
   for (const a of arrows.values()) a.imports.sort(byName);
   const drawn = [...arrows.values()];
   // The legend counts every break in the repo, wherever this view is: an

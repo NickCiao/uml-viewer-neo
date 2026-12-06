@@ -221,59 +221,161 @@ def dotted(node):
     return [node.id] + parts if isinstance(node, ast.Name) else None
 
 
-def abstract_classes(tree):
-    """A module's top-level classes that are a Protocol or an ABC: a class
-    built on one of these implements an interface more than it inherits."""
-    out = set()
-    for node in tree.body:
-        if not isinstance(node, ast.ClassDef):
+def module_level(body, top=True):
+    """(statement, whether it stands directly in the body) in order, with
+    those inside ifs, tries, loops, withs and matches, but not those inside
+    functions or classes: the statements that bind the names a class
+    statement beside them sees."""
+    for node in body:
+        yield node, top
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             continue
-        bases = [dotted(b) for b in node.bases]
-        metas = [dotted(k.value) for k in node.keywords if k.arg == "metaclass"]
-        if (any(b and b[-1] in ("Protocol", "ABC") for b in bases)
-                or any(m and m[-1] == "ABCMeta" for m in metas)):
-            out.add(node.name)
-    return out
+        for field in ("body", "orelse", "finalbody"):
+            inner = getattr(node, field, None)
+            if isinstance(inner, list):
+                yield from module_level(inner, False)
+        for part in getattr(node, "handlers", []) + getattr(node, "cases", []):
+            yield from module_level(part.body, False)
 
 
-def bindings(tree, module, is_package, modules):
-    """What each imported name stands for: (dotted module, None) for a
-    module, (dotted module, name) for a name imported from one."""
-    package = module if is_package else module.rpartition(".")[0]
-    out = {}
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            for a in node.names:
-                top = a.name.split(".")[0]
-                out[a.asname or top] = (a.name if a.asname else top, None)
-        elif isinstance(node, ast.ImportFrom):
-            base = absolute_base(node, package)
-            for a in node.names:
-                full = base + "." + a.name if base else a.name
-                out[a.asname or a.name] = (full, None) if full in modules else (base, a.name)
-    return out
+# The names that make a class an interface, by the module that has them.
+INTERFACES = {"typing": ("Protocol",), "typing_extensions": ("Protocol",), "abc": ("ABC", "ABCMeta")}
 
 
-def class_edges(tree, module, is_package, modules, abstract):
-    """{project module: kind} for the classes here built on a class from
-    another project module: "implements" when that class is a Protocol or an
-    ABC, "inherits" otherwise. A module that does both to one module inherits."""
-    names = bindings(tree, module, is_package, modules)
-    edges = {}
-    for node in ast.walk(tree):
-        for base in node.bases if isinstance(node, ast.ClassDef) else []:
-            parts = dotted(base)
-            if not parts or parts[0] not in names:
-                continue
-            path, cls = names[parts[0]]
-            if cls is None and len(parts) == 1:
-                continue  # a module by itself is no base class
-            if cls is None:  # a module: the rest is more of its path, then the class
-                path, cls = ".".join([path] + parts[1:-1]), parts[-1]
+def bind(node, package, modules, imports, markers):
+    """Record what an import statement binds. `imports` maps a name to every
+    import that binds it, each (dotted module, None) for a module or
+    (dotted module, name) for a name taken from one; a try/except pair of
+    imports gives two. `markers` maps a name to the interface marker it
+    stands for: "Protocol", "ABC" or "ABCMeta" taken from typing or abc, or
+    the name of one of those modules."""
+    if isinstance(node, ast.Import):
+        for a in node.names:
+            top = a.name.split(".")[0]
+            imports.setdefault(a.asname or top, []).append((a.name if a.asname else top, None))
+            if a.name in INTERFACES:
+                markers[a.asname or top] = a.name
+        return
+    base = absolute_base(node, package)
+    for a in node.names:
+        full = base + "." + a.name if base else a.name
+        imports.setdefault(a.asname or a.name, []).append((full, None) if full in modules else (base, a.name))
+        if not node.level and a.name in INTERFACES.get(node.module, ()):
+            markers[a.asname or a.name] = a.name
+
+
+def rebound(node):
+    """The names a statement binds some other way than by importing."""
+    if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+        return [node.name]
+    targets = getattr(node, "targets", None) or [getattr(node, "target", None)]
+    return [n.id for t in targets if t is not None for n in ast.walk(t)
+            if isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Store, ast.Del))]
+
+
+def marker(node, markers):
+    """The interface marker an expression names, "Protocol" say, or None:
+    `Protocol` or `P` imported from typing, or `typing.Protocol`."""
+    parts = dotted(node)
+    if not parts:
+        return None
+    named = markers.get(parts[0])
+    if len(parts) == 1:
+        return named  # a module's name, for a module, which is no marker itself
+    return parts[1] if len(parts) == 2 and parts[1] in INTERFACES.get(named, ()) else None
+
+
+def declares_interface(cls, markers):
+    """Whether a class statement itself says it is a Protocol or an ABC."""
+    return (any(marker(b, markers) in ("Protocol", "ABC") for b in cls.bases)
+            or any(k.arg == "metaclass" and marker(k.value, markers) == "ABCMeta" for k in cls.keywords))
+
+
+def nested(cls, owner=()):
+    """(dotted name, class statement) for a class and the classes in it."""
+    name = owner + (cls.name,)
+    yield ".".join(name), cls
+    for node, _ in module_level(cls.body):
+        if isinstance(node, ast.ClassDef):
+            yield from nested(node, name)
+
+
+def class_targets(parts, imports, modules):
+    """(project module, dotted class name) for each thing the dotted name
+    `parts` may stand for, going by the imports of its first part."""
+    for path, name in imports.get(parts[0], []) if parts else []:
+        if name is not None:
             target = longest_project_prefix(path, modules)
-            if not target or target == module:
+            if target:
+                yield target, ".".join([name] + parts[1:])
+            continue
+        full = path.split(".") + parts[1:]
+        if len(parts) == 1:
+            continue  # a module by itself is no class
+        for i in range(len(full) - 1, 0, -1):  # the longest module, then the class in it
+            if ".".join(full[:i]) in modules:
+                yield ".".join(full[:i]), ".".join(full[i:])
+                break
+
+
+def module_info(tree, module, is_package, modules):
+    """What class_edges needs to know of one module: what its names stand
+    for once it has run ("imports"), which of its classes say they are a
+    Protocol or an ABC ("interface"), and for each class statement whether
+    it says so and what it is built on ("built"), going by the names as they
+    stood when the statement ran.
+
+    A name the module binds again at its top level with a class, a def or an
+    assignment is its own from there on. One bound again inside an if or a
+    try stays what it was imported as too: that is the other way the same
+    name is had. A class inside a function is left out: its bases may be the
+    function's own names.
+    """
+    package = module if is_package else module.rpartition(".")[0]
+    imports, markers, interface, built = {}, {}, {}, []
+    for node, top in module_level(tree.body):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            bind(node, package, modules, imports, markers)
+            continue
+        if isinstance(node, ast.ClassDef):
+            for name, cls in nested(node):
+                interface[name] = declares_interface(cls, markers)
+                built.append((interface[name], [t for b in cls.bases
+                                                for t in class_targets(dotted(b), imports, modules)]))
+        if top:
+            for name in rebound(node):
+                imports.pop(name, None)
+                markers.pop(name, None)
+    return {"imports": imports, "interface": interface, "built": built}
+
+
+def is_interface(module, name, infos, modules, seen):
+    """Whether the class `name` of a project module says it is a Protocol or
+    an ABC, followed through re-exports to the module that defines it."""
+    if (module, name) in seen:
+        return False
+    seen.add((module, name))
+    info = infos[module]
+    if name in info["interface"]:
+        return info["interface"][name]
+    return any(is_interface(m, n, infos, modules, seen)
+               for m, n in class_targets(name.split("."), info["imports"], modules))
+
+
+def class_edges(module, infos, modules):
+    """{project module: kind} for the classes here built on a class from
+    another project module: "implements" when that class says it is a
+    Protocol or an ABC, "inherits" otherwise, and when the class built on it
+    says so too, as an interface extends an interface. A module that does
+    both to one module inherits."""
+    edges = {}
+    for own, targets in infos[module]["built"]:
+        for target, name in targets:
+            if target == module:
                 continue
-            kind = "implements" if cls in abstract[target] else "inherits"
+            kind = "inherits"
+            if not own and is_interface(target, name, infos, modules, set()):
+                kind = "implements"
             if edges.get(target) != "inherits":
                 edges[target] = kind
     return edges
@@ -310,7 +412,8 @@ def main():
     tops = {name.split(".")[0] for name in parsed}
     prefix = next(iter(tops)) if len(tops) == 1 else ""
     std = stdlib_names()
-    abstract = {name: abstract_classes(tree) for name, (_, tree) in parsed.items()}
+    infos = {name: module_info(tree, name, os.path.basename(path) == "__init__.py", parsed)
+             for name, (path, tree) in parsed.items()}
 
     modules = []
     for name in sorted(parsed):
@@ -318,7 +421,7 @@ def main():
         rel = os.path.relpath(path, root).replace(os.sep, "/")
         is_package = os.path.basename(path) == "__init__.py"
         imports, seen = [], set()
-        kinds = class_edges(tree, name, is_package, parsed, abstract)
+        kinds = class_edges(name, infos, parsed)
         for base, names in raw_imports(tree, name, is_package):
             targets = resolve(base, names, parsed)
             if targets:
@@ -337,6 +440,10 @@ def main():
                     if top in std:
                         imp["std"] = True
                     imports.append(imp)
+        for t in sorted(kinds):  # a class reached with no import of its own module
+            if ("p", t) not in seen:
+                target = os.path.relpath(parsed[t][0], root).replace(os.sep, "/")
+                imports.append({"to": target, "project": True, "kind": kinds[t]})
         tail = name[len(prefix) + 1:] if prefix and name != prefix else (
             "" if name == prefix else name)
         modules.append({

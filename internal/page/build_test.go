@@ -161,6 +161,20 @@ func TestBuildSaysWhichUsesAreMoreThanAnImport(t *testing.T) {
 	if got := find(Build(scan, shopScores(), shopOptions()), "src/pricing.ts").Kinds; got != nil {
 		t.Fatalf("kinds = %v", got)
 	}
+	// two imports that reach one module, as joined sources can give: inheriting wins either way round,
+	// and a kind on a library import is nothing to draw
+	for _, order := range [][2]string{{"inherits", "implements"}, {"implements", "inherits"}} {
+		scan = shopScan()
+		for i := range scan.Modules {
+			if scan.Modules[i].ID == "src/index.ts" {
+				scan.Modules[i].Imports = []facts.Import{{To: "src/pricing.ts", Project: true, Kind: order[0]},
+					{To: "src/pricing.ts", Project: true, Kind: order[1]}, {To: "react", Module: "react", Kind: "inherits"}}
+			}
+		}
+		if got := find(Build(scan, shopScores(), shopOptions()), "src/index.ts").Kinds; !reflect.DeepEqual(got, map[string]string{"src/pricing.ts": "inherits"}) {
+			t.Fatalf("%v: kinds = %v", order, got)
+		}
+	}
 }
 
 func TestBuildGradesEveryFolder(t *testing.T) {

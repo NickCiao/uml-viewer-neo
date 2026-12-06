@@ -1,6 +1,6 @@
 // render.js: positions in; SVG for the diagram and HTML for the header and
 // card out, as strings. No DOM here, so all of it runs under node --test.
-import { GEOMETRY as G, viewAt } from './model.js';
+import { GEOMETRY as G, own, viewAt } from './model.js';
 
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESCAPES[c]);
@@ -220,12 +220,19 @@ function folderSection(page, b) {
 }
 
 // A box's partners on one side; an import that breaks the dependency rule is
-// marked on both of its ends, and so is one that inherits or implements.
+// marked on both of its ends, and so is one that inherits or implements. The
+// two are separate facts about a partner, and are set apart as such.
 function partners(title, side) {
   if (side.on.length + side.off.length === 0) return '';
-  const kind = (k) => (side.kinds[k] ? ` <span class="kind">${esc(side.kinds[k].join(', '))}</span>` : '');
-  const bad = (k) => kind(k) + (side.bad.includes(k) ? ` <span class="bad"><span class="x">✗</span> breaks ${RULE}</span>` : '');
-  const items = side.on.map((k) => `<li>${esc(displayName(k))}${bad(k)}</li>`).join('') +
-    side.off.map((k) => `<li class="off">${esc(k)} (outside)${bad(k)}</li>`).join('');
+  const notes = (k) => {
+    const kinds = own(side.kinds, k);
+    const said = [
+      kinds ? `<span class="kind">${esc(kinds.join(', '))}</span>` : '',
+      side.bad.includes(k) ? `<span class="bad"><span class="x">✗</span> breaks ${RULE}</span>` : '',
+    ].filter(Boolean);
+    return said.length ? ' ' + said.join(' · ') : '';
+  };
+  const items = side.on.map((k) => `<li>${esc(displayName(k))}${notes(k)}</li>`).join('') +
+    side.off.map((k) => `<li class="off">${esc(k)} (outside)${notes(k)}</li>`).join('');
   return `<h3>${title}</h3><ul>${items}</ul>`;
 }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { viewAt, shorten, folderExists, GEOMETRY } from './model.js';
+import { folderExists, GEOMETRY, own, shorten, viewAt } from './model.js';
 
 const page = JSON.parse(readFileSync(new URL('./testdata/shop.page.json', import.meta.url)));
 const box = (view, key) => view.boxes.find((b) => b.key === key);
@@ -177,6 +177,37 @@ test('an import that inherits or implements carries its kind to the arrow and to
   const plain = { ...both, modules: both.modules.map((m) => ({ ...m, kinds: undefined })) };
   assert.equal(viewAt(plain, []).isa, false);
   assert.equal(viewAt(plain, []).arrows[0].isa, undefined);
+});
+
+test('a module or folder named like something every object has is only itself', () => {
+  // none of these has a kind or a pooled grade, though {}.toString and {}.constructor exist
+  const odd = { libraries: [], folders: {}, modules: [
+    { id: 'a', tree: ['a'], grade: 'unlit', uses: ['toString', 'constructor/x', '__proto__'], kinds: {}, functions: [] },
+    { id: 'toString', tree: ['toString'], grade: 'unlit', uses: [], functions: [] },
+    { id: '__proto__', tree: ['__proto__'], grade: 'unlit', uses: [], functions: [] },
+    { id: 'constructor/x', tree: ['constructor', 'x'], grade: 'unlit', uses: [], functions: [] }] };
+  const view = viewAt(odd, []);
+  assert.deepEqual(view.arrows.map((a) => [a.to, a.isa, a.imports[0].kind]),
+    [['toString', undefined, undefined], ['constructor', undefined, undefined], ['__proto__', undefined, undefined]]);
+  assert.deepEqual(box(view, 'a').uses.kinds, {});
+  assert.deepEqual([box(view, 'constructor').grade, box(view, 'constructor').pool], ['unlit', null]);
+  assert.deepEqual(view.counts, { red: 0, amber: 0, green: 0, unlit: 4 });
+  // and a kind such a module does have is found under its name
+  odd.modules[0].kinds = { toString: 'inherits' };
+  assert.deepEqual(box(viewAt(odd, []), 'a').uses.kinds, { toString: ['inherits'] });
+  assert.equal(own({ a: 1 }, 'a'), 1);
+  assert.equal(own({ a: 1 }, 'valueOf'), undefined);
+  assert.equal(own(undefined, 'a'), undefined);
+});
+
+test('in an arrow\'s list, imports that break the rule lead, then those that inherit or implement', () => {
+  const many = { libraries: [], levels: 2, modules: [
+    { id: 'o/a', tree: ['orders', 'a'], grade: 'unlit', uses: ['m'], functions: [] },
+    { id: 'o/b', tree: ['orders', 'b'], grade: 'unlit', uses: ['m'], kinds: { m: 'implements' }, functions: [] },
+    { id: 'o/c', tree: ['orders', 'c'], grade: 'unlit', uses: ['m'], kinds: { m: 'inherits' }, functions: [] },
+    { id: 'o/d', tree: ['orders', 'd'], grade: 'unlit', uses: ['m'], breaks: ['m'], functions: [] },
+    { id: 'm', tree: ['money'], grade: 'unlit', uses: [], functions: [] }] };
+  assert.deepEqual(viewAt(many, []).arrows[0].imports.map((i) => i.from), ['orders/d', 'orders/b', 'orders/c', 'orders/a']);
 });
 
 test('the legend counts boxes at this level by lamp', () => {

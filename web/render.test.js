@@ -102,8 +102,35 @@ test('the legend explains the hollow triangle only when the page has one, and a 
   assert.ok(renderCard(page, top, 'checkout').includes('<li>pricing <span class="kind">inherits</span></li>'));
   assert.ok(renderCard(page, top, 'pricing').includes('<h3>Used by</h3><ul><li>checkout <span class="kind">inherits</span></li></ul>'));
   const css = readFileSync(new URL('./style.css', import.meta.url), 'utf8');
-  assert.ok(/\.isa \{ fill: var\(--charcoal\); stroke: var\(--arrow\);/.test(css), 'the triangle is hollow');
+  assert.ok(/\.isa \{ fill: var\(--charcoal\); stroke: var\(--arrow\); stroke-width: 1\.2px; \}/.test(css), 'the triangle is hollow, with a line to see it by');
   assert.ok(/\.isa\.isa-bad \{ stroke: var\(--lamp-red\); \}/.test(css) && /\.isa\.isa-hi \{ stroke: var\(--cream\); \}/.test(css));
+  assert.ok(css.indexOf('.isa.isa-bad {') > css.indexOf('.isa.isa-hi {') && css.indexOf('.isa.isa-hi {') > css.indexOf('.isa {'), 'red wins over the highlight, and both over the plain line');
+  // the legend sits on the header, so its triangle is hollow against that
+  assert.ok(/#header \{[^}]*background: var\(--panel\)/.test(css) && /\.isa-mark \.isa \{ fill: var\(--panel\); \}/.test(css));
+  assert.ok(css.indexOf('.isa-mark .isa {') > css.indexOf('.isa {'));
+  assert.ok(/#card \.kind \{ font-size: 12px; color: var\(--cream-dim\); \}/.test(css));
+});
+
+test('the hollow triangle is a closed outline whose tip is where the arrow ends', () => {
+  const svg = renderDiagram(top, fakePos(top), on);
+  assert.ok(svg.includes('<marker id="isa" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" ' +
+    'markerUnits="userSpaceOnUse" orient="auto"><path class="isa isa" d="M1,1 L11,6 L1,11 z"/></marker>'));
+});
+
+test('a card keeps what a partner is called and what the import is apart, whatever the names', () => {
+  const odd = { libraries: [], modules: [
+    { id: 'a', tree: ['a'], grade: 'unlit', uses: ['toString', 'b'], kinds: { b: '<b>' }, functions: [] },
+    { id: 'toString', tree: ['toString'], grade: 'unlit', uses: [], functions: [] },
+    { id: 'b', tree: ['b'], grade: 'unlit', uses: [], functions: [] }] };
+  const card = renderCard(odd, viewAt(odd, []), 'a');
+  // a partner named like something every object has gets no kind, and a kind is escaped
+  assert.ok(card.includes('<h3>Uses</h3><ul><li>b <span class="kind">&lt;b&gt;</span></li><li>toString</li></ul>'));
+  // a folder that does both to a partner says both
+  const both = { libraries: [], modules: [
+    { id: 'z/a', tree: ['zoo', 'a'], grade: 'unlit', uses: ['x'], kinds: { x: 'inherits' }, functions: [] },
+    { id: 'z/b', tree: ['zoo', 'b'], grade: 'unlit', uses: ['x'], kinds: { x: 'implements' }, functions: [] },
+    { id: 'x', tree: ['x'], grade: 'unlit', uses: [], functions: [] }] };
+  assert.ok(renderCard(both, viewAt(both, []), 'zoo').includes('<li>x <span class="kind">implements, inherits</span></li>'));
 });
 
 test('the legend counts the imports that break the dependency rule in the whole repo, only when the policy has levels', () => {
@@ -141,14 +168,14 @@ test('a card says its module\'s level and marks the partners the dependency rule
   const pricing = renderCard(page, top, 'pricing');
   const note = '<span class="bad"><span class="x">✗</span> breaks the dependency rule</span>';
   assert.ok(pricing.includes('<p class="stats">Level 3 of 3, counted from the outside in</p>'));
-  assert.ok(pricing.includes(`<h3>Uses</h3><ul><li>cart <span class="kind">implements</span> ${note}</li></ul>`));
+  assert.ok(pricing.includes(`<h3>Uses</h3><ul><li>cart <span class="kind">implements</span> · ${note}</li></ul>`)); // two facts, set apart
   const cart = renderCard(page, top, 'cart');
-  assert.ok(cart.includes(`<li>pricing <span class="kind">implements</span> ${note}</li>`));
+  assert.ok(cart.includes(`<li>pricing <span class="kind">implements</span> · ${note}</li>`));
   assert.ok(cart.includes('<li>checkout</li>'));
   // a box that is also a folder says the level is its own module's; the folder can span several
   assert.ok(cart.includes('<p class="stats">This module\'s level: 2 of 3, counted from the outside in</p>'));
   const basket = renderCard(page, viewAt(page, ['cart']), 'cart/basket');
-  assert.ok(basket.includes(`<li class="off">pricing (outside) <span class="kind">implements</span> ${note}</li>`));
+  assert.ok(basket.includes(`<li class="off">pricing (outside) <span class="kind">implements</span> · ${note}</li>`));
   // a module no level names says nothing about levels
   const unranked = { ...page, modules: page.modules.map((m) => (m.id === 'src/pricing.ts' ? { ...m, level: undefined } : m)) };
   assert.ok(!renderCard(unranked, viewAt(unranked, []), 'pricing').includes('Level'));
