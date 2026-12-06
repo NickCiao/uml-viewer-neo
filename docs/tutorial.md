@@ -116,10 +116,11 @@ levels from the outside in, the entry points first and the core last:
 
     levels = [["cmd"], ["report"], ["orders"], ["menu"], ["money"]]
 
-An import may point further in, or stay in its level. One that points back out, say `money`
-importing `cmd`, breaks the rule: its arrow turns red and dashed, the legend counts it, and the
-cards of the two boxes say so. Hover over a red arrow between folders to see which imports are
-the ones at fault.
+An import may point further in, or stay in its level. One that points back out, say
+`orders/checkout` importing `report`, breaks the rule: its arrow turns red and dashed, the legend
+counts it, and the cards of the two boxes say so. Hover over a red arrow between folders to see
+which imports are the ones at fault. Name the folders as the page does, not by Go import path;
+umlv tells you when a name matches nothing, and how many modules no level covers.
 
 ## Getting around
 

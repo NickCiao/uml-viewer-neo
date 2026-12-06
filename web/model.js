@@ -66,7 +66,7 @@ export function viewAt(page, folder) {
     const key = boxKey(m);
     if (key === null) continue;
     if (!boxes.has(key)) {
-      boxes.set(key, { key, name: key.split('/').pop(), module: null, members: [], folder: false,
+      boxes.set(key, { key, name: key.split('/').pop(), module: null, members: [], folder: false, hidden: 0,
         uses: { on: new Set(), off: new Set(), bad: new Set() }, usedBy: { on: new Set(), off: new Set(), bad: new Set() } });
     }
     const b = boxes.get(key);
@@ -100,6 +100,8 @@ export function viewAt(page, folder) {
       const to = boxKey(t);
       const bad = (m.breaks || []).includes(target);
       if (from !== null && to !== null) {
+        // Both ends in one folder box: no arrow at this level, so the box counts the break.
+        if (from === to && bad) boxes.get(from).hidden += 1;
         if (from === to) continue;
         boxes.get(from).uses.on.add(to);
         boxes.get(to).usedBy.on.add(from);
@@ -126,8 +128,10 @@ export function viewAt(page, folder) {
     const red = b.members.filter((m) => m.grade === 'red').length;
     const label = shorten(b.name) + (b.folder ? '/ ›' : '');
     const n = b.members.length;
+    // Nor is a break of the dependency rule between two modules inside it hidden.
     const detail = b.folder
-      ? `${n} module${n === 1 ? '' : 's'} · ${measured} measured` + (red && grade !== 'red' ? ` · ${red} red` : '')
+      ? `${n} module${n === 1 ? '' : 's'} · ${measured} measured` + (red && grade !== 'red' ? ` · ${red} red` : '') +
+        (b.hidden ? ` · ✗ ${b.hidden} rule break${b.hidden === 1 ? '' : 's'} inside` : '')
       : '';
     counts[grade] += 1;
     return {
@@ -135,7 +139,7 @@ export function viewAt(page, folder) {
       label, detail, moduleId: b.module ? b.module.id : null, grade,
       stats: b.module && !b.folder ? b.module.stats || null : null,
       pool, worst: b.folder ? worstModule(b.members, b.key) : null,
-      modules: b.members.length, measured,
+      modules: b.members.length, measured, hidden: b.hidden,
       uses: side(b.uses),
       usedBy: side(b.usedBy),
       ...size(label, detail),
@@ -149,8 +153,10 @@ export function viewAt(page, folder) {
   const byName = (a, b) => (b.breaks ? 1 : 0) - (a.breaks ? 1 : 0) || a.from.localeCompare(b.from) || a.to.localeCompare(b.to);
   for (const a of arrows.values()) a.imports.sort(byName);
   const drawn = [...arrows.values()];
+  // The legend counts every break in the repo, wherever this view is: an
+  // arrow count would read 0 while breaks sat inside a folder box.
   return {
     folder: [...folder], boxes: list, libraries, arrows: drawn, counts,
-    levels: page.levels || 0, breaks: drawn.filter((a) => a.breaks).length,
+    levels: page.levels || 0, breaks: page.modules.reduce((n, m) => n + (m.breaks || []).length, 0),
   };
 }

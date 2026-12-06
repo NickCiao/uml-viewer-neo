@@ -78,23 +78,57 @@ test('an arrow that breaks the dependency rule is red and dashed, with its own h
   assert.equal(arrowText('x/', 'b', mixed, true).split('\n')[0], 'x/ → b (3 imports, ✗ 2 break the dependency rule)');
 });
 
-test('the legend counts the arrows that break the dependency rule, only when the policy has levels', () => {
-  assert.ok(renderHeader(page, top, null, on).includes('</svg> 1 breaks the dependency rule</span>'));
-  assert.ok(renderHeader(page, viewAt(page, ['cart']), null, on).includes('<path class="arrow bad" d="M0,4 H17"/><path class="head-bad" d="M16,0 L24,4 L16,8 z"/></svg> 0 break the dependency rule</span>'));
+test('the legend counts the imports that break the dependency rule in the whole repo, only when the policy has levels', () => {
+  const mark = '<path class="arrow bad" d="M0,4 H17"/><path class="head-bad" d="M16,0 L24,4 L16,8 z"/></svg>';
+  assert.ok(renderHeader(page, top, null, on).includes(`${mark} 1 import breaks the dependency rule</span>`));
+  assert.ok(renderHeader(page, viewAt(page, ['cart']), null, on).includes('</svg> 1 import breaks the dependency rule</span>'));
+  const clean = { ...page, modules: page.modules.map((m) => ({ ...m, breaks: undefined })) };
+  assert.ok(renderHeader(clean, viewAt(clean, []), null, on).includes('</svg> 0 imports break the dependency rule</span>'));
   const plain = { ...page, levels: undefined };
   assert.ok(!renderHeader(plain, viewAt(plain, []), null, on).includes('dependency rule'));
 });
 
+test('a badge marks a side with a partner the dependency rule forbids, and names it on hover', () => {
+  const svg = renderDiagram(top, fakePos(top), on);
+  const group = (key) => svg.match(new RegExp(`<g class="box[^"]*" data-key="${key}".*?</g>`))[0];
+  assert.ok(/<text class="badge bad" x="[\d.]+" y="\d+" text-anchor="end"><title>uses: cart ✗<\/title>✗ 1<\/text>/.test(group('pricing')));
+  assert.ok(/<text class="badge bad" x="[\d.]+" y="-9" text-anchor="end"><title>used by: checkout, pricing ✗<\/title>✗ 2<\/text>/.test(group('cart')));
+  assert.ok(/<text class="badge" x="[\d.]+" y="-9" text-anchor="end"><title>used by: checkout<\/title>1<\/text>/.test(group('pricing')));
+  // inside cart/ the offender is outside the folder, so the badge is the only sign of it
+  const inside = viewAt(page, ['cart']);
+  assert.ok(renderDiagram(inside, fakePos(inside), on).includes('<title>used by: cart, checkout (outside), pricing (outside) ✗</title>✗ 1+2</text>'));
+});
+
+test('the stylesheet draws a breaking arrow red and dashed, whatever else the arrow is', () => {
+  const css = readFileSync(new URL('./style.css', import.meta.url), 'utf8');
+  const bad = css.match(/\.arrow\.bad \{([^}]*)\}/)[1];
+  assert.ok(bad.includes('stroke: var(--lamp-red)') && bad.includes('stroke-dasharray'));
+  assert.ok(css.indexOf('.arrow.bad {') > css.indexOf('.arrow.hi {'), 'red must win over the highlight colour');
+  assert.ok(/\.head-bad \{ fill: var\(--lamp-red\); \}/.test(css));
+  // the words of a card's note keep a text colour that passes AA; only the mark is red
+  assert.ok(/#card \.bad \{[^}]*color: var\(--cream-dim\)/.test(css) && /#card \.bad \.x \{ color: var\(--lamp-red\); \}/.test(css));
+});
+
 test('a card says its module\'s level and marks the partners the dependency rule forbids', () => {
   const pricing = renderCard(page, top, 'pricing');
+  const note = '<span class="bad"><span class="x">✗</span> breaks the dependency rule</span>';
   assert.ok(pricing.includes('<p class="stats">Level 3 of 3, counted from the outside in</p>'));
-  assert.ok(pricing.includes('<h3>Uses</h3><ul><li>cart <span class="bad">✗ breaks the dependency rule</span></li></ul>'));
+  assert.ok(pricing.includes(`<h3>Uses</h3><ul><li>cart ${note}</li></ul>`));
   const cart = renderCard(page, top, 'cart');
-  assert.ok(cart.includes('<li>pricing <span class="bad">✗ breaks the dependency rule</span></li>'));
+  assert.ok(cart.includes(`<li>pricing ${note}</li>`));
   assert.ok(cart.includes('<li>checkout</li>'));
-  assert.ok(cart.includes('Level 2 of 3')); // its own module's level; the folder itself can span levels
+  // a box that is also a folder says the level is its own module's; the folder can span several
+  assert.ok(cart.includes('<p class="stats">This module\'s level: 2 of 3, counted from the outside in</p>'));
   const basket = renderCard(page, viewAt(page, ['cart']), 'cart/basket');
-  assert.ok(basket.includes('<li class="off">pricing (outside) <span class="bad">✗ breaks the dependency rule</span></li>'));
+  assert.ok(basket.includes(`<li class="off">pricing (outside) ${note}</li>`));
+  // a module no level names says nothing about levels
+  const unranked = { ...page, modules: page.modules.map((m) => (m.id === 'src/pricing.ts' ? { ...m, level: undefined } : m)) };
+  assert.ok(!renderCard(unranked, viewAt(unranked, []), 'pricing').includes('Level'));
+});
+
+test('a library\'s card says what it is and who uses it', () => {
+  const html = renderCard(page, top, 'lib:zod');
+  assert.equal(html, '<h2>zod</h2><p class="path">outside library</p><h3>Used by</h3><ul><li>checkout</li></ul>');
 });
 
 test('selecting a box highlights its arrows and fades and dims the rest', () => {
@@ -106,6 +140,10 @@ test('selecting a box highlights its arrows and fades and dims the rest', () => 
   assert.ok(/class="box dim" data-key="shop"/.test(svg));
   // highlighted arrows get the cream head, the rest keep the grey one
   assert.equal((svg.match(/class="arrow hi"[^>]*marker-end="url\(#head-hi\)"/g) || []).length, 1);
+  // a breaking arrow stays red, head and all, whether highlighted or faded
+  assert.equal((svg.match(/class="arrow hi bad"[^>]*marker-end="url\(#head-bad\)"/g) || []).length, 1);
+  const other = renderDiagram(top, fakePos(top), { selected: 'shop', arrows: true });
+  assert.equal((other.match(/class="arrow faded bad"[^>]*marker-end="url\(#head-bad\)"/g) || []).length, 1);
   assert.equal((svg.match(/class="arrow faded"[^>]*marker-end="url\(#head\)"/g) || []).length, top.arrows.length - 2);
 });
 
@@ -122,6 +160,11 @@ test('names are escaped in the diagram and the card', () => {
   const svg = renderDiagram(view, fakePos(view), on);
   assert.ok(!svg.includes('<img') && svg.includes('&lt;img'));
   assert.ok(!renderCard(evil, view, view.boxes.find((b) => b.name.startsWith('<')).key).includes('<img'));
+  // nor as a partner in another box's card, on screen or outside the folder
+  const partner = renderCard(evil, view, 'checkout');
+  assert.ok(partner.includes('&lt;img') && !partner.includes('<img'));
+  const outside = renderCard(evil, viewAt(evil, ['cart']), 'cart/basket');
+  assert.ok(outside.includes('&lt;img') && !outside.includes('<img'));
 });
 
 test('an empty folder says so', () => {

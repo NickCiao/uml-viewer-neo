@@ -229,35 +229,100 @@ func rankScan() facts.Scan {
 	}}
 }
 
-func TestRankedGivesEachModuleTheLevelOfItsMostSpecificEntry(t *testing.T) {
-	pol := Policy{Levels: [][]string{{"cmd"}, {"internal/", "./internal/lang/golang"}, {"internal/facts"}}}
-	scan, ranks := pol.Ranked(rankScan())
+func ranked(t *testing.T, scan facts.Scan, levels ...Level) (facts.Scan, map[string]int) {
+	t.Helper()
+	out, ranks, err := Policy{Levels: levels}.Ranked(scan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out, ranks
+}
+
+func TestRankedGivesEachModuleTheLevelOfTheNameThatCoversFewest(t *testing.T) {
+	scan, ranks := ranked(t, rankScan(), Level{"cmd"}, Level{"internal/", "./internal/lang/golang"}, Level{"internal/facts"})
 	want := map[string]int{"cmd/app": 1, "internal/lang": 2, "internal/lang/golang": 2, "internal/policy": 2, "internal/facts": 3}
 	if !reflect.DeepEqual(ranks, want) {
 		t.Fatalf("ranks = %v", ranks)
 	}
-	if len(scan.Notes) != 1 {
+	notes := []string{"from the scanner", "Levels in .umlv/policy.toml cover 5 of 6 modules; imports to or from the rest are not checked: web."}
+	if !reflect.DeepEqual(scan.Notes, notes) {
 		t.Fatalf("notes = %q", scan.Notes)
 	}
-	// a deeper entry in an earlier level still wins over a shallower one in a later level
-	_, ranks = Policy{Levels: [][]string{{"internal/lang"}, {"internal"}}}.Ranked(rankScan())
+	// a narrower name in an earlier level still wins over a wider one in a later level
+	_, ranks = ranked(t, rankScan(), Level{"internal/lang"}, Level{"internal"})
 	if ranks["internal/lang/golang"] != 1 || ranks["internal/policy"] != 2 || ranks["web"] != 0 {
+		t.Fatalf("ranks = %v", ranks)
+	}
+	// a folder holding one module covers no more than the module does, but the deeper name is still the closer
+	one := facts.Scan{Modules: []facts.Module{{ID: "m/internal/cart", Path: "internal/cart", Dir: "internal/cart"}, {ID: "m", Name: "shop"}}}
+	if _, ranks = ranked(t, one, Level{"internal"}, Level{"internal/cart"}); ranks["m/internal/cart"] != 2 {
+		t.Fatalf("deeper name second: ranks = %v", ranks)
+	}
+	if _, ranks = ranked(t, one, Level{"internal/cart"}, Level{"internal"}); ranks["m/internal/cart"] != 1 {
+		t.Fatalf("deeper name first: ranks = %v", ranks)
+	}
+}
+
+// A TypeScript repo: the page drops src/, so a folder has two spellings.
+func tsScan() facts.Scan {
+	module := func(file, place string) facts.Module { return facts.Module{ID: file, Path: place, File: file} }
+	return facts.Scan{Modules: []facts.Module{
+		module("src/app/main.ts", "app/main"), module("src/db/q.ts", "db/q"), module("src/core/x.ts", "core/x"),
+		module("src/orders/a.ts", "orders/a"), module("src/orders/x/a.ts", "orders/x/a"), module("src/gen/api.ts", "gen/api"),
+	}}
+}
+
+func TestRankedComparesNamesByWhatTheyCoverNotHowTheyAreSpelt(t *testing.T) {
+	// "src" is a path in the repo and "db" a name on the page; "db" is the narrower, though no longer
+	_, ranks := ranked(t, tsScan(), Level{"src"}, Level{"db"})
+	if ranks["src/db/q.ts"] != 2 || ranks["src/app/main.ts"] != 1 || ranks["src/core/x.ts"] != 1 {
+		t.Fatalf("ranks = %v", ranks)
+	}
+	// the longer spelling "src/orders" covers more than "orders/x"
+	_, ranks = ranked(t, tsScan(), Level{"src/orders"}, Level{"app"}, Level{"orders/x"})
+	if ranks["src/orders/x/a.ts"] != 3 || ranks["src/orders/a.ts"] != 1 || ranks["src/app/main.ts"] != 2 {
 		t.Fatalf("ranks = %v", ranks)
 	}
 }
 
-func TestRankedNotesALevelEntryThatMatchesNothingAndKeepsTheScan(t *testing.T) {
+func TestRankedRejectsOneFolderInTwoLevelsUnderTwoSpellings(t *testing.T) {
+	for _, levels := range [][]Level{{{"gen"}, {"src/gen"}}, {{"src/gen"}, {"gen"}}, {{"src/gen"}, {"app"}, {"gen/api"}}} {
+		_, _, err := Policy{Levels: levels}.Ranked(tsScan())
+		if err == nil || !strings.Contains(err.Error(), "cover gen/api equally closely but are in different levels") {
+			t.Fatalf("%v: err = %v", levels, err)
+		}
+	}
+	// in one level the two spellings agree, and a narrower third name settles a tie between wider ones
+	if _, ranks := ranked(t, tsScan(), Level{"gen", "src/gen"}); ranks["src/gen/api.ts"] != 1 {
+		t.Fatalf("ranks = %v", ranks)
+	}
+	if _, ranks := ranked(t, tsScan(), Level{"src/orders"}, Level{"orders"}, Level{"orders/x"}, Level{"orders/a"}); ranks["src/orders/x/a.ts"] != 3 || ranks["src/orders/a.ts"] != 4 {
+		t.Fatalf("ranks = %v", ranks)
+	}
+}
+
+func TestRankedNotesNamesThatMatchNothingAndModulesNoLevelCovers(t *testing.T) {
 	in := rankScan()
-	scan, ranks := Policy{Levels: [][]string{{"cmd", "./cdm/"}, {""}}}.Ranked(in)
-	want := []string{"from the scanner", `Nothing matches "./cdm/" under levels in .umlv/policy.toml.`}
+	scan, ranks := ranked(t, in, Level{"cmd", "./cdm/"}, Level{""})
+	want := []string{"from the scanner", `Nothing matches "./cdm/" under levels in .umlv/policy.toml.`,
+		"Levels in .umlv/policy.toml cover 1 of 6 modules; imports to or from the rest are not checked: internal/lang, internal/lang/golang, internal/policy and 2 more."}
 	if !reflect.DeepEqual(scan.Notes, want) || len(ranks) != 1 {
 		t.Fatalf("notes = %q, ranks = %v", scan.Notes, ranks)
 	}
 	if len(in.Notes) != 1 {
 		t.Fatal("Ranked changed the scan it was given")
 	}
-	if scan, ranks := (Policy{}).Ranked(in); len(ranks) != 0 || !reflect.DeepEqual(scan, in) {
+	// every module ranked: nothing to add; no levels: nothing at all
+	if scan, _ := ranked(t, in, Level{"cmd", "internal", "web"}); !reflect.DeepEqual(scan, in) {
+		t.Fatalf("all covered: %+v", scan)
+	}
+	if scan, ranks := ranked(t, in); len(ranks) != 0 || !reflect.DeepEqual(scan, in) {
 		t.Fatalf("no levels: %v, %+v", ranks, scan)
+	}
+	// names that all match nothing rank nothing, and say only that
+	scan, ranks = ranked(t, in, Level{"nope"})
+	if len(ranks) != 0 || len(scan.Notes) != 2 {
+		t.Fatalf("notes = %q, ranks = %v", scan.Notes, ranks)
 	}
 }
 
@@ -266,23 +331,60 @@ func TestRankedReadsAnEntryAsABoxNameBeforeARepoPath(t *testing.T) {
 		{ID: "src/cart/basket.ts", Path: "cart/basket", File: "src/cart/basket.ts"},
 		{ID: "src/gen/api.ts", Path: "gen/api", File: "src/gen/api.ts"},
 	}}
-	_, ranks := Policy{Levels: [][]string{{"cart"}, {"src/gen"}}}.Ranked(scan)
+	_, ranks := ranked(t, scan, Level{"cart"}, Level{"src/gen"})
 	if ranks["src/cart/basket.ts"] != 1 || ranks["src/gen/api.ts"] != 2 {
 		t.Fatalf("ranks = %v", ranks)
 	}
 }
 
-func TestLoadRejectsAFolderNamedInTwoLevels(t *testing.T) {
+func loadText(t *testing.T, text string) (Policy, error) {
+	t.Helper()
 	root := t.TempDir()
 	os.MkdirAll(filepath.Join(root, ".umlv"), 0o755)
-	os.WriteFile(filepath.Join(root, File), []byte("levels = [[\"cmd\"], [\"app\", \"./cmd/\"]]\n"), 0o644)
-	if _, _, err := Load(root); err == nil || !strings.Contains(err.Error(), `levels names "./cmd/" twice`) {
+	os.WriteFile(filepath.Join(root, File), []byte(text), 0o644)
+	p, _, err := Load(root)
+	return p, err
+}
+
+func TestLoadRejectsANameInTwoLevelsButNotTwiceInOne(t *testing.T) {
+	if _, err := loadText(t, "levels = [[\"cmd\"], [\"app\", \"./cmd/\"]]\n"); err == nil || !strings.Contains(err.Error(), `levels names "./cmd/" in two levels`) {
 		t.Fatalf("err = %v", err)
 	}
-	os.WriteFile(filepath.Join(root, File), []byte("levels = [[\"cmd\"], [\"app\"]]\n"), 0o644)
-	p, _, err := Load(root)
-	if err != nil || !reflect.DeepEqual(p.Levels, [][]string{{"cmd"}, {"app"}}) {
+	p, err := loadText(t, "levels = [[\"cmd\", \"cmd/\"], [\"app\"]]\n")
+	if err != nil || !reflect.DeepEqual(p.Levels, []Level{{"cmd", "cmd/"}, {"app"}}) {
 		t.Fatalf("levels = %v, err = %v", p.Levels, err)
+	}
+}
+
+func TestLoadDropsEmptyLevelsSoTheyDoNotShiftTheCount(t *testing.T) {
+	p, err := loadText(t, "levels = [[], [\"cmd\"], [\"\", \"./\"], [\"money\"]]\n")
+	if err != nil || !reflect.DeepEqual(p.Levels, []Level{{"cmd"}, {"money"}}) {
+		t.Fatalf("levels = %v, err = %v", p.Levels, err)
+	}
+	if p, err := loadText(t, "levels = [[]]\n"); err != nil || len(p.Levels) != 0 {
+		t.Fatalf("levels = %v, err = %v", p.Levels, err)
+	}
+}
+
+func TestLoadSaysWhatShapeLevelsMustHave(t *testing.T) {
+	for _, text := range []string{"levels = [\"cmd\", \"money\"]\n", "levels = [[\"cmd\"], [1]]\n", "levels = [[[\"cmd\"]]]\n"} {
+		if _, err := loadText(t, text); err == nil || !strings.Contains(err.Error(), "levels must be a list of lists of names") {
+			t.Fatalf("%q: err = %v", text, err)
+		}
+	}
+}
+
+func TestLoadRejectsAKeyItDoesNotKnow(t *testing.T) {
+	if _, err := loadText(t, "level = [[\"cmd\"]]\n"); err == nil || !strings.Contains(err.Error(), `unknown key "level"`) {
+		t.Fatalf("a typo: err = %v", err)
+	}
+	// below a table header, a key belongs to that table
+	_, err := loadText(t, "[coverage]\ncommand = [\"true\"]\nlevels = [[\"cmd\"]]\n")
+	if err == nil || !strings.Contains(err.Error(), `unknown key "coverage.levels"`) || !strings.Contains(err.Error(), "belongs to that table") {
+		t.Fatalf("a misplaced key: err = %v", err)
+	}
+	if _, err := loadText(t, "libraries = [\"zod\"]\nomit = []\nlevels = [[\"cmd\"]]\neditor = \"cursor\"\n[coverage]\ncommand = [\"true\"]\nreport = \"r\"\n"); err != nil {
+		t.Fatalf("every known key: %v", err)
 	}
 }
 

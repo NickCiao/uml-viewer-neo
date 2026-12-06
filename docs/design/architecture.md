@@ -140,9 +140,14 @@ When the policy sets `levels`, the **dependency rule** is checked: an import
 may point to a level further in or stay in its own, and one that points back
 out breaks the rule. Its arrow is drawn red and dashed, so it reads without
 colour, and a merged arrow is red when any import under it breaks the rule.
-The legend counts the red arrows at this level, the card marks the partner
-at both ends, and a module's card says which level it is in. A module the
-levels do not name is not judged.
+A break is never left without a sign. The legend counts the breaking imports
+in the whole repo, the same number at every level. A folder box whose two
+ends of a break both lie inside it, where no arrow shows, says "✗ 1 rule
+break inside". A badge turns red and gains a ✗ when a partner on its side is
+part of a break, which is the only sign while that partner is outside the
+folder or the arrows are off. The card marks the partner at both ends, and a
+module's card says which level it is in. A module the levels do not name is
+not judged; a note says how many there are.
 
 A module's **card** starts with its path, as a link that opens it in your
 editor, and the number its lamp is judged on, spelled out: "Grade: amber (μ
@@ -295,7 +300,7 @@ languages cannot drift apart.
 | Key | Meaning | Default |
 |---|---|---|
 | `libraries` | Outside libraries drawn as ovals; a name also covers its sub-packages (`ai` covers `ai/test`) | The 8 imported by the most modules |
-| `levels` | The dependency rule: lists of folders or modules, named as `omit` names them, from the outside in (entry points first, the core last). The most specific name wins, so `internal/policy` can sit in another level than `internal`. An import that points to a level further out is marked in the page data; `umlv` says how many there are on standard error. A name in two levels stops the run; a name that matches nothing gets a note | None: nothing is checked |
+| `levels` | The dependency rule: lists of folders or modules, named as `omit` names them, from the outside in (entry points first, the core last). When several names cover a module the closest wins: the one covering the fewest modules, whichever way each is spelt, so `internal/policy` can sit in another level than `internal`. An import that points to a level further out is marked in the page data; `umlv` says how many there are on standard error. A name in two levels stops the run, and so do two spellings of one folder in two levels. A name that matches nothing gets a note, and so do modules no level covers. Levels that rank no module put no rule on the page | None: nothing is checked |
 | `omit` | Folders or modules left out of the page, its grades and the summary, named by their place in the tree (`orders/legacy`) or, when no box goes by that name, their path in the repo (`src/generated`); an entry also covers what is inside it. A note says how many were left out and names any entry that matched nothing | Nothing |
 | `editor` | Editor for source links: `vscode` or `cursor` | `vscode` |
 | `coverage.command`, `coverage.report` | Replace the language's test command and report path | See [Languages](#languages) |
@@ -351,11 +356,12 @@ looks like a warning.
 | Brass | `#C9A86A` | Header labels, headings, breadcrumb, the worst row | 6.4:1 on Panel |
 | Lamp green | `#3B8A4E` | Low risk | 3.4:1 on Panel |
 | Lamp amber | `#E0A030` | Medium risk | 6.3:1 on Panel |
-| Lamp red | `#E8503A`, with a cream ring | High risk; also arrows that break the dependency rule, which are dashed as well | 3.9:1 on Panel |
+| Lamp red | `#E8503A`, with a cream ring | High risk; also arrows that break the dependency rule, which are dashed as well, their red badges, and the ✗ marks | 3.9:1 on Panel, 4.7:1 on Charcoal |
 | Lamp unlit | `#221F1B`, with a Rule ring | Not measured | |
 
 Every text colour passes WCAG AA, and the lamps pass the 3:1 minimum for
-non-text marks. Type is the system's monospaced font at four sizes: 11px
+non-text marks. Red is a text colour only on Charcoal, where a badge sits;
+on a card the note's words stay Cream dim and only its ✗ is red. Type is the system's monospaced font at four sizes: 11px
 uppercase for header labels, 12px for badges, paths and tables, 13px for box
 names (bold only when selected), and 15px for the card title. Identifiers
 are never uppercased. Lines are 1px and stay 1px at any zoom; a highlighted
@@ -400,6 +406,8 @@ would only be incomplete.
 | No language recognised | Stop; suggest `--lang` |
 | A scanner fails | Stop; show its error output |
 | `policy.toml` does not parse | Stop; give the file and line |
+| `policy.toml` has a key `umlv` does not know, such as a typo or a key written below a `[table]` header | Stop; name the key |
+| `levels` is not a list of lists, or puts one folder in two levels | Stop; say which |
 | The test run fails | Warn; use whatever report it wrote |
 | The coverage tool is not installed | Warn; name the package; continue unlit |
 
