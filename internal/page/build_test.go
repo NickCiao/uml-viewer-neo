@@ -23,13 +23,13 @@ func shopScan() facts.Scan {
 	scan := facts.Scan{Lang: "typescript", Notes: []string{"Left out 1 file."}, Modules: []facts.Module{
 		{ID: "src/index.ts", Path: "", Name: "shop", File: "src/index.ts", Imports: []facts.Import{project("src/checkout.ts")}},
 		{ID: "src/checkout.ts", Path: "checkout", Name: "checkout", File: "src/checkout.ts",
-			Imports: []facts.Import{project("src/cart/basket.ts"), project("src/pricing.ts"),
+			Imports: []facts.Import{project("src/cart/basket.ts"), {To: "src/pricing.ts", Project: true, Kind: facts.Inherits},
 				{To: "zod", Module: "zod"}, {To: "node:fs", Std: true, Module: "node:fs"}, {To: "left-pad", Module: "left-pad"}},
 			Functions: []facts.Function{
 				{Name: "run", File: "src/checkout.ts", Start: 9, End: 17, CC: 5, Exported: true},
 				{Name: "neverCalled", File: "src/checkout.ts", Start: 19, End: 19, CC: 1}}},
 		{ID: "src/pricing.ts", Path: "pricing", Name: "pricing", File: "src/pricing.ts",
-			Imports:   []facts.Import{project("src/cart/basket.ts")},
+			Imports:   []facts.Import{{To: "src/cart/basket.ts", Project: true, Kind: facts.Implements}},
 			Functions: []facts.Function{{Name: "total", File: "src/pricing.ts", Start: 3, End: 5, CC: 1, Exported: true}}},
 		{ID: "src/cart/index.ts", Path: "cart", Name: "cart", File: "src/cart/index.ts",
 			Imports: []facts.Import{project("src/cart/basket.ts")}},
@@ -141,6 +141,25 @@ func TestBuildMarksImportsThatPointToAnOuterLevel(t *testing.T) {
 	delete(o.Ranks, "src/pricing.ts")
 	if got := find(Build(shopScan(), shopScores(), o), "src/pricing.ts"); got.Breaks != nil || got.Level != 0 {
 		t.Fatalf("unranked importer: %+v", got)
+	}
+}
+
+func TestBuildSaysWhichUsesAreMoreThanAnImport(t *testing.T) {
+	p := Build(shopScan(), shopScores(), shopOptions())
+	if got := find(p, "src/checkout.ts").Kinds; !reflect.DeepEqual(got, map[string]string{"src/pricing.ts": "inherits"}) {
+		t.Fatalf("checkout kinds = %v", got)
+	}
+	if got := find(p, "src/pricing.ts").Kinds; !reflect.DeepEqual(got, map[string]string{"src/cart/basket.ts": "implements"}) {
+		t.Fatalf("pricing kinds = %v", got)
+	}
+	if got := find(p, "src/index.ts").Kinds; got != nil {
+		t.Fatalf("a plain import has no kind: %v", got)
+	}
+	// a kind on an import of a module that is not on the page goes with it
+	scan := shopScan()
+	scan.Modules = scan.Modules[:4] // without basket
+	if got := find(Build(scan, shopScores(), shopOptions()), "src/pricing.ts").Kinds; got != nil {
+		t.Fatalf("kinds = %v", got)
 	}
 }
 

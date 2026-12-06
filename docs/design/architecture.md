@@ -137,6 +137,16 @@ small, so the layout stays compact and does not move when arrows are hidden.
 | ⌘ or Ctrl with the wheel, pinch | Zoom |
 | `0` | Fit to view, as on load and after every drill-down; a big diagram shrinks to the window, a small one stays at 1:1 so text keeps its size |
 
+An import can be more than an import. When a class or interface in one
+module extends one from another, the arrow between them ends in UML's hollow
+triangle instead of the small filled head, and its tooltip and the cards at
+both ends say "inherits"; when it implements an interface from there, they
+say "implements". Both draw the same, as they do upstream: a reader needs to
+see where the is-a relations run before telling the two apart. A merged
+arrow has the hollow head when any import under it has a kind, and its list
+gives each import's own. The legend explains the triangle only on a page
+that has one.
+
 When the policy sets `levels`, the **dependency rule** is checked: an import
 may point to a level further in or stay in its own, and one that points back
 out breaks the rule. Its arrow is drawn red and dashed, so it reads without
@@ -256,6 +266,13 @@ makes a language pluggable. The facts must carry:
 - **Imports resolved** to a project module, a library by its real name
   (`github.com/spf13/pflag`, `@scope/pkg`), or the standard library.
   Type-only imports count.
+- **What an import is for,** when it is more than an import: "inherits"
+  when a class or interface here extends one imported from that module,
+  "implements" when it implements one. TypeScript reads `extends` and
+  `implements` of names brought in by `import`. Python reads class bases,
+  through `from` imports, module aliases and dotted names, and calls a base
+  that is a `Protocol` or an `ABC` in its own module "implements". A module
+  that does both to one module inherits. Go reports none yet.
 - **Methods and object-literal methods** as functions, named `Type.method`
   or `object.method`. Everything inside a TypeScript namespace is named
   behind it: `N.f`, and `A.B.f` for `namespace A.B`.
@@ -472,5 +489,5 @@ repo, once in colour and once in greyscale.
 |---|---|
 | Mutation testing (`--mutate`) | gremlins, mutmut, Stryker; adds the M lamp |
 | Proposals | Alternative groupings of folders, viewed as their own diagram; `model.js` keeps building the folder tree separate from viewing one level of it, so a proposal is just another tree |
-| Python class edges, Rust | Inheritance and Protocol/ABC edges; a Rust scanner |
+| Rust | A Rust scanner |
 | Live rescan | An optional small server, if refreshing proves annoying |

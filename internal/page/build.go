@@ -41,7 +41,7 @@ func Build(scan facts.Scan, scores facts.Scores, o Options) facts.Page {
 			ID: m.ID, Lang: m.Lang, Tree: tree(m), Name: m.Name, Source: m.Source(), Grade: facts.Unlit, Level: o.Ranks[m.ID],
 			Functions: []facts.PageFunction{}, Uses: uses(m, ids, o.Libraries, used),
 		}
-		pm.Breaks = breaks(pm, o.Ranks)
+		pm.Breaks, pm.Kinds = breaks(pm, o.Ranks), kinds(m, ids)
 		if measured {
 			pm.Grade, pm.Stats = score.Grade, score.Stats
 		}
@@ -90,6 +90,21 @@ func uses(m facts.Module, ids map[string]bool, libs []string, used map[string]bo
 		out = append(out, k)
 	}
 	sort.Strings(out)
+	return out
+}
+
+// kinds says which project modules m inherits from or implements, for the
+// imports that are more than an import.
+func kinds(m facts.Module, ids map[string]bool) map[string]string {
+	var out map[string]string
+	for _, imp := range m.Imports {
+		if imp.Project && imp.Kind != "" && ids[imp.To] && imp.To != m.ID {
+			if out == nil {
+				out = map[string]string{}
+			}
+			out[imp.To] = imp.Kind
+		}
+	}
 	return out
 }
 

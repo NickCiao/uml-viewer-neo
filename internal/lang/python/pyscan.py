@@ -165,6 +165,16 @@ def functions(tree, rel):
     return out
 
 
+def absolute_base(node, package):
+    """The dotted module a `from ... import` names, relative dots resolved."""
+    base = node.module or ""
+    if node.level:
+        parts = package.split(".") if package else []
+        parts = parts[:len(parts) - (node.level - 1)]
+        base = ".".join(parts + ([base] if base else []))
+    return base
+
+
 def raw_imports(tree, module, is_package):
     """(absolute dotted base, [names]) for every import in the file."""
     package = module if is_package else module.rpartition(".")[0]
@@ -173,12 +183,7 @@ def raw_imports(tree, module, is_package):
             for alias in node.names:
                 yield alias.name, []
         elif isinstance(node, ast.ImportFrom):
-            base = node.module or ""
-            if node.level:
-                parts = package.split(".") if package else []
-                parts = parts[:len(parts) - (node.level - 1)]
-                base = ".".join(parts + ([base] if base else []))
-            yield base, [a.name for a in node.names]
+            yield absolute_base(node, package), [a.name for a in node.names]
 
 
 def longest_project_prefix(name, modules):
@@ -203,6 +208,75 @@ def resolve(base, names, modules):
         if owner:
             hits.add(owner)
     return hits
+
+
+def dotted(node):
+    """The names in `a.b.C`, seen through a subscript like `Base[int]`."""
+    if isinstance(node, ast.Subscript):
+        node = node.value
+    parts = []
+    while isinstance(node, ast.Attribute):
+        parts.insert(0, node.attr)
+        node = node.value
+    return [node.id] + parts if isinstance(node, ast.Name) else None
+
+
+def abstract_classes(tree):
+    """A module's top-level classes that are a Protocol or an ABC: a class
+    built on one of these implements an interface more than it inherits."""
+    out = set()
+    for node in tree.body:
+        if not isinstance(node, ast.ClassDef):
+            continue
+        bases = [dotted(b) for b in node.bases]
+        metas = [dotted(k.value) for k in node.keywords if k.arg == "metaclass"]
+        if (any(b and b[-1] in ("Protocol", "ABC") for b in bases)
+                or any(m and m[-1] == "ABCMeta" for m in metas)):
+            out.add(node.name)
+    return out
+
+
+def bindings(tree, module, is_package, modules):
+    """What each imported name stands for: (dotted module, None) for a
+    module, (dotted module, name) for a name imported from one."""
+    package = module if is_package else module.rpartition(".")[0]
+    out = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for a in node.names:
+                top = a.name.split(".")[0]
+                out[a.asname or top] = (a.name if a.asname else top, None)
+        elif isinstance(node, ast.ImportFrom):
+            base = absolute_base(node, package)
+            for a in node.names:
+                full = base + "." + a.name if base else a.name
+                out[a.asname or a.name] = (full, None) if full in modules else (base, a.name)
+    return out
+
+
+def class_edges(tree, module, is_package, modules, abstract):
+    """{project module: kind} for the classes here built on a class from
+    another project module: "implements" when that class is a Protocol or an
+    ABC, "inherits" otherwise. A module that does both to one module inherits."""
+    names = bindings(tree, module, is_package, modules)
+    edges = {}
+    for node in ast.walk(tree):
+        for base in node.bases if isinstance(node, ast.ClassDef) else []:
+            parts = dotted(base)
+            if not parts or parts[0] not in names:
+                continue
+            path, cls = names[parts[0]]
+            if cls is None and len(parts) == 1:
+                continue  # a module by itself is no base class
+            if cls is None:  # a module: the rest is more of its path, then the class
+                path, cls = ".".join([path] + parts[1:-1]), parts[-1]
+            target = longest_project_prefix(path, modules)
+            if not target or target == module:
+                continue
+            kind = "implements" if cls in abstract[target] else "inherits"
+            if edges.get(target) != "inherits":
+                edges[target] = kind
+    return edges
 
 
 def main():
@@ -236,6 +310,7 @@ def main():
     tops = {name.split(".")[0] for name in parsed}
     prefix = next(iter(tops)) if len(tops) == 1 else ""
     std = stdlib_names()
+    abstract = {name: abstract_classes(tree) for name, (_, tree) in parsed.items()}
 
     modules = []
     for name in sorted(parsed):
@@ -243,6 +318,7 @@ def main():
         rel = os.path.relpath(path, root).replace(os.sep, "/")
         is_package = os.path.basename(path) == "__init__.py"
         imports, seen = [], set()
+        kinds = class_edges(tree, name, is_package, parsed, abstract)
         for base, names in raw_imports(tree, name, is_package):
             targets = resolve(base, names, parsed)
             if targets:
@@ -251,6 +327,8 @@ def main():
                         seen.add(("p", t))
                         target = os.path.relpath(parsed[t][0], root).replace(os.sep, "/")
                         imports.append({"to": target, "project": True})
+                        if t in kinds:
+                            imports[-1]["kind"] = kinds[t]
             elif base:
                 top = base.split(".")[0]
                 if ("f", top) not in seen:

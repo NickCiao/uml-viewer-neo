@@ -98,6 +98,67 @@ func TestScanLeavesOutOtherLanguagesVendoredCodeAndTestData(t *testing.T) {
 	}
 }
 
+func TestScanSaysWhichImportsAClassInheritsFromOrImplements(t *testing.T) {
+	root := t.TempDir()
+	files := map[string]string{
+		"zoo/__init__.py": "",
+		"zoo/animals.py": "from typing import Protocol\nfrom abc import ABC, ABCMeta\nimport abc\n" +
+			"class Animal: pass\nclass Walker(Protocol): pass\nclass Swimmer(ABC): pass\n" +
+			"class Flyer(metaclass=ABCMeta): pass\nclass Runner(abc.ABC): pass\n",
+		"zoo/generic.py": "from typing import Generic, TypeVar\nT = TypeVar('T')\nclass Box(Generic[T]): pass\n",
+		// a plain base, by name
+		"zoo/dog.py": "from zoo.animals import Animal\nclass Dog(Animal): pass\n",
+		// a protocol, under another name
+		"zoo/duck.py": "from .animals import Walker as W\nclass Duck(W): pass\n",
+		// through the module, an ABC, and a nested class
+		"zoo/fish.py": "from zoo import animals\nclass Tank:\n    class Fish(animals.Swimmer): pass\n",
+		// through a dotted import, a metaclass ABC
+		"zoo/bird.py": "import zoo.animals\nclass Bird(zoo.animals.Flyer): pass\n",
+		// through an alias of the module, abc.ABC
+		"zoo/hare.py": "import zoo.animals as a\nclass Hare(a.Runner): pass\n",
+		// both to one module: inherits wins
+		"zoo/both.py": "from zoo.animals import Animal, Walker\nclass A(Walker): pass\nclass B(Animal): pass\nclass C(Walker): pass\n",
+		// a subscripted base
+		"zoo/crate.py": "from zoo.generic import Box\nclass Crate(Box[int]): pass\n",
+		// only an import: no kind; an outside base and a base in the same file: no kind either
+		"zoo/keeper.py": "from zoo.animals import Animal\nimport enum\nclass Role(enum.Enum): pass\nclass Base: pass\nclass Keeper(Base): pass\n",
+		// a module by itself is no base
+		"zoo/odd.py": "from zoo import animals\nclass Odd(animals): pass\n",
+	}
+	for name, src := range files {
+		os.MkdirAll(filepath.Join(root, filepath.Dir(name)), 0o755)
+		if err := os.WriteFile(filepath.Join(root, name), []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, err := Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, m := range s.Modules {
+		for _, imp := range m.Imports {
+			if imp.Project {
+				got[m.ID+" -> "+imp.To] = imp.Kind
+			}
+		}
+	}
+	want := map[string]string{
+		"zoo/dog.py -> zoo/animals.py":    facts.Inherits,
+		"zoo/duck.py -> zoo/animals.py":   facts.Implements,
+		"zoo/fish.py -> zoo/animals.py":   facts.Implements,
+		"zoo/bird.py -> zoo/animals.py":   facts.Implements,
+		"zoo/hare.py -> zoo/animals.py":   facts.Implements,
+		"zoo/both.py -> zoo/animals.py":   facts.Inherits,
+		"zoo/crate.py -> zoo/generic.py":  facts.Inherits,
+		"zoo/keeper.py -> zoo/animals.py": "",
+		"zoo/odd.py -> zoo/animals.py":    "",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("kinds = %v", got)
+	}
+}
+
 func TestLangIsRecognisedByPyproject(t *testing.T) {
 	if Lang.Name != "python" || Lang.Markers[0] != "pyproject.toml" || Lang.Markers[1] != "setup.py" {
 		t.Fatalf("Lang = %+v", Lang)

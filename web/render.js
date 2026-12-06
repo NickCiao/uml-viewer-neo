@@ -16,9 +16,14 @@ export function badgeText(on, off) {
 
 const marker = (id) => `<marker id="${id}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" ` +
   `markerUnits="userSpaceOnUse" orient="auto"><path class="${id}" d="M0,0 L8,4 L0,8 z"/></marker>`;
-const MARKERS = marker('head') + marker('head-hi') + marker('head-bad');
+// An import that inherits or implements ends in UML's hollow triangle.
+const hollow = (id) => `<marker id="${id}" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" ` +
+  `markerUnits="userSpaceOnUse" orient="auto"><path class="isa ${id}" d="M1,1 L11,6 L1,11 z"/></marker>`;
+const MARKERS = ['head', 'head-hi', 'head-bad'].map(marker).join('') + ['isa', 'isa-hi', 'isa-bad'].map(hollow).join('');
 const RULE = 'the dependency rule';
 // The legend's sample of an arrow that breaks it: dashed, like the arrow itself.
+const ISA_MARK = '<svg class="isa-mark" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">' +
+  '<path class="arrow" d="M0,6 H15"/><path class="isa" d="M15,1 L25,6 L15,11 z"/></svg>';
 const BAD_MARK = '<svg class="bad-mark" width="24" height="8" viewBox="0 0 24 8" aria-hidden="true">' +
   '<path class="arrow bad" d="M0,4 H17"/><path class="head-bad" d="M16,0 L24,4 L16,8 z"/></svg>';
 const MARGIN = 24;
@@ -43,7 +48,7 @@ export function renderDiagram(view, pos, ui) {
     if (!ui.arrows && !touches) return '';
     const a = drawn.get(`${e.from}\n${e.to}`) || { imports: [] };
     const cls = (touches ? 'arrow hi' : sel ? 'arrow faded' : 'arrow') + (a.breaks ? ' bad' : '');
-    const head = a.breaks ? 'head-bad' : touches ? 'head-hi' : 'head';
+    const head = (a.isa ? 'isa' : 'head') + (a.breaks ? '-bad' : touches ? '-hi' : '');
     const d = 'M' + e.points.map(([x, y]) => `${x},${y}`).join(' L');
     const text = arrowText(nameOf(e.from), nameOf(e.to), a.imports, isFolder(e.from) || isFolder(e.to));
     return `<g class="edge"><title>${esc(text)}</title>` +
@@ -81,14 +86,16 @@ export function renderDiagram(view, pos, ui) {
 
 // An arrow's tooltip: the two boxes, then, when `list` says the arrow goes to
 // or from a folder, the module imports it stands for, one per line. Imports
-// that break the dependency rule are marked ✗ and counted.
+// that break the dependency rule are marked ✗ and counted, and one that
+// inherits or implements says so.
 const LISTED = 10;
 export function arrowText(from, to, imports, list) {
-  const head = `${from} → ${to}`;
+  const kinds = [...new Set(imports.map((i) => i.kind).filter(Boolean))].sort();
+  const head = `${from} → ${to}` + (!list && kinds.length ? ` (${kinds.join(', ')})` : '');
   const bad = imports.filter((i) => i.breaks).length;
   if (!list) return bad ? `${head}\n✗ breaks ${RULE}` : head;
   const n = imports.length;
-  const lines = imports.slice(0, LISTED).map((i) => `${i.breaks ? '✗ ' : ''}${i.from} → ${i.to}`);
+  const lines = imports.slice(0, LISTED).map((i) => `${i.breaks ? '✗ ' : ''}${i.from} → ${i.to}${i.kind ? ` (${i.kind})` : ''}`);
   if (n > LISTED) lines.push(`… and ${n - LISTED} more`);
   const broken = bad ? `, ✗ ${bad} break${bad === 1 ? 's' : ''} ${RULE}` : '';
   return `${head} (${n} import${n === 1 ? '' : 's'}${broken})\n` + lines.join('\n');
@@ -141,7 +148,8 @@ export function renderHeader(page, view, notice, ui) {
   const rule = view.levels
     ? `<span>${BAD_MARK} ${view.breaks} import${view.breaks === 1 ? ' breaks' : 's break'} ${RULE}</span>` : '';
   return `<nav class="crumbs">${crumbs}</nav>` +
-    `<div class="legend">${legend}<span>→ imports</span>${rule}` +
+    `<div class="legend">${legend}<span>→ imports</span>` +
+    (view.isa ? `<span>${ISA_MARK} inherits or implements</span>` : '') + rule +
     '<span><b>3+2</b> partners: used by above, uses below; +n outside this folder</span>' +
     `<button data-toggle-arrows>arrows ${ui.arrows ? 'on' : 'off'}</button></div>` +
     `<div class="times">${times}</div>` +
@@ -152,7 +160,7 @@ export function renderCard(page, view, key) {
   const lib = view.libraries.find((l) => l.key === key);
   if (lib) {
     const users = view.boxes.filter((b) => b.uses.on.includes(key)).map((b) => b.key);
-    return `<h2>${esc(lib.name)}</h2><p class="path">outside library</p>` + partners('Used by', { on: users, off: [], bad: [] });
+    return `<h2>${esc(lib.name)}</h2><p class="path">outside library</p>` + partners('Used by', { on: users, off: [], bad: [], kinds: {} });
   }
   const b = view.boxes.find((x) => x.key === key);
   if (!b) return '';
@@ -212,10 +220,11 @@ function folderSection(page, b) {
 }
 
 // A box's partners on one side; an import that breaks the dependency rule is
-// marked on both of its ends.
+// marked on both of its ends, and so is one that inherits or implements.
 function partners(title, side) {
   if (side.on.length + side.off.length === 0) return '';
-  const bad = (k) => (side.bad.includes(k) ? ` <span class="bad"><span class="x">✗</span> breaks ${RULE}</span>` : '');
+  const kind = (k) => (side.kinds[k] ? ` <span class="kind">${esc(side.kinds[k].join(', '))}</span>` : '');
+  const bad = (k) => kind(k) + (side.bad.includes(k) ? ` <span class="bad"><span class="x">✗</span> breaks ${RULE}</span>` : '');
   const items = side.on.map((k) => `<li>${esc(displayName(k))}${bad(k)}</li>`).join('') +
     side.off.map((k) => `<li class="off">${esc(k)} (outside)${bad(k)}</li>`).join('');
   return `<h3>${title}</h3><ul>${items}</ul>`;

@@ -102,7 +102,10 @@
         "lib:zod",
         "src/cart/basket.ts",
         "src/pricing.ts"
-      ]
+      ],
+      "kinds": {
+        "src/pricing.ts": "inherits"
+      }
     },
     {
       "id": "src/index.ts",
@@ -150,7 +153,10 @@
       ],
       "breaks": [
         "src/cart/basket.ts"
-      ]
+      ],
+      "kinds": {
+        "src/cart/basket.ts": "implements"
+      }
     }
   ],
   "folders": {
