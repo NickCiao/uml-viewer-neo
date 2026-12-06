@@ -109,6 +109,18 @@ modules can call it; a `−` means only its own module can. The card shows why `
 red: `Daily` has 16 paths and no test touches it. The path under the name and each function name
 open the code in VS Code, or in whichever editor you set in `.umlv/policy.toml`.
 
+## The dependency rule
+
+If your code is meant to be layered, you can have umlv check it. In `.umlv/policy.toml`, list the
+levels from the outside in, the entry points first and the core last:
+
+    levels = [["cmd"], ["report"], ["orders"], ["menu"], ["money"]]
+
+An import may point further in, or stay in its level. One that points back out, say `money`
+importing `cmd`, breaks the rule: its arrow turns red and dashed, the legend counts it, and the
+cards of the two boxes say so. Hover over a red arrow between folders to see which imports are
+the ones at fault.
+
 ## Getting around
 
 - Click a box to select it. Click empty space to clear it.

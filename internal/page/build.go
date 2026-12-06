@@ -11,12 +11,15 @@ import (
 )
 
 // Options are the parts of the page that do not come from the scan.
-// Libraries and EditorPrefix are the policy, already resolved; Bands
-// describes each grade's cut-off in words for the card.
+// Libraries, EditorPrefix, Levels and Ranks are the policy, already
+// resolved: Ranks is each ranked module's level, 1 for the outermost of
+// Levels. Bands describes each grade's cut-off in words for the card.
 type Options struct {
 	Repo, ScannedAt, CoverageAt, EditorPrefix string
 	Libraries                                 []string
 	Bands                                     map[string]string
+	Levels                                    int
+	Ranks                                     map[string]int
 }
 
 // Build makes the page data. Policy is applied here, so the page knows
@@ -29,15 +32,16 @@ func Build(scan facts.Scan, scores facts.Scores, o Options) facts.Page {
 	used := map[string]bool{}
 	p := facts.Page{
 		Repo: o.Repo, ScannedAt: o.ScannedAt, CoverageAt: o.CoverageAt,
-		EditorPrefix: o.EditorPrefix, Bands: o.Bands, Notes: scan.Notes,
+		EditorPrefix: o.EditorPrefix, Bands: o.Bands, Levels: o.Levels, Notes: scan.Notes,
 		Modules: []facts.PageModule{}, Libraries: []facts.Library{},
 	}
 	for _, m := range scan.Modules {
 		score, measured := scores[m.ID]
 		pm := facts.PageModule{
-			ID: m.ID, Tree: tree(m), Name: m.Name, Source: m.Source(), Grade: facts.Unlit,
+			ID: m.ID, Tree: tree(m), Name: m.Name, Source: m.Source(), Grade: facts.Unlit, Level: o.Ranks[m.ID],
 			Functions: []facts.PageFunction{}, Uses: uses(m, ids, o.Libraries, used),
 		}
+		pm.Breaks = breaks(pm, o.Ranks)
 		if measured {
 			pm.Grade, pm.Stats = score.Grade, score.Stats
 		}
@@ -86,6 +90,19 @@ func uses(m facts.Module, ids map[string]bool, libs []string, used map[string]bo
 		out = append(out, k)
 	}
 	sort.Strings(out)
+	return out
+}
+
+// breaks lists the modules m uses that sit in a level outside its own: the
+// dependency rule lets an import point inward or stay in its level. An end
+// the policy does not rank is not judged.
+func breaks(m facts.PageModule, ranks map[string]int) []string {
+	var out []string
+	for _, to := range m.Uses {
+		if ranks[to] > 0 && ranks[to] < m.Level {
+			out = append(out, to)
+		}
+	}
 	return out
 }
 

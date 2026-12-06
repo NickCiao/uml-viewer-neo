@@ -48,8 +48,8 @@ TypeScript and Python repos:
 - Other agents can use it well: the page data is also written as plain
   JSON, and a skill teaches agents to run `umlv` and query that file.
 
-**Not in version 1:** mutation testing, red rule-breaking arrows, proposals,
-repos that mix languages, Rust, live rescanning. See [Later](#later).
+**Not in version 1:** mutation testing, proposals, repos that mix languages,
+Rust, live rescanning. See [Later](#later).
 
 ## Command line
 
@@ -130,11 +130,19 @@ small, so the layout stays compact and does not move when arrows are hidden.
 | Double-click a folder, Enter, or Open on its card | Open the folder |
 | Esc | Close the card; press again to go up a level |
 | Click the breadcrumb | Go to that level |
-| Hover an arrow | Name the box it comes from and the box it points to; an arrow to or from a folder also lists the module imports it stands for, up to ten |
+| Hover an arrow | Name the box it comes from and the box it points to; an arrow to or from a folder also lists the module imports it stands for, up to ten, those that break the dependency rule first and marked ✗ |
 | Arrows switch | Hide every arrow except the selected box's, so a crowded folder becomes a focus mode |
 | Wheel, drag | Pan |
 | ⌘ or Ctrl with the wheel, pinch | Zoom |
 | `0` | Fit to view, as on load and after every drill-down; a big diagram shrinks to the window, a small one stays at 1:1 so text keeps its size |
+
+When the policy sets `levels`, the **dependency rule** is checked: an import
+may point to a level further in or stay in its own, and one that points back
+out breaks the rule. Its arrow is drawn red and dashed, so it reads without
+colour, and a merged arrow is red when any import under it breaks the rule.
+The legend counts the red arrows at this level, the card marks the partner
+at both ends, and a module's card says which level it is in. A module the
+levels do not name is not judged.
 
 A module's **card** starts with its path, as a link that opens it in your
 editor, and the number its lamp is judged on, spelled out: "Grade: amber (μ
@@ -287,6 +295,7 @@ languages cannot drift apart.
 | Key | Meaning | Default |
 |---|---|---|
 | `libraries` | Outside libraries drawn as ovals; a name also covers its sub-packages (`ai` covers `ai/test`) | The 8 imported by the most modules |
+| `levels` | The dependency rule: lists of folders or modules, named as `omit` names them, from the outside in (entry points first, the core last). The most specific name wins, so `internal/policy` can sit in another level than `internal`. An import that points to a level further out is marked in the page data; `umlv` says how many there are on standard error. A name in two levels stops the run; a name that matches nothing gets a note | None: nothing is checked |
 | `omit` | Folders or modules left out of the page, its grades and the summary, named by their place in the tree (`orders/legacy`) or, when no box goes by that name, their path in the repo (`src/generated`); an entry also covers what is inside it. A note says how many were left out and names any entry that matched nothing | Nothing |
 | `editor` | Editor for source links: `vscode` or `cursor` | `vscode` |
 | `coverage.command`, `coverage.report` | Replace the language's test command and report path | See [Languages](#languages) |
@@ -342,7 +351,7 @@ looks like a warning.
 | Brass | `#C9A86A` | Header labels, headings, breadcrumb, the worst row | 6.4:1 on Panel |
 | Lamp green | `#3B8A4E` | Low risk | 3.4:1 on Panel |
 | Lamp amber | `#E0A030` | Medium risk | 6.3:1 on Panel |
-| Lamp red | `#E8503A`, with a cream ring | High risk | 3.9:1 on Panel |
+| Lamp red | `#E8503A`, with a cream ring | High risk; also arrows that break the dependency rule, which are dashed as well | 3.9:1 on Panel |
 | Lamp unlit | `#221F1B`, with a Rule ring | Not measured | |
 
 Every text colour passes WCAG AA, and the lamps pass the 3:1 minimum for
@@ -415,7 +424,6 @@ repo, once in colour and once in greyscale.
 | Feature | Notes |
 |---|---|
 | Mutation testing (`--mutate`) | gremlins, mutmut, Stryker; adds the M lamp |
-| Rule-breaking arrows in red | The policy ranks folders by level; Go marks each import that points the wrong way, and merged arrows keep the mark if any import under them has it |
 | Proposals | Alternative groupings of folders, viewed as their own diagram; `model.js` keeps building the folder tree separate from viewing one level of it, so a proposal is just another tree |
 | Mixed-language repos | Run several languages over one repo and combine their modules; needed to scan this repo's own `web/` |
 | Python class edges, Rust | Inheritance and Protocol/ABC edges; a Rust scanner |

@@ -40,9 +40,14 @@ code { color: var(--cream); }
 .arrow { fill: none; stroke: var(--arrow); stroke-width: 1px; vector-effect: non-scaling-stroke; }
 .arrow.hi { stroke: var(--cream); stroke-width: 1.5px; }
 .arrow.faded { opacity: 0.25; }
+/* Breaks the dependency rule: red, and dashed so it reads without colour. */
+.arrow.bad { stroke: var(--lamp-red); stroke-dasharray: 6 4; }
 .hit { fill: none; stroke: transparent; stroke-width: 8px; vector-effect: non-scaling-stroke; }
 .head { fill: var(--arrow); }
 .head-hi { fill: var(--cream); }
+.head-bad { fill: var(--lamp-red); }
+.bad-mark { vertical-align: 0; }
+#card .bad { font-size: 12px; color: var(--lamp-red); }
 
 .lamp { vector-effect: non-scaling-stroke; }
 .lamp-green { fill: var(--lamp-green); }

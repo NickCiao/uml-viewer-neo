@@ -178,6 +178,42 @@ func TestSummaryWithNoModulesNamesTheCauseNotMetrics(t *testing.T) {
 	}
 }
 
+func TestLevelsMarkTheImportsThatBreakTheDependencyRule(t *testing.T) {
+	dir := copyShop(t)
+	os.MkdirAll(filepath.Join(dir, ".umlv"), 0o755)
+	// the cart is listed outside the shop that imports it, and one name is a typo
+	os.WriteFile(filepath.Join(dir, ".umlv/policy.toml"), []byte("levels = [[\"internal\"], [\"shop\", \"shpo\"]]\n"), 0o644)
+	code, out, errOut, _ := umlv(t, "--no-open", dir)
+	if code != 0 || !strings.Contains(errOut, "umlv: 1 import breaks the dependency rule\n") ||
+		!strings.Contains(errOut, `umlv: note: Nothing matches "shpo" under levels`) {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	if !strings.HasPrefix(out, "umlv: 2 modules, none measured") {
+		t.Fatalf("summary = %q", out)
+	}
+	p := readPage(t, dir)
+	shop := p.Modules[0]
+	if p.Levels != 2 || shop.ID != "github.com/acme/shop" || shop.Level != 2 ||
+		!reflect.DeepEqual(shop.Breaks, []string{"github.com/acme/shop/internal/cart"}) || p.Modules[1].Level != 1 {
+		t.Fatalf("levels = %d, modules = %+v", p.Levels, p.Modules)
+	}
+	// the right way round, nothing is said
+	os.WriteFile(filepath.Join(dir, ".umlv/policy.toml"), []byte("levels = [[\"shop\"], [\"internal\"]]\n"), 0o644)
+	if _, _, errOut, _ := umlv(t, "--no-open", dir); strings.Contains(errOut, "dependency rule") {
+		t.Fatalf("stderr = %s", errOut)
+	}
+}
+
+func TestRuleBreaksCountsEveryBreakingImport(t *testing.T) {
+	p := facts.Page{Modules: []facts.PageModule{{Breaks: []string{"a", "b"}}, {Breaks: []string{"c"}}, {}}}
+	if got := ruleBreaks(p); got != "umlv: 3 imports break the dependency rule" {
+		t.Fatalf("got %q", got)
+	}
+	if got := ruleBreaks(facts.Page{}); got != "" {
+		t.Fatalf("got %q", got)
+	}
+}
+
 func TestStopsWhenNoLanguageIsRecognised(t *testing.T) {
 	code, _, errOut, _ := umlv(t, "--no-open", t.TempDir())
 	if code != 1 || !strings.Contains(errOut, "--lang") {

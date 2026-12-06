@@ -55,6 +55,9 @@ func run(args []string, stdout, stderr io.Writer, open func(string) error, now f
 	if err != nil {
 		return fail(err, stderr)
 	}
+	if broken := ruleBreaks(r.page); broken != "" {
+		fmt.Fprintln(stderr, broken)
+	}
 	fmt.Fprintln(stdout, summary(r, o.metrics))
 	openPage(o, r.out, open, stderr)
 	return 0
@@ -120,7 +123,7 @@ func generate(o options, stderr io.Writer, now func() time.Time) (result, error)
 		return result{}, err
 	}
 	found := len(scan.Modules)
-	scan = pol.OmitFrom(scan)
+	scan, ranks := pol.Ranked(pol.OmitFrom(scan))
 	for _, n := range scan.Notes {
 		fmt.Fprintln(stderr, "umlv: note:", n)
 	}
@@ -128,6 +131,7 @@ func generate(o options, stderr io.Writer, now func() time.Time) (result, error)
 	p := page.Build(scan, scores, page.Options{
 		Repo: filepath.Base(o.root), ScannedAt: now().UTC().Format(time.RFC3339), CoverageAt: coverageAt,
 		EditorPrefix: pol.EditorPrefix(o.root), Libraries: pol.Libraries, Bands: metrics.Bands,
+		Levels: len(pol.Levels), Ranks: ranks,
 	})
 	out, err := write(o.root, p)
 	return result{page: p, out: out, omitted: found - len(scan.Modules)}, err
@@ -287,6 +291,22 @@ func summary(r result, ranMetrics bool) string {
 	}
 	return fmt.Sprintf("umlv: %s: %d red, %d amber, %d green, %d unlit → %s",
 		modules, n[facts.Red], n[facts.Amber], n[facts.Green], n[facts.Unlit], r.out)
+}
+
+// ruleBreaks says how many imports break the policy's dependency rule, or
+// nothing when none does.
+func ruleBreaks(p facts.Page) string {
+	n := 0
+	for _, m := range p.Modules {
+		n += len(m.Breaks)
+	}
+	switch n {
+	case 0:
+		return ""
+	case 1:
+		return "umlv: 1 import breaks the dependency rule"
+	}
+	return fmt.Sprintf("umlv: %d imports break the dependency rule", n)
 }
 
 func openPage(o options, out string, open func(string) error, stderr io.Writer) {

@@ -16,7 +16,11 @@ export function badgeText(on, off) {
 
 const marker = (id) => `<marker id="${id}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" ` +
   `markerUnits="userSpaceOnUse" orient="auto"><path class="${id}" d="M0,0 L8,4 L0,8 z"/></marker>`;
-const MARKERS = marker('head') + marker('head-hi');
+const MARKERS = marker('head') + marker('head-hi') + marker('head-bad');
+const RULE = 'the dependency rule';
+// The legend's sample of an arrow that breaks it: dashed, like the arrow itself.
+const BAD_MARK = '<svg class="bad-mark" width="24" height="8" viewBox="0 0 24 8" aria-hidden="true">' +
+  '<path class="arrow bad" d="M0,4 H17"/><path class="head-bad" d="M16,0 L24,4 L16,8 z"/></svg>';
 const MARGIN = 24;
 
 export function renderDiagram(view, pos, ui) {
@@ -32,16 +36,18 @@ export function renderDiagram(view, pos, ui) {
   };
   const dim = (key) => sel && key !== sel && !partners.has(key);
   const isFolder = (key) => view.boxes.some((b) => b.key === key && b.kind !== 'module');
-  const imports = new Map(view.arrows.map((a) => [`${a.from}\n${a.to}`, a.imports]));
+  const drawn = new Map(view.arrows.map((a) => [`${a.from}\n${a.to}`, a]));
 
   const arrows = pos.edges.map((e) => {
     const touches = sel && (e.from === sel || e.to === sel);
     if (!ui.arrows && !touches) return '';
-    const cls = touches ? 'arrow hi' : sel ? 'arrow faded' : 'arrow';
+    const a = drawn.get(`${e.from}\n${e.to}`) || { imports: [] };
+    const cls = (touches ? 'arrow hi' : sel ? 'arrow faded' : 'arrow') + (a.breaks ? ' bad' : '');
+    const head = a.breaks ? 'head-bad' : touches ? 'head-hi' : 'head';
     const d = 'M' + e.points.map(([x, y]) => `${x},${y}`).join(' L');
-    const listed = isFolder(e.from) || isFolder(e.to) ? imports.get(`${e.from}\n${e.to}`) || [] : [];
-    return `<g class="edge"><title>${esc(arrowText(nameOf(e.from), nameOf(e.to), listed))}</title>` +
-      `<path class="hit" d="${d}"/><path class="${cls}" d="${d}" marker-end="url(#${touches ? 'head-hi' : 'head'})"/></g>`;
+    const text = arrowText(nameOf(e.from), nameOf(e.to), a.imports, isFolder(e.from) || isFolder(e.to));
+    return `<g class="edge"><title>${esc(text)}</title>` +
+      `<path class="hit" d="${d}"/><path class="${cls}" d="${d}" marker-end="url(#${head})"/></g>`;
   }).join('');
 
   const boxes = view.boxes.map((b) => {
@@ -75,16 +81,19 @@ export function renderDiagram(view, pos, ui) {
     `<defs>${MARKERS}</defs><g class="edges">${arrows}</g>${boxes}${libs}</svg>`;
 }
 
-// An arrow's tooltip: the two boxes, then, for an arrow to or from a folder,
-// the module imports it stands for, one per line.
+// An arrow's tooltip: the two boxes, then, when `list` says the arrow goes to
+// or from a folder, the module imports it stands for, one per line. Imports
+// that break the dependency rule are marked ✗ and counted.
 const LISTED = 10;
-export function arrowText(from, to, imports) {
+export function arrowText(from, to, imports, list) {
   const head = `${from} → ${to}`;
-  if (imports.length === 0) return head;
+  const bad = imports.filter((i) => i.breaks).length;
+  if (!list) return bad ? `${head}\n✗ breaks ${RULE}` : head;
   const n = imports.length;
-  const lines = imports.slice(0, LISTED).map((i) => `${i.from} → ${i.to}`);
+  const lines = imports.slice(0, LISTED).map((i) => `${i.breaks ? '✗ ' : ''}${i.from} → ${i.to}`);
   if (n > LISTED) lines.push(`… and ${n - LISTED} more`);
-  return `${head} (${n} import${n === 1 ? '' : 's'})\n` + lines.join('\n');
+  const broken = bad ? `, ✗ ${bad} break${bad === 1 ? 's' : ''} ${RULE}` : '';
+  return `${head} (${n} import${n === 1 ? '' : 's'}${broken})\n` + lines.join('\n');
 }
 
 function lampText(b) {
@@ -117,8 +126,11 @@ export function renderHeader(page, view, notice, ui) {
     : '<span><span class="lamp-dot lamp-unlit"></span>not measured: run <code>umlv --metrics</code></span>';
   const times = `<span class="label">scanned</span> ${stamp(page.scannedAt)} · <span class="label">coverage</span> ` +
     (page.coverageAt ? stamp(page.coverageAt) : 'none yet');
+  // With levels in the policy, the legend also counts the arrows here that break them.
+  const rule = view.levels
+    ? `<span>${BAD_MARK} ${view.breaks} break${view.breaks === 1 ? 's' : ''} ${RULE}</span>` : '';
   return `<nav class="crumbs">${crumbs}</nav>` +
-    `<div class="legend">${legend}<span>→ imports</span>` +
+    `<div class="legend">${legend}<span>→ imports</span>${rule}` +
     '<span><b>3+2</b> partners: used by above, uses below; +n outside this folder</span>' +
     `<button data-toggle-arrows>arrows ${ui.arrows ? 'on' : 'off'}</button></div>` +
     `<div class="times">${times}</div>` +
@@ -129,7 +141,7 @@ export function renderCard(page, view, key) {
   const lib = view.libraries.find((l) => l.key === key);
   if (lib) {
     const users = view.boxes.filter((b) => b.uses.on.includes(key)).map((b) => b.key);
-    return `<h2>${esc(lib.name)}</h2><p class="path">outside library</p>` + partners('Used by', { on: users, off: [] });
+    return `<h2>${esc(lib.name)}</h2><p class="path">outside library</p>` + partners('Used by', { on: users, off: [], bad: [] });
   }
   const b = view.boxes.find((x) => x.key === key);
   if (!b) return '';
@@ -148,6 +160,7 @@ const statsLine = (s) => `<p class="stats">CRAP mean ${fmt(s.mu)} · spread ${fm
 // labelled "This module" to keep it apart from the folder's.
 function moduleSection(page, m, title) {
   let html = `<a class="path" href="${link(page, m.source)}">${esc(m.source || '.')}</a>`;
+  if (m.level) html += `<p class="stats">Level ${m.level} of ${page.levels}, counted from the outside in</p>`;
   if (m.grade === 'unlit') return html + `<p>${title}: not measured</p>`;
   if (!m.stats) return html + `<p>${title}: ${m.grade} (no functions to score)</p>`;
   const band = (page.bands || {})[m.grade] || '';
@@ -186,9 +199,12 @@ function folderSection(page, b) {
     `<h3>Contents</h3><ul>${items}</ul>`;
 }
 
+// A box's partners on one side; an import that breaks the dependency rule is
+// marked on both of its ends.
 function partners(title, side) {
   if (side.on.length + side.off.length === 0) return '';
-  const items = side.on.map((k) => `<li>${esc(displayName(k))}</li>`).join('') +
-    side.off.map((k) => `<li class="off">${esc(k)} (outside)</li>`).join('');
+  const bad = (k) => (side.bad.includes(k) ? ` <span class="bad">✗ breaks ${RULE}</span>` : '');
+  const items = side.on.map((k) => `<li>${esc(displayName(k))}${bad(k)}</li>`).join('') +
+    side.off.map((k) => `<li class="off">${esc(k)} (outside)${bad(k)}</li>`).join('');
   return `<h3>${title}</h3><ul>${items}</ul>`;
 }

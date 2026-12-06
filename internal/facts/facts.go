@@ -105,13 +105,15 @@ type ModuleScore struct {
 type Scores map[string]ModuleScore
 
 // Page is the document embedded in index.html and written to data.json.
-// model.js is its only reader in the page.
+// model.js is its only reader in the page. Levels is how many levels the
+// policy's dependency rule has, 0 when it has none.
 type Page struct {
 	Repo         string            `json:"repo"`
 	ScannedAt    string            `json:"scannedAt"`
 	CoverageAt   string            `json:"coverageAt,omitempty"`
 	EditorPrefix string            `json:"editorPrefix"`
 	Bands        map[string]string `json:"bands,omitempty"`
+	Levels       int               `json:"levels,omitempty"`
 	Modules      []PageModule      `json:"modules"`
 	Folders      Folders           `json:"folders"`
 	Libraries    []Library         `json:"libraries"`
@@ -120,6 +122,9 @@ type Page struct {
 
 // PageModule is a module as the page sees it. Tree is its folder path, ending
 // with its own name; Uses holds module IDs and library IDs ("lib:<name>").
+// Level is its place in the policy's levels, 1 for the outermost and 0 when
+// the policy does not rank it; Breaks holds the modules in Uses that sit in
+// an outer level, which the dependency rule forbids.
 type PageModule struct {
 	ID        string         `json:"id"`
 	Tree      []string       `json:"tree"`
@@ -127,8 +132,10 @@ type PageModule struct {
 	Source    string         `json:"source"`
 	Grade     Grade          `json:"grade"`
 	Stats     *Stats         `json:"stats,omitempty"`
+	Level     int            `json:"level,omitempty"`
 	Functions []PageFunction `json:"functions"`
 	Uses      []string       `json:"uses"`
+	Breaks    []string       `json:"breaks,omitempty"`
 }
 
 // PageFunction is a function as the page sees it; Coverage and CRAP are

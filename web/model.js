@@ -38,6 +38,10 @@ function size(label, detail) {
   return { width: Math.ceil(g.padX + g.lamp + g.gap + text + g.padX), height: (detail ? 2 : 1) * g.line + 2 * g.padY };
 }
 
+// A box's partners on one side: those on screen, those outside this folder,
+// and of both, those the dependency rule forbids.
+const side = (s) => ({ on: [...s.on].sort(), off: [...s.off].sort(), bad: [...s.bad].sort() });
+
 export function viewAt(page, folder) {
   const depth = folder.length;
   const byId = new Map(page.modules.map((m) => [m.id, m]));
@@ -63,7 +67,7 @@ export function viewAt(page, folder) {
     if (key === null) continue;
     if (!boxes.has(key)) {
       boxes.set(key, { key, name: key.split('/').pop(), module: null, members: [], folder: false,
-        uses: { on: new Set(), off: new Set() }, usedBy: { on: new Set(), off: new Set() } });
+        uses: { on: new Set(), off: new Set(), bad: new Set() }, usedBy: { on: new Set(), off: new Set(), bad: new Set() } });
     }
     const b = boxes.get(key);
     b.members.push(m);
@@ -72,11 +76,13 @@ export function viewAt(page, folder) {
   }
 
   // One arrow per pair of boxes, keeping the module imports it stands for.
+  // An import that breaks the dependency rule is marked, and so is its arrow.
   const arrows = new Map();
-  const arrow = (from, to, imp) => {
+  const arrow = (from, to, imp, bad) => {
     const key = `${from}\n${to}`;
     if (!arrows.has(key)) arrows.set(key, { from, to, imports: [] });
-    arrows.get(key).imports.push(imp);
+    arrows.get(key).imports.push(bad ? { ...imp, breaks: true } : imp);
+    if (bad) arrows.get(key).breaks = true;
   };
   const shownLibs = new Map();
   for (const m of page.modules) {
@@ -92,15 +98,20 @@ export function viewAt(page, folder) {
       const t = byId.get(target);
       if (!t) continue;
       const to = boxKey(t);
+      const bad = (m.breaks || []).includes(target);
       if (from !== null && to !== null) {
         if (from === to) continue;
         boxes.get(from).uses.on.add(to);
         boxes.get(to).usedBy.on.add(from);
-        arrow(from, to, { from: inside(m), to: inside(t) });
+        if (bad) boxes.get(from).uses.bad.add(to);
+        if (bad) boxes.get(to).usedBy.bad.add(from);
+        arrow(from, to, { from: inside(m), to: inside(t) }, bad);
       } else if (from !== null) {
         boxes.get(from).uses.off.add(outsideKey(t));
+        if (bad) boxes.get(from).uses.bad.add(outsideKey(t));
       } else if (to !== null) {
         boxes.get(to).usedBy.off.add(outsideKey(m));
+        if (bad) boxes.get(to).usedBy.bad.add(outsideKey(m));
       }
     }
   }
@@ -125,8 +136,8 @@ export function viewAt(page, folder) {
       stats: b.module && !b.folder ? b.module.stats || null : null,
       pool, worst: b.folder ? worstModule(b.members, b.key) : null,
       modules: b.members.length, measured,
-      uses: { on: [...b.uses.on].sort(), off: [...b.uses.off].sort() },
-      usedBy: { on: [...b.usedBy.on].sort(), off: [...b.usedBy.off].sort() },
+      uses: side(b.uses),
+      usedBy: side(b.usedBy),
       ...size(label, detail),
     };
   });
@@ -134,7 +145,12 @@ export function viewAt(page, folder) {
     key: l.id, id: l.id, name: l.name,
     width: Math.ceil(l.name.length * GEOMETRY.detailW + 2 * GEOMETRY.libPad), height: GEOMETRY.libH,
   }));
-  const byName = (a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to);
+  // Rule-breaking imports first, so a long list never cuts them off.
+  const byName = (a, b) => (b.breaks ? 1 : 0) - (a.breaks ? 1 : 0) || a.from.localeCompare(b.from) || a.to.localeCompare(b.to);
   for (const a of arrows.values()) a.imports.sort(byName);
-  return { folder: [...folder], boxes: list, libraries, arrows: [...arrows.values()], counts };
+  const drawn = [...arrows.values()];
+  return {
+    folder: [...folder], boxes: list, libraries, arrows: drawn, counts,
+    levels: page.levels || 0, breaks: drawn.filter((a) => a.breaks).length,
+  };
 }
