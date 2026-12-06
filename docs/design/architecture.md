@@ -402,7 +402,8 @@ format: a real Go profile from the sample repo, and coverage.py and istanbul
 files written by hand until real ones are captured. Both live in the
 package's own `testdata/`. CRAP, stats and grading are table-driven,
 including both coverage edge cases. The page's `model.js` and `render.js`
-run under `node --test` against the page data a Go test writes.
+run under `node --test web/*.test.js` against the page data a Go test writes;
+the glob, because Node 22 does not take a folder there.
 An end-to-end test scans each sample repo and checks that the HTML carries
 its data. The tutorial's example, `examples/bakery`, is a Go module of its
 own, so the self-check skips it, and a test pins its lamps so the tutorial's

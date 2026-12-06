@@ -259,15 +259,25 @@ func summary(p facts.Page, out string, ranMetrics bool) string {
 	for _, m := range p.Modules {
 		n[m.Grade]++
 	}
-	if n[facts.Unlit] == len(p.Modules) {
+	modules := fmt.Sprintf("%d modules", len(p.Modules))
+	if len(p.Modules) == 1 {
+		modules = "1 module"
+	}
+	switch {
+	case len(p.Modules) == 0 && len(p.Notes) > 0:
+		// the notes, such as omit's, say where the modules went
+		return fmt.Sprintf("umlv: no modules to show (see the notes above) → %s", out)
+	case len(p.Modules) == 0:
+		return fmt.Sprintf("umlv: no modules to show → %s", out)
+	case n[facts.Unlit] == len(p.Modules):
 		advice := "run with --metrics"
 		if ranMetrics {
 			advice = "see the warning above"
 		}
-		return fmt.Sprintf("umlv: %d modules, none measured (%s) → %s", len(p.Modules), advice, out)
+		return fmt.Sprintf("umlv: %s, none measured (%s) → %s", modules, advice, out)
 	}
-	return fmt.Sprintf("umlv: %d modules: %d red, %d amber, %d green, %d unlit → %s",
-		len(p.Modules), n[facts.Red], n[facts.Amber], n[facts.Green], n[facts.Unlit], out)
+	return fmt.Sprintf("umlv: %s: %d red, %d amber, %d green, %d unlit → %s",
+		modules, n[facts.Red], n[facts.Amber], n[facts.Green], n[facts.Unlit], out)
 }
 
 func openPage(o options, out string, open func(string) error, stderr io.Writer) {

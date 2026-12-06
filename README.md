@@ -28,7 +28,7 @@ nothing extra for Go, `pytest-cov` for Python, `@vitest/coverage-v8` for vitest.
 
 ## Develop
 
-    go vet ./... && go test ./... && node --test web/
+    go vet ./... && go test ./... && node --test web/*.test.js
     go run ./cmd/umlv --metrics --no-open .     # the self-check: no amber or red
 
 Design: [docs/design/architecture.md](docs/design/architecture.md).

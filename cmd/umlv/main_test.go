@@ -141,6 +141,33 @@ func TestOmitLeavesModulesOffThePageAndSaysSo(t *testing.T) {
 	}
 }
 
+func TestSummarySaysOneModuleInTheSingular(t *testing.T) {
+	one := facts.Page{Modules: []facts.PageModule{{ID: "a", Grade: facts.Unlit}}}
+	if got := summary(one, "out", false); got != "umlv: 1 module, none measured (run with --metrics) → out" {
+		t.Fatalf("unmeasured: %q", got)
+	}
+	one.Modules[0].Grade = facts.Green
+	if got := summary(one, "out", true); got != "umlv: 1 module: 0 red, 0 amber, 1 green, 0 unlit → out" {
+		t.Fatalf("measured: %q", got)
+	}
+}
+
+func TestSummaryWithNoModulesPointsToTheNotesNotToMetrics(t *testing.T) {
+	dir := copyShop(t)
+	os.MkdirAll(filepath.Join(dir, ".umlv"), 0o755)
+	os.WriteFile(filepath.Join(dir, ".umlv/policy.toml"), []byte("omit = [\"shop\", \"internal\"]\n"), 0o644)
+	code, out, errOut, _ := umlv(t, "--no-open", dir)
+	if code != 0 || !strings.Contains(errOut, "Left out 2 modules") {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	if !strings.HasPrefix(out, "umlv: no modules to show (see the notes above) → ") || strings.Contains(out, "--metrics") {
+		t.Fatalf("summary = %q", out)
+	}
+	if got := summary(facts.Page{}, "out", false); got != "umlv: no modules to show → out" {
+		t.Fatalf("with no notes: %q", got)
+	}
+}
+
 func TestStopsWhenNoLanguageIsRecognised(t *testing.T) {
 	code, _, errOut, _ := umlv(t, "--no-open", t.TempDir())
 	if code != 1 || !strings.Contains(errOut, "--lang") {

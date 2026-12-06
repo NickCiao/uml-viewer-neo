@@ -156,6 +156,6 @@ func TestBuildMatchesTheGoldenFile(t *testing.T) {
 		t.Fatalf("%v (run: go test ./internal/page -run Golden -update)", err)
 	}
 	if !bytes.Equal(got, want) {
-		t.Fatal("page data changed. If intended: go test ./internal/page -run Golden -update, then node --test web/")
+		t.Fatal("page data changed. If intended: go test ./internal/page -run Golden -update, then node --test web/*.test.js")
 	}
 }
