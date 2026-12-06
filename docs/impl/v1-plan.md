@@ -14,7 +14,7 @@
 
 - Module path `uml-viewer-neo`; `go` directive `1.27`.
 - Go dependencies: only `github.com/BurntSushi/toml` and `github.com/evanw/esbuild`. Nothing else.
-- JavaScript: no npm dependencies, no lockfile. `web/package.json` is exactly `{"private": true, "type": "module"}`. Tests run with `node --test web/`.
+- JavaScript: no npm dependencies, no lockfile. `web/package.json` is exactly `{"private": true, "type": "module"}`. Tests run with `node --test web/*.test.js`.
 - Vendored: ELK.js as `web/vendor/elk.bundled.cjs` (with its EPL-2.0 licence and version recorded in `web/vendor/README.md`); TypeScript 5.9.3 as `internal/lang/typescript/typescript.js.gz` (with its Apache-2.0 licence).
 - `umlv` writes only inside `<repo>/.umlv/`: `policy.toml`, `index.html`, `data.json`, `raw/`.
 - Grades: μ + σ (population σ) of a module's measured CRAP scores; green ≤ 8, amber ≤ 12, red > 12, unlit when nothing measured. These numbers live only in `internal/metrics`.
@@ -22,7 +22,7 @@
 - Colours are exactly the hex values in the spec's Look table.
 - Packages under `internal/` return errors and never print or exit; only `cmd/umlv` prints and sets exit codes.
 - Every code change is test-first: write the failing test, watch it fail, make it pass.
-- Before every commit: `go vet ./... && go test ./... && node --test web/` all pass.
+- Before every commit: `go vet ./... && go test ./... && node --test web/*.test.js` all pass.
 - Commits carry no AI co-author line. Never add a git remote or push; the repo is private.
 
 ## Review Focus
@@ -1448,7 +1448,7 @@ func TestBuildMatchesTheGoldenFile(t *testing.T) {
 		t.Fatalf("%v (run: go test ./internal/page -run Golden -update)", err)
 	}
 	if !bytes.Equal(got, want) {
-		t.Fatal("page data changed. If intended: go test ./internal/page -run Golden -update, then node --test web/")
+		t.Fatal("page data changed. If intended: go test ./internal/page -run Golden -update, then node --test web/*.test.js")
 	}
 }
 ```
@@ -1691,7 +1691,7 @@ test('boxes are sized to fit their text', () => {
 
 - [ ] **Step 3: Run them to see them fail**
 
-Run: `node --test web/`
+Run: `node --test web/*.test.js`
 Expected: FAIL, `Cannot find module '.../web/model.js'`.
 
 - [ ] **Step 4: Write** `web/model.js`
@@ -1818,7 +1818,7 @@ export function viewAt(page, folder) {
 
 - [ ] **Step 5: Run the tests**
 
-Run: `node --test web/`
+Run: `node --test web/*.test.js`
 Expected: PASS.
 
 - [ ] **Step 6: Commit**
@@ -1923,7 +1923,7 @@ test('an empty folder lays out to nothing', async () => {
 
 - [ ] **Step 3: Run them to see them fail**
 
-Run: `node --test web/`
+Run: `node --test web/*.test.js`
 Expected: FAIL, `Cannot find module '.../web/layout.js'`.
 
 - [ ] **Step 4: Write** `web/layout.js`
@@ -1966,7 +1966,7 @@ function route(edge) {
 
 - [ ] **Step 5: Run the tests**
 
-Run: `node --test web/`
+Run: `node --test web/*.test.js`
 Expected: PASS. If the "above" test fails only for an arrow into a library oval placed on the same layer, raise `elk.layered.spacing.nodeNodeBetweenLayers` no further; instead check the arrow's direction in `viewAt` before changing the test.
 
 - [ ] **Step 6: Commit**
@@ -2094,7 +2094,7 @@ test('source links encode spaces', () => {
 
 - [ ] **Step 2: Run them to see them fail**
 
-Run: `node --test web/`
+Run: `node --test web/*.test.js`
 Expected: FAIL, `Cannot find module '.../web/render.js'`.
 
 - [ ] **Step 3: Write** `web/render.js`
@@ -2252,7 +2252,7 @@ function partners(title, side) {
 
 - [ ] **Step 4: Run the tests**
 
-Run: `node --test web/`
+Run: `node --test web/*.test.js`
 Expected: PASS.
 
 - [ ] **Step 5: Update the design's dependency table**
@@ -2581,7 +2581,7 @@ func embedded(files fs.FS) api.Plugin {
 
 - [ ] **Step 6: Run the tests**
 
-Run: `gofmt -w internal/page && go test ./internal/page/ && node --test web/`
+Run: `gofmt -w internal/page && go test ./internal/page/ && node --test web/*.test.js`
 Expected: PASS.
 
 - [ ] **Step 7: Commit**
@@ -4146,7 +4146,7 @@ test('zooming keeps the point under the pointer still, and panning moves the vie
 
 - [ ] **Step 2: Run them to see them fail**
 
-Run: `node --test web/`
+Run: `node --test web/*.test.js`
 Expected: FAIL, `does not provide an export named 'parseHash'`.
 
 - [ ] **Step 3: Replace** `web/app.js`
@@ -4300,7 +4300,7 @@ export function start(doc, win) {
 
 - [ ] **Step 4: Run the tests**
 
-Run: `node --test web/ && go test ./internal/page/`
+Run: `node --test web/*.test.js && go test ./internal/page/`
 Expected: PASS (the Go test re-bundles the new `app.js`).
 
 - [ ] **Step 5: Check the interactions by hand**
@@ -4577,7 +4577,7 @@ nothing extra for Go, `pytest-cov` for Python, `@vitest/coverage-v8` for vitest.
 
 ## Develop
 
-    go vet ./... && go test ./... && node --test web/
+    go vet ./... && go test ./... && node --test web/*.test.js
     go run ./cmd/umlv --metrics --no-open .     # the self-check: no amber or red
 
 Design: [docs/design/architecture.md](docs/design/architecture.md).

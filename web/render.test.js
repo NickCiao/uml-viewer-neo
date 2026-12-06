@@ -5,7 +5,7 @@ import { viewAt } from './model.js';
 import { esc, badgeText, arrowText, renderDiagram, renderHeader, renderCard } from './render.js';
 
 // Header times are shown in local time, so pin a zone that is not UTC (+05:30, no DST)
-// before any Date exists; that keeps a plain `node --test web/` the same on every machine.
+// before any Date exists; that keeps a plain `node --test web/*.test.js` the same on every machine.
 process.env.TZ = 'Asia/Kolkata';
 
 const page = JSON.parse(readFileSync(new URL('./testdata/shop.page.json', import.meta.url)));

@@ -51,12 +51,12 @@ func run(args []string, stdout, stderr io.Writer, open func(string) error, now f
 	if err != nil {
 		return fail(err, stderr)
 	}
-	out, p, err := generate(o, stderr, now)
+	r, err := generate(o, stderr, now)
 	if err != nil {
 		return fail(err, stderr)
 	}
-	fmt.Fprintln(stdout, summary(p, out, o.metrics))
-	openPage(o, out, open, stderr)
+	fmt.Fprintln(stdout, summary(r, o.metrics))
+	openPage(o, r.out, open, stderr)
 	return 0
 }
 
@@ -97,20 +97,29 @@ func fail(err error, stderr io.Writer) int {
 	return 1
 }
 
+// result is what a run made: the page, where it was written, and how many
+// modules the policy's omit list left out of it.
+type result struct {
+	page    facts.Page
+	out     string
+	omitted int
+}
+
 // generate scans the repo, applies its policy and writes the page.
-func generate(o options, stderr io.Writer, now func() time.Time) (string, facts.Page, error) {
+func generate(o options, stderr io.Writer, now func() time.Time) (result, error) {
 	l, err := pickLanguage(o.root, o.lang)
 	if err != nil {
-		return "", facts.Page{}, err
+		return result{}, err
 	}
 	scan, err := l.Scan(o.root)
 	if err != nil {
-		return "", facts.Page{}, err
+		return result{}, err
 	}
 	pol, err := loadPolicy(o.root, scan)
 	if err != nil {
-		return "", facts.Page{}, err
+		return result{}, err
 	}
+	found := len(scan.Modules)
 	scan = pol.OmitFrom(scan)
 	for _, n := range scan.Notes {
 		fmt.Fprintln(stderr, "umlv: note:", n)
@@ -121,7 +130,7 @@ func generate(o options, stderr io.Writer, now func() time.Time) (string, facts.
 		EditorPrefix: pol.EditorPrefix(o.root), Libraries: pol.Libraries, Bands: metrics.Bands,
 	})
 	out, err := write(o.root, p)
-	return out, p, err
+	return result{page: p, out: out, omitted: found - len(scan.Modules)}, err
 }
 
 // coverage returns the scores, and when their report was written: from a
@@ -253,9 +262,10 @@ func write(root string, p facts.Page) (string, error) {
 	return out, os.WriteFile(out, html, 0o644)
 }
 
-// summary says what the scan found; ranMetrics is whether --metrics was given.
-func summary(p facts.Page, out string, ranMetrics bool) string {
-	n := map[facts.Grade]int{}
+// summary says what the scan found; ranMetrics is whether --metrics was
+// given. With nothing to show it names the cause, never --metrics.
+func summary(r result, ranMetrics bool) string {
+	p, n := r.page, map[facts.Grade]int{}
 	for _, m := range p.Modules {
 		n[m.Grade]++
 	}
@@ -264,20 +274,19 @@ func summary(p facts.Page, out string, ranMetrics bool) string {
 		modules = "1 module"
 	}
 	switch {
-	case len(p.Modules) == 0 && len(p.Notes) > 0:
-		// the notes, such as omit's, say where the modules went
-		return fmt.Sprintf("umlv: no modules to show (see the notes above) → %s", out)
+	case len(p.Modules) == 0 && r.omitted > 0:
+		return fmt.Sprintf("umlv: no modules to show: omit in %s leaves out all %d → %s", policy.File, r.omitted, r.out)
 	case len(p.Modules) == 0:
-		return fmt.Sprintf("umlv: no modules to show → %s", out)
+		return fmt.Sprintf("umlv: no modules found → %s", r.out)
 	case n[facts.Unlit] == len(p.Modules):
 		advice := "run with --metrics"
 		if ranMetrics {
 			advice = "see the warning above"
 		}
-		return fmt.Sprintf("umlv: %s, none measured (%s) → %s", modules, advice, out)
+		return fmt.Sprintf("umlv: %s, none measured (%s) → %s", modules, advice, r.out)
 	}
 	return fmt.Sprintf("umlv: %s: %d red, %d amber, %d green, %d unlit → %s",
-		modules, n[facts.Red], n[facts.Amber], n[facts.Green], n[facts.Unlit], out)
+		modules, n[facts.Red], n[facts.Amber], n[facts.Green], n[facts.Unlit], r.out)
 }
 
 func openPage(o options, out string, open func(string) error, stderr io.Writer) {
