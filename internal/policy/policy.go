@@ -171,6 +171,16 @@ func Load(root string) (p Policy, ok bool, err error) {
 	return p, true, nil
 }
 
+// umlv removes the old report before a test run, so a report path that left
+// the folder could delete someone's file.
+var errReport = errors.New("a coverage report must be a path inside the folder its tests run in")
+
+// local is whether a report path stays inside the folder it is relative to.
+func local(report string) bool {
+	clean := filepath.ToSlash(filepath.Clean(report))
+	return report == "" || (!filepath.IsAbs(report) && clean != ".." && !strings.HasPrefix(clean, "../"))
+}
+
 // tidy writes the root as a clean path with forward slashes, "" for the repo
 // itself, and reports whether the source can be used.
 func (s *Source) tidy() bool {
@@ -189,10 +199,22 @@ func (p *Policy) check() error {
 	if p.Editor != "vscode" && p.Editor != "cursor" {
 		return fmt.Errorf("editor must be \"vscode\" or \"cursor\", not %q", p.Editor)
 	}
+	listed := map[[2]string]bool{}
 	for i := range p.Sources {
-		if !p.Sources[i].tidy() {
+		src := &p.Sources[i]
+		if !src.tidy() {
 			return errors.New("each of sources needs a lang, and a root inside the repo")
 		}
+		if listed[[2]string{src.Lang, src.Root}] {
+			return fmt.Errorf("sources lists %s at %q twice", src.Lang, src.Root)
+		}
+		listed[[2]string{src.Lang, src.Root}] = true
+		if !local(src.Report) {
+			return errReport
+		}
+	}
+	if !local(p.Coverage.Report) {
+		return errReport
 	}
 	p.Levels = filled(p.Levels)
 	if twice := repeated(p.Levels); twice != "" {

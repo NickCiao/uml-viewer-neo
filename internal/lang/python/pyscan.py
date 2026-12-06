@@ -15,6 +15,8 @@ SKIP_DIRS = {
     ".git", ".hg", ".venv", "venv", "env", ".env", "node_modules", "__pycache__",
     ".tox", ".nox", ".mypy_cache", ".pytest_cache", ".ruff_cache", "build", "dist",
     "site-packages", ".eggs", "tests", "test", "testing", ".uml-viewer", ".metrics",
+    # other languages' vendored code and test data, met when a repo mixes languages
+    "testdata", "third_party", "vendor", "htmlcov", "_build",
 }
 
 

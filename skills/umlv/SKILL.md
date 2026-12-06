@@ -24,13 +24,14 @@ umlv --metrics --no-open <repo>   # also runs the repo's tests with coverage: ca
 - A repo with several languages is scanned as one: every language with a marker file at the top,
   plus other languages found in sub-folders (Go with a `web/package.json` also scans `web` as
   TypeScript). `--lang` scans just that one from the top. `--metrics` runs each language's tests.
+  With several, `tree` follows the real folders (`web/src/app`), with no `src` level dropped.
 - Exit 1 means it stopped (read stderr: a missing tool, an unreadable policy); exit 2 means bad flags.
 
 ## data.json
 
 | Field | Meaning |
 |---|---|
-| `modules[].id` | What imports point at: a repo-relative file path (TypeScript, Python), or a Go import path |
+| `modules[].id` | What imports point at: a repo-relative file path (TypeScript, Python), or a Go import path. Two Go modules in one repo with the same name are told apart by folder: `app` and `app (b)` |
 | `modules[].lang` | `go`, `typescript` or `python` |
 | `modules[].tree` | Array: the module's place in the folder tree, ending with its own name, e.g. `["cart","basket"]` for `src/cart/basket.ts`. Not the file path |
 | `modules[].source` | Repo-relative file, or directory for a Go package |
@@ -40,7 +41,7 @@ umlv --metrics --no-open <repo>   # also runs the repo's tests with coverage: ca
 | `modules[].uses` | IDs of the modules it imports, and `lib:<name>` for libraries listed in the policy |
 | `levels`, `modules[].level`, `modules[].breaks` | Only when the policy sets `levels` (the dependency rule): how many levels there are, the module's level counted from the outside in (absent when unranked), and the IDs in `uses` that sit in a level further out, which the rule forbids. The policy names levels by folder as in `tree` (`"internal/lang"`) or by repo path, never by `id` |
 | `folders` | Keyed by folder path (`"cart"`, `"internal/lang"`): `grade`, `stats` and `functions`, pooled over every measured function under the folder; absent when nothing under it was measured |
-| `coverageAt` | When the coverage report was written; absent means never measured |
+| `coverageAt` | When the coverage report was written, the oldest when several languages each have one; absent means never measured |
 | `bands` | Each grade's cut-off on μ + σ, in words |
 | `notes` | Optional: what the scan or the policy left out, and names in the policy's `omit` or `levels` that matched nothing (also on stderr as `umlv: note:`) |
 

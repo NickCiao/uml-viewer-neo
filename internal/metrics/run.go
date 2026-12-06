@@ -23,13 +23,14 @@ func Run(root string, c Command, out io.Writer) error {
 	if err := findProgram(root, c.Args[0]); err != nil {
 		return err
 	}
-	report := filepath.Join(root, c.Report)
+	report := c.ReportIn(root)
 	if err := clearReport(report); err != nil {
 		return err
 	}
+	fill := strings.NewReplacer("{reportdir}", filepath.Dir(report), "{report}", report)
 	args := make([]string, len(c.Args))
 	for i, a := range c.Args {
-		args[i] = strings.ReplaceAll(a, "{report}", report)
+		args[i] = fill.Replace(a)
 	}
 	cmd := exec.Command(args[0], args[1:]...)
 	cmd.Dir = root

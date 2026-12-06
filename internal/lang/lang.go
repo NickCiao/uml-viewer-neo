@@ -52,11 +52,14 @@ func (s Source) Label() string {
 	return s.Lang.Name + " (" + s.Root + ")"
 }
 
-// Folders that hold other people's code, build output or test data, where a
-// marker file does not make a source.
+// Folders that hold other people's code, build output, tests or examples,
+// where a marker file does not make a source. A person can still list one
+// in the policy.
 var notSources = map[string]bool{
-	"node_modules": true, "vendor": true, "third_party": true, "testdata": true, "dist": true, "build": true,
-	"out": true, "target": true, "coverage": true, "__pycache__": true, "venv": true, "env": true, "site-packages": true,
+	"node_modules": true, "vendor": true, "third_party": true, "site-packages": true, "venv": true, "env": true,
+	"dist": true, "build": true, "out": true, "target": true, "coverage": true, "htmlcov": true, "__pycache__": true,
+	"testdata": true, "test": true, "tests": true, "e2e": true, "fixtures": true,
+	"__tests__": true, "__fixtures__": true, "__mocks__": true, "examples": true, "example": true,
 }
 
 // How far below the repo's root a source's marker file is looked for.
@@ -131,18 +134,41 @@ func hasMarker(dir string, l Language) bool {
 // says its language, and a source in a sub-folder has that folder put in
 // front of its files, its place in the folder tree and, for a language with
 // FileIDs, its module IDs and the imports that point at them.
-func (s Source) Scan(repo string) (facts.Scan, error) {
+//
+// A scanner shortens its folder tree as if it had the repo to itself: it
+// drops a "src" level, or the one package everything sits in. That is right
+// when alone says it has. Beside other sources it would drop a file into a
+// folder it is not in, so then each module with a file sits where the file
+// really is.
+func (s Source) Scan(repo string, alone bool) (facts.Scan, error) {
 	scan, err := s.Lang.Scan(filepath.Join(repo, filepath.FromSlash(s.Root)))
 	if err != nil {
 		return facts.Scan{}, err
 	}
 	for i := range scan.Modules {
-		scan.Modules[i].Lang = s.Lang.Name
+		m := &scan.Modules[i]
+		m.Lang = s.Lang.Name
+		if !alone && m.File != "" {
+			m.Path = filePlace(m.File)
+		}
 		if s.Root != "" {
-			s.place(&scan.Modules[i])
+			s.place(m)
 		}
 	}
+	for name, dir := range scan.Packages {
+		scan.Packages[name] = path.Join(s.Root, dir)
+	}
 	return scan, nil
+}
+
+// filePlace is where a module's file really sits in the folder tree: its
+// path without the extension, or its folder for an index or __init__ file.
+func filePlace(file string) string {
+	place := strings.TrimSuffix(file, path.Ext(file))
+	if base := path.Base(place); base == "index" || base == "__init__" {
+		place = strings.TrimPrefix(path.Dir(place), ".")
+	}
+	return place
 }
 
 // place puts the source's folder in front of everything in m that is a path
@@ -185,39 +211,153 @@ func (s Source) Placed(cov metrics.Coverage) metrics.Coverage {
 	return out
 }
 
-// Merge joins the scans of several sources into one. A module two sources
-// both found is kept once. When two modules would sit in the same place in
-// the folder tree, as a Go package "page" and a file "page.ts" beside it
-// would, the one with a file goes by its file name instead.
-func Merge(scans []facts.Scan) facts.Scan {
+// Merge joins the scans of several sources, given in the same order, into
+// one. The scans are changed where a module has to be told apart:
+//
+//   - A module two sources both scanned, the same file or folder, is kept
+//     once.
+//   - Two different modules with one ID, as two Go modules both called
+//     "app" have, are told apart: the later one has its source's folder
+//     added to its ID, in its own scan too, so that each is scored by itself.
+//   - Two modules on one place in the folder tree, as a Go package "page"
+//     and a file "page.ts" beside it are, both show: the one with a file
+//     goes by its file name.
+//   - An import one source could only call a library is pointed at the
+//     module it means when another source has it: a Go import path that is
+//     a module's ID, or a package name another source goes by.
+func Merge(sources []Source, scans []*facts.Scan) facts.Scan {
 	if len(scans) == 1 {
-		return scans[0]
+		return *scans[0]
 	}
 	out := facts.Scan{Modules: []facts.Module{}}
 	var names []string
-	ids, places := map[string]bool{}, map[string]int{}
-	for _, s := range scans {
+	ids, places := map[string]int{}, map[string]int{}
+	packages := map[string]string{}
+	for i, s := range scans {
 		names = append(names, s.Lang)
 		out.Notes = append(out.Notes, s.Notes...)
+		if n := tellApart(s, sources[i], ids, out.Modules); n > 0 {
+			out.Notes = append(out.Notes, fmt.Sprintf("%d module%s of %s share an ID with another source's and have %q added to theirs.",
+				n, plural(n), sources[i].Label(), " ("+sources[i].Root+")"))
+		}
+		for name, dir := range s.Packages {
+			packages[name] = dir
+		}
 		for _, m := range s.Modules {
-			if ids[m.ID] {
-				continue
+			if _, twice := ids[m.ID]; twice {
+				continue // the same module, scanned by two sources
 			}
-			ids[m.ID] = true
-			if i, taken := places[m.Place()]; taken {
-				if m.File != "" {
-					m.Path = m.File
-				} else if other := &out.Modules[i]; other.File != "" {
-					delete(places, other.Place())
-					other.Path = other.File
-					places[other.Place()] = i
-				}
-			}
-			places[m.Place()] = len(out.Modules)
+			ids[m.ID] = len(out.Modules)
+			m.Imports = append([]facts.Import{}, m.Imports...)
 			out.Modules = append(out.Modules, m)
+			settle(out.Modules, len(out.Modules)-1, places)
 		}
 	}
+	for i := range out.Modules {
+		point(&out.Modules[i], ids, packages)
+	}
 	out.Lang = strings.Join(names, "+")
+	return out
+}
+
+func plural(n int) string {
+	if n == 1 {
+		return ""
+	}
+	return "s"
+}
+
+// tellApart gives the modules of s whose ID an earlier source's different
+// module already has a new one, with the source's folder added, and points
+// the imports within s at it. It returns how many it renamed.
+func tellApart(s *facts.Scan, src Source, ids map[string]int, merged []facts.Module) int {
+	renamed := map[string]string{}
+	for _, m := range s.Modules {
+		if i, taken := ids[m.ID]; taken && merged[i].Source() != m.Source() {
+			renamed[m.ID] = m.ID + " (" + src.Root + ")"
+		}
+	}
+	if len(renamed) == 0 {
+		return 0
+	}
+	for i := range s.Modules {
+		m := &s.Modules[i]
+		if to, ok := renamed[m.ID]; ok {
+			m.ID = to
+		}
+		for j := range m.Imports {
+			if to, ok := renamed[m.Imports[j].To]; ok && m.Imports[j].Project {
+				m.Imports[j].To = to
+			}
+		}
+	}
+	return len(renamed)
+}
+
+// settle finds the module at index i a place of its own in the folder
+// tree. When its place is taken, the one of the two with a file goes by its
+// file name, extension and all; of two with none, the later is numbered.
+func settle(modules []facts.Module, i int, places map[string]int) {
+	m := &modules[i]
+	if j, taken := places[m.Place()]; taken {
+		switch other := &modules[j]; {
+		case m.File != "":
+			m.Path = m.Place() + path.Ext(m.File)
+		case other.File != "":
+			delete(places, other.Place())
+			other.Path = other.Place() + path.Ext(other.File)
+			places[other.Place()] = j
+		}
+		base := m.Place()
+		for n := 2; places[m.Place()] != i; n++ {
+			if _, still := places[m.Place()]; !still {
+				break
+			}
+			m.Path = fmt.Sprintf("%s (%d)", base, n)
+		}
+	}
+	places[m.Place()] = i
+}
+
+// Where a package keeps the file other code gets when it imports the
+// package by name, and the extensions that file may have.
+var (
+	entries    = []string{"src/index", "index", "src/main", "lib/index"}
+	extensions = []string{".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"}
+)
+
+// point turns the library imports of m that mean a module of the merged
+// repo into project imports of that module.
+func point(m *facts.Module, ids map[string]int, packages map[string]string) {
+	for i := range m.Imports {
+		imp := &m.Imports[i]
+		if imp.Project || imp.Std {
+			continue
+		}
+		if _, ok := ids[imp.To]; ok && imp.To != m.ID {
+			imp.Project, imp.Module = true, ""
+			continue
+		}
+		dir, ok := packages[imp.To]
+		if !ok {
+			continue
+		}
+		for _, id := range candidates(dir) {
+			if _, ok := ids[id]; ok && id != m.ID {
+				imp.To, imp.Project, imp.Module = id, true, ""
+				break
+			}
+		}
+	}
+}
+
+func candidates(dir string) []string {
+	var out []string
+	for _, entry := range entries {
+		for _, ext := range extensions {
+			out = append(out, path.Join(dir, entry)+ext)
+		}
+	}
 	return out
 }
 

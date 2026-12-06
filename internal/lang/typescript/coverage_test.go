@@ -48,5 +48,9 @@ func TestTheCoverageCommandFollowsTheTestRunner(t *testing.T) {
 		if c.Report != ".umlv/raw/ts-coverage/coverage-final.json" {
 			t.Errorf("%q: report = %q", runner, c.Report)
 		}
+		// the report's folder is filled in when the command runs, so it can be moved
+		if dir := map[string]string{"vitest": "--coverage.reportsDirectory={reportdir}", "jest": "--coverageDirectory={reportdir}"}[runner]; dir != "" && !slices.Contains(c.Args, dir) {
+			t.Errorf("%q: args = %v", runner, c.Args)
+		}
 	}
 }

@@ -75,6 +75,29 @@ func TestScanMarksWhatOtherModulesAreMeantToCall(t *testing.T) {
 	}
 }
 
+func TestScanLeavesOutOtherLanguagesVendoredCodeAndTestData(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"pkg/__init__.py", "pkg/mod.py", "pkg/testdata/sample.py", "third_party/lib/__init__.py",
+		"vendor/dep/__init__.py", "docs/_build/conf.py", "pkg/tests/helper.py"} {
+		os.MkdirAll(filepath.Join(root, filepath.Dir(name)), 0o755)
+		os.WriteFile(filepath.Join(root, name), []byte("def f(): pass\n"), 0o644)
+	}
+	s, err := Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, m := range s.Modules {
+		ids = append(ids, m.ID)
+	}
+	if !reflect.DeepEqual(ids, []string{"pkg/__init__.py", "pkg/mod.py"}) {
+		t.Fatalf("modules = %v", ids)
+	}
+	if !Lang.FileIDs {
+		t.Fatal("Python names modules by file, so a source in a sub-folder must place them")
+	}
+}
+
 func TestLangIsRecognisedByPyproject(t *testing.T) {
 	if Lang.Name != "python" || Lang.Markers[0] != "pyproject.toml" || Lang.Markers[1] != "setup.py" {
 		t.Fatalf("Lang = %+v", Lang)

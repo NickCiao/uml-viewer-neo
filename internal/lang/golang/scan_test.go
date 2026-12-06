@@ -132,6 +132,33 @@ func parseFunc(t *testing.T, decls string) *ast.FuncDecl {
 	return f.Decls[len(f.Decls)-1].(*ast.FuncDecl)
 }
 
+func TestAScanBelowGoModTakesTheFoldersOwnImportPathForCoverage(t *testing.T) {
+	whole, err := Scan("testdata/shop")
+	if err != nil || whole.Prefix != "github.com/acme/shop" {
+		t.Fatalf("prefix = %q, err = %v", whole.Prefix, err)
+	}
+	part, err := Scan("testdata/shop/internal")
+	if err != nil || part.Prefix != "github.com/acme/shop/internal" {
+		t.Fatalf("prefix = %q, err = %v", part.Prefix, err)
+	}
+	// its one package and that package's files are named from the scanned folder
+	if cart := part.Modules[0]; len(part.Modules) != 1 || cart.Dir != "cart" || cart.Functions[0].File != "cart/cart.go" {
+		t.Fatalf("modules = %+v", part.Modules)
+	}
+	// so a profile of the whole module, read with that path, gives the same names
+	profile, _ := os.ReadFile("testdata/cover.out")
+	cov, _ := ReadProfile(profile, part.Prefix)
+	if !cov.Files["cart/cart.go"] || cov.Files["internal/cart/cart.go"] || cov.Files["shop.go"] {
+		t.Fatalf("files = %v", cov.Files)
+	}
+	if Lang.FileIDs {
+		t.Fatal("Go names packages by import path, which needs no placing")
+	}
+	if got := scannedPath(nil, "x"); got != "" {
+		t.Fatalf("no packages: %q", got)
+	}
+}
+
 func TestExportedNeedsAnExportedNameAndForAMethodAnExportedType(t *testing.T) {
 	for decls, want := range map[string]bool{
 		"func Run() {}":                                true,

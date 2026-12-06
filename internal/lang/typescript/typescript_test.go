@@ -152,6 +152,53 @@ export namespace Outer { namespace Hidden { export function h() {} } export impo
 	}
 }
 
+func TestScanReportsItsPackageNamesAndImportsThatLeaveTheFolder(t *testing.T) {
+	repo := t.TempDir()
+	files := map[string]string{
+		"apps/web/package.json":              `{"name": "@acme/web"}`,
+		"apps/web/src/main.ts":               "import { other } from '../../../packages/ui/src/other';\nimport { gone } from '../../../packages/ui/src/gone';\nexport const main = () => [other, gone];\n",
+		"apps/web/packages/kit/package.json": `{"name": "@acme/kit"}`,
+		"apps/web/packages/kit/index.ts":     "export const kit = () => 1;\n",
+		"packages/ui/src/other.ts":           "export const other = () => 2;\n",
+		// not this project's code, whatever language put it there
+		"apps/web/testdata/fixture.ts":             "export const f = () => 1;\n",
+		"apps/web/venv/lib/x.js":                   "export const v = () => 1;\n",
+		"apps/web/site-packages/y.js":              "export const s = () => 1;\n",
+		"apps/web/htmlcov/coverage_html.js":        "export const h = () => 1;\n",
+		"apps/web/docs/_build/html/searchtools.js": "export const d = () => 1;\n",
+		"apps/web/third_party/lib.js":              "export const t = () => 1;\n",
+	}
+	for name, src := range files {
+		os.MkdirAll(filepath.Join(repo, filepath.Dir(name)), 0o755)
+		if err := os.WriteFile(filepath.Join(repo, name), []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, err := Scan(filepath.Join(repo, "apps/web"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := map[string]string{"@acme/web": "", "@acme/kit": "packages/kit"}; !reflect.DeepEqual(s.Packages, want) {
+		t.Fatalf("packages = %v", s.Packages)
+	}
+	var ids []string
+	byID := map[string]facts.Module{}
+	for _, m := range s.Modules {
+		ids = append(ids, m.ID)
+		byID[m.ID] = m
+	}
+	if !reflect.DeepEqual(ids, []string{"packages/kit/index.ts", "src/main.ts"}) {
+		t.Fatalf("modules = %v", ids)
+	}
+	// the sibling project's file is named as it lies from here; the one that does not exist is not
+	if imps := byID["src/main.ts"].Imports; len(imps) != 1 || imps[0].To != "../../packages/ui/src/other.ts" || !imps[0].Project {
+		t.Fatalf("imports = %+v", imps)
+	}
+	if !Lang.FileIDs {
+		t.Fatal("TypeScript names modules by file, so a source in a sub-folder must place them")
+	}
+}
+
 func TestModuleDetectionForceMakesEveryFileAModule(t *testing.T) {
 	root := t.TempDir()
 	for name, src := range map[string]string{

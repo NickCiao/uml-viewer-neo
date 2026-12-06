@@ -248,6 +248,25 @@ func TestRuleBreaksCountsEveryBreakingImport(t *testing.T) {
 	}
 }
 
+// files writes each file, named from dir, with its folders.
+func files(t *testing.T, dir string, texts map[string]string) {
+	t.Helper()
+	for name, text := range texts {
+		os.MkdirAll(filepath.Join(dir, filepath.Dir(name)), 0o755)
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func trees(p facts.Page) map[string]string {
+	out := map[string]string{}
+	for _, m := range p.Modules {
+		out[m.ID] = strings.Join(m.Tree, "/")
+	}
+	return out
+}
+
 // withWeb adds a small JavaScript project to dir's web/ folder.
 func withWeb(t *testing.T, dir string) {
 	t.Helper()
@@ -337,10 +356,210 @@ func TestASubFolderSourceThatCannotBeScannedIsLeftOutWithANote(t *testing.T) {
 		!strings.Contains(errOut, "umlv: note: Left out typescript (web): node is not installed or not on PATH; install Node.js") {
 		t.Fatalf("exit %d, summary %q: %s", code, out, errOut)
 	}
+	// a policy written now would lack the libraries of the source left out, for good: none is kept yet
+	if _, err := os.Stat(filepath.Join(dir, ".umlv/policy.toml")); err == nil {
+		t.Fatal("a policy was written from a scan with a source left out")
+	}
 	// asked for by name, the same source must scan
 	os.WriteFile(filepath.Join(dir, ".umlv/policy.toml"), []byte("[[sources]]\nlang = \"go\"\n[[sources]]\nlang = \"typescript\"\nroot = \"web\"\n"), 0o644)
 	if code, _, errOut, _ := umlv(t, "--no-open", dir); code != 1 || !strings.Contains(errOut, "node is not installed") {
 		t.Fatalf("exit %d: %s", code, errOut)
+	}
+}
+
+func TestTheFirstSourceMustScanAndSaysWhichItIs(t *testing.T) {
+	dir := copyShop(t)
+	withWeb(t, dir)
+	t.Setenv("PATH", t.TempDir()) // neither go nor node
+	code, _, errOut, _ := umlv(t, "--no-open", dir)
+	if code != 1 || !strings.Contains(errOut, "umlv: go: go is not installed or not on PATH; install Go") {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+}
+
+func TestTwoLanguagesAtTheTopEachKeepTheirRealFolders(t *testing.T) {
+	dir := copyShop(t)
+	files(t, dir, map[string]string{
+		"package.json":            `{"name": "shop-tools"}`,
+		"web/src/app.ts":          "import { get } from './internal/api';\nexport const run = () => get();\n",
+		"web/src/internal/api.ts": "export const get = () => 1;\n",
+		"internal/cart.ts":        "export const size = () => 0;\n", // beside the Go package internal/cart
+		// none of these is the repo's own code
+		"internal/cart/testdata/site/app.js": "export const a = () => 1;\n",
+		"venv/lib/site-packages/x/y.js":      "export const b = () => 1;\n",
+		"htmlcov/coverage_html.js":           "export const c = () => 1;\n",
+	})
+	code, _, errOut, _ := umlv(t, "--no-open", dir)
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	p := readPage(t, dir)
+	want := map[string]string{
+		"github.com/acme/shop": "shop", "github.com/acme/shop/internal/cart": "internal/cart",
+		// alone, the TypeScript scanner would drop web/ and src/ and put these beside Go's folders
+		"web/src/app.ts": "web/src/app", "web/src/internal/api.ts": "web/src/internal/api",
+		"internal/cart.ts": "internal/cart.ts",
+	}
+	if got := trees(p); !reflect.DeepEqual(got, want) {
+		t.Fatalf("trees = %v", got)
+	}
+	if uses := byID(p)["web/src/app.ts"].Uses; !reflect.DeepEqual(uses, []string{"web/src/internal/api.ts"}) {
+		t.Fatalf("uses = %v", uses)
+	}
+	// with real folders a name in the policy means one thing: all of web/
+	os.WriteFile(filepath.Join(dir, ".umlv/policy.toml"), []byte("omit = [\"web\"]\n"), 0o644)
+	if _, _, errOut, _ := umlv(t, "--no-open", dir); !strings.Contains(errOut, "Left out 2 modules") {
+		t.Fatalf("stderr = %s", errOut)
+	}
+}
+
+func TestAnImportOfASiblingSourceIsAnArrowNotALibrary(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "mono")
+	files(t, dir, map[string]string{
+		"apps/web/package.json":    `{"name": "@acme/web"}`,
+		"apps/web/src/main.ts":     "import { Button } from '@acme/ui';\nimport { other } from '../../../packages/ui/src/other';\nimport { z } from 'zod';\nexport const main = () => [Button, other, z];\n",
+		"packages/ui/package.json": `{"name": "@acme/ui"}`,
+		"packages/ui/src/index.ts": "export const Button = () => 1;\n",
+		"packages/ui/src/other.ts": "export const other = () => 2;\n",
+	})
+	code, _, errOut, _ := umlv(t, "--no-open", dir)
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	p := readPage(t, dir)
+	if uses := byID(p)["apps/web/src/main.ts"].Uses; !reflect.DeepEqual(uses, []string{"lib:zod", "packages/ui/src/index.ts", "packages/ui/src/other.ts"}) {
+		t.Fatalf("uses = %v", uses)
+	}
+	// the first policy is written from every source, and does not take the repo's own package for a library
+	policy, _ := os.ReadFile(filepath.Join(dir, ".umlv/policy.toml"))
+	if !strings.Contains(string(policy), `libraries = ["zod"]`) {
+		t.Fatalf("policy:\n%s", policy)
+	}
+}
+
+func TestTwoGoModulesWithOneNameAreToldApartAndScoredApart(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs go test in two small modules")
+	}
+	dir := filepath.Join(t.TempDir(), "services")
+	service := func(name, fn, test string) map[string]string {
+		return map[string]string{
+			name + "/go.mod":        "module app\n\ngo 1.21\n",
+			name + "/main.go":       "package main\n\nimport \"app/db\"\n\nfunc main() { db." + fn + "() }\n",
+			name + "/db/db.go":      "package db\n\nfunc " + fn + "() int { return 1 }\n",
+			name + "/db/db_test.go": test,
+		}
+	}
+	files(t, dir, service("a", "Open", "package db\n\nimport \"testing\"\n\nfunc TestOpen(t *testing.T) { Open() }\n"))
+	files(t, dir, service("b", "Connect", "package db\n"))
+	code, _, errOut, _ := umlv(t, "--metrics", "--no-open", dir)
+	if code != 0 || !strings.Contains(errOut, `umlv: note: 2 modules of go (b) share an ID with another source's and have " (b)" added to theirs.`) {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	p := readPage(t, dir)
+	want := map[string]string{"app": "a", "app/db": "a/db", "app (b)": "b", "app/db (b)": "b/db"}
+	if got := trees(p); !reflect.DeepEqual(got, want) {
+		t.Fatalf("trees = %v", got)
+	}
+	m := byID(p)
+	open, connect := m["app/db"].Functions[0], m["app/db (b)"].Functions[0]
+	if open.Name != "Open" || open.Coverage == nil || *open.Coverage != 1 || connect.Name != "Connect" || connect.Coverage == nil || *connect.Coverage != 0 {
+		t.Fatalf("Open = %+v, Connect = %+v", open, connect)
+	}
+	if uses := m["app (b)"].Uses; !reflect.DeepEqual(uses, []string{"app/db (b)"}) {
+		t.Fatalf("b's main uses %v", uses)
+	}
+	// each module's report sits in the repo's own .umlv, under the source's folder, and nowhere else
+	for _, name := range []string{"a", "b"} {
+		if _, err := os.Stat(filepath.Join(dir, ".umlv/raw", name, "cover.out")); err != nil {
+			t.Fatalf("no report for %s in the repo's .umlv: %v", name, err)
+		}
+		if _, err := os.Stat(filepath.Join(dir, name, ".umlv")); err == nil {
+			t.Fatalf("%s/.umlv was written", name)
+		}
+	}
+}
+
+func TestAGoSourceBelowItsGoModIsStillMeasured(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs the sample repo's own go test")
+	}
+	dir := copyShop(t)
+	os.MkdirAll(filepath.Join(dir, ".umlv"), 0o755)
+	os.WriteFile(filepath.Join(dir, ".umlv/policy.toml"), []byte("[[sources]]\nlang = \"go\"\nroot = \"internal\"\n"), 0o644)
+	code, out, errOut, _ := umlv(t, "--metrics", "--no-open", dir)
+	if code != 0 || !strings.HasPrefix(out, "umlv: 1 module: 0 red, 0 amber, 1 green, 0 unlit") {
+		t.Fatalf("exit %d, summary %q: %s", code, out, errOut)
+	}
+	cart := readPage(t, dir).Modules[0]
+	if cart.Source != "internal/cart" || cart.Functions[0].Coverage == nil {
+		t.Fatalf("cart = %+v", cart)
+	}
+}
+
+func TestTheOldestReportDatesTheCoverage(t *testing.T) {
+	dir := copyShop(t)
+	withWeb(t, dir)
+	files(t, dir, map[string]string{
+		".umlv/policy.toml":   "[[sources]]\nlang = \"go\"\n[[sources]]\nlang = \"typescript\"\nroot = \"web\"\nreport = \"cov.json\"\n",
+		".umlv/raw/cover.out": "mode: set\n",
+		"web/cov.json":        "{}",
+	})
+	older, newer := time.Date(2026, 3, 1, 10, 0, 0, 0, time.UTC), time.Date(2026, 3, 2, 10, 0, 0, 0, time.UTC)
+	goReport, webReport := filepath.Join(dir, ".umlv/raw/cover.out"), filepath.Join(dir, "web/cov.json")
+	for _, c := range []struct{ goAt, webAt time.Time }{{older, newer}, {newer, older}} {
+		os.Chtimes(goReport, c.goAt, c.goAt)
+		os.Chtimes(webReport, c.webAt, c.webAt)
+		if code, _, errOut, _ := umlv(t, "--no-open", dir); code != 0 {
+			t.Fatalf("exit %d: %s", code, errOut)
+		}
+		if at := readPage(t, dir).CoverageAt; at != "2026-03-01T10:00:00Z" {
+			t.Fatalf("coverageAt = %q with go at %v and web at %v", at, c.goAt, c.webAt)
+		}
+	}
+}
+
+func TestLangAndTheFirstSourcesOwnSettingsEachWinWhereTheyShould(t *testing.T) {
+	dir := copyShop(t)
+	withWeb(t, dir)
+	os.MkdirAll(filepath.Join(dir, ".umlv"), 0o755)
+	policy := func(text string) { os.WriteFile(filepath.Join(dir, ".umlv/policy.toml"), []byte(text), 0o644) }
+	// --lang wins over the policy's sources, but keeps the settings the policy gives that source
+	policy("[[sources]]\nlang = \"typescript\"\nroot = \"web\"\n[[sources]]\nlang = \"go\"\ncommand = [\"true\", \"go-source\"]\n")
+	code, out, errOut, _ := umlv(t, "--lang", "go", "--metrics", "--no-open", dir)
+	if code != 0 || !strings.HasPrefix(out, "umlv: 2 modules") || !strings.Contains(errOut, "umlv: running true go-source\n") {
+		t.Fatalf("exit %d, summary %q: %s", code, out, errOut)
+	}
+	// the first source's own command wins over [coverage], which still gives it a report path
+	policy("[coverage]\ncommand = [\"false\"]\nreport = \"r.out\"\n[[sources]]\nlang = \"go\"\ncommand = [\"true\", \"own\"]\n")
+	_, _, errOut, _ = umlv(t, "--metrics", "--no-open", dir)
+	if !strings.Contains(errOut, "umlv: running true own\n") || !strings.Contains(errOut, filepath.Join("my shop", "r.out")) {
+		t.Fatalf("stderr = %s", errOut)
+	}
+	// and [coverage] gives the command when the first source sets only its report
+	policy("[coverage]\ncommand = [\"true\", \"shared\"]\n[[sources]]\nlang = \"go\"\nreport = \"mine.out\"\n")
+	_, _, errOut, _ = umlv(t, "--metrics", "--no-open", dir)
+	if !strings.Contains(errOut, "umlv: running true shared\n") || !strings.Contains(errOut, filepath.Join("my shop", "mine.out")) {
+		t.Fatalf("stderr = %s", errOut)
+	}
+	// a bad --lang is a mistake on the command line, whatever state the policy is in
+	policy("this is not toml [\n")
+	if code, _, errOut, _ := umlv(t, "--lang", "cobol", "--no-open", dir); code != 2 || !strings.Contains(errOut, "cobol") {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+}
+
+func TestASourcesRootMustBeAFolderInsideTheRepo(t *testing.T) {
+	dir := copyShop(t)
+	os.MkdirAll(filepath.Join(dir, ".umlv"), 0o755)
+	if err := os.Symlink(t.TempDir(), filepath.Join(dir, "elsewhere")); err != nil {
+		t.Skip("cannot make a symlink here")
+	}
+	for root, want := range map[string]string{"go.mod": "is not a folder in this repo", "elsewhere": "leads out of this repo"} {
+		os.WriteFile(filepath.Join(dir, ".umlv/policy.toml"), []byte("[[sources]]\nlang = \"go\"\nroot = \""+root+"\"\n"), 0o644)
+		if code, _, errOut, _ := umlv(t, "--no-open", dir); code != 1 || !strings.Contains(errOut, want) {
+			t.Fatalf("%s: exit %d: %s", root, code, errOut)
+		}
 	}
 }
 
@@ -350,16 +569,34 @@ func TestEachSourceIsMeasuredByItself(t *testing.T) {
 	}
 	dir := copyShop(t)
 	withWeb(t, dir)
+	files(t, dir, map[string]string{"web/consts.js": "export const LIMIT = 3;\n"}) // a module with no functions
 	code, out, errOut, _ := umlv(t, "--metrics", "--no-open", dir)
-	if code != 0 || !strings.HasPrefix(out, "umlv: 4 modules: 0 red, 0 amber, 2 green, 2 unlit") {
+	if code != 0 || !strings.HasPrefix(out, "umlv: 5 modules: 0 red, 0 amber, 2 green, 3 unlit") {
 		t.Fatalf("exit %d, summary %q: %s", code, out, errOut)
 	}
-	if !strings.Contains(errOut, "umlv: no known way to run the typescript (web) tests; set a coverage command in .umlv/policy.toml") {
+	// [coverage] is the first source's, so the hint for another says to list the sources
+	if !strings.Contains(errOut, "umlv: no known way to run the typescript (web) tests; list the sources in .umlv/policy.toml and give this one a command") {
 		t.Fatalf("stderr = %s", errOut)
 	}
 	p := readPage(t, dir)
-	if m := byID(p); p.CoverageAt == "" || m["web/lib/helper.js"].Grade != facts.Unlit || m["github.com/acme/shop"].Grade != facts.Green {
+	m := byID(p)
+	if p.CoverageAt == "" || m["web/lib/helper.js"].Grade != facts.Unlit || m["github.com/acme/shop"].Grade != facts.Green {
 		t.Fatalf("coverageAt %q, modules %+v", p.CoverageAt, p.Modules)
+	}
+	// with nothing to score it would be green, were its own source measured; Go's report says nothing of it
+	if m["web/consts.js"].Grade != facts.Unlit {
+		t.Fatalf("consts = %+v", m["web/consts.js"])
+	}
+	// the policy's [coverage] is the first source's alone
+	os.WriteFile(filepath.Join(dir, ".umlv/policy.toml"), []byte("[coverage]\ncommand = [\"true\"]\n"), 0o644)
+	_, _, errOut, _ = umlv(t, "--metrics", "--no-open", dir)
+	if !strings.Contains(errOut, "umlv: running true\n") || !strings.Contains(errOut, "no known way to run the typescript (web) tests") {
+		t.Fatalf("stderr = %s", errOut)
+	}
+	// a source the policy leaves out altogether is not measured at all
+	os.WriteFile(filepath.Join(dir, ".umlv/policy.toml"), []byte("omit = [\"web\"]\n"), 0o644)
+	if _, _, errOut, _ = umlv(t, "--metrics", "--no-open", dir); strings.Contains(errOut, "typescript") {
+		t.Fatalf("stderr = %s", errOut)
 	}
 }
 

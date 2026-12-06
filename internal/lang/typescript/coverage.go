@@ -72,9 +72,9 @@ func coverageCommand(root string) metrics.Command {
 	c := metrics.Command{Report: reportDir + "/coverage-final.json"}
 	switch testRunner(root) {
 	case "vitest":
-		c.Args = []string{"npx", "vitest", "run", "--coverage.enabled", "--coverage.reporter=json", "--coverage.reportsDirectory=" + reportDir}
+		c.Args = []string{"npx", "vitest", "run", "--coverage.enabled", "--coverage.reporter=json", "--coverage.reportsDirectory={reportdir}"}
 	case "jest":
-		c.Args = []string{"npx", "jest", "--coverage", "--coverageReporters=json", "--coverageDirectory=" + reportDir}
+		c.Args = []string{"npx", "jest", "--coverage", "--coverageReporters=json", "--coverageDirectory={reportdir}"}
 	}
 	return c
 }
