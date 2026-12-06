@@ -87,8 +87,8 @@ test('inside a folder, its own module is a box and outside partners become badge
   assert.deepEqual(view.boxes.map((b) => b.key), ['cart', 'cart/basket']);
   assert.equal(box(view, 'cart').kind, 'module');
   const basket = box(view, 'cart/basket');
-  assert.deepEqual(basket.usedBy, { on: ['cart'], off: ['checkout', 'pricing'], bad: ['pricing'] });
-  assert.deepEqual(basket.uses, { on: [], off: [], bad: [] });
+  assert.deepEqual(basket.usedBy, { on: ['cart'], off: ['checkout', 'pricing'], bad: ['pricing'], kinds: { pricing: ['implements'] } });
+  assert.deepEqual(basket.uses, { on: [], off: [], bad: [], kinds: {} });
   assert.deepEqual(view.libraries, []);
 });
 
@@ -96,7 +96,7 @@ test('an import that breaks the dependency rule marks its arrow and the boxes at
   const view = viewAt(page, []);
   const arrow = (from, to) => view.arrows.find((a) => a.from === from && a.to === to);
   assert.equal(arrow('pricing', 'cart').breaks, true);
-  assert.deepEqual(arrow('pricing', 'cart').imports, [{ from: 'pricing', to: 'cart/basket', breaks: true }]);
+  assert.deepEqual(arrow('pricing', 'cart').imports, [{ from: 'pricing', to: 'cart/basket', breaks: true, kind: 'implements' }]);
   assert.equal(arrow('checkout', 'cart').breaks, undefined);
   assert.deepEqual(box(view, 'pricing').uses.bad, ['cart']);
   assert.deepEqual(box(view, 'cart').usedBy.bad, ['pricing']);
@@ -130,7 +130,7 @@ test('a break to or from outside this folder marks the partner by the name it is
   assert.deepEqual(a.uses.off, ['shared']);
   assert.ok(a.uses.bad.includes('shared'));
   const x = box(viewAt(ruled, ['shared']), 'shared/deep');
-  assert.deepEqual(x.usedBy, { on: [], off: ['orders'], bad: ['orders'] });
+  assert.deepEqual(x.usedBy, { on: [], off: ['orders'], bad: ['orders'], kinds: {} });
 });
 
 test('a folder box counts the breaks hidden inside it, and the legend counts imports, not arrows', () => {
@@ -153,6 +153,30 @@ test('a page without levels has no rule to break, and breaking imports lead an a
     { id: 'm', tree: ['money'], grade: 'unlit', uses: [], functions: [] }] };
   assert.deepEqual(viewAt(two, []).arrows[0].imports, [
     { from: 'orders/z', to: 'money', breaks: true }, { from: 'orders/a', to: 'money' }]);
+});
+
+test('an import that inherits or implements carries its kind to the arrow and to the boxes at both ends', () => {
+  const view = viewAt(page, []);
+  const arrow = (from, to) => view.arrows.find((a) => a.from === from && a.to === to);
+  assert.equal(arrow('checkout', 'pricing').isa, true);
+  assert.deepEqual(arrow('checkout', 'pricing').imports, [{ from: 'checkout', to: 'pricing', kind: 'inherits' }]);
+  assert.equal(arrow('checkout', 'cart').isa, undefined);
+  assert.deepEqual(arrow('checkout', 'cart').imports, [{ from: 'checkout', to: 'cart/basket' }]);
+  assert.deepEqual(box(view, 'checkout').uses.kinds, { pricing: ['inherits'] });
+  assert.deepEqual(box(view, 'pricing').usedBy.kinds, { checkout: ['inherits'] });
+  assert.deepEqual(box(view, 'pricing').uses.kinds, { cart: ['implements'] });
+  assert.equal(view.isa, true);
+  // a folder that does both to another names both, and a page with neither has no mark to explain
+  const both = { libraries: [], modules: [
+    { id: 'z/a', tree: ['zoo', 'a'], grade: 'unlit', uses: ['b/x'], kinds: { 'b/x': 'inherits' }, functions: [] },
+    { id: 'z/b', tree: ['zoo', 'b'], grade: 'unlit', uses: ['b/x', 'b/y'], kinds: { 'b/x': 'implements' }, functions: [] },
+    { id: 'b/x', tree: ['base', 'x'], grade: 'unlit', uses: [], functions: [] },
+    { id: 'b/y', tree: ['base', 'y'], grade: 'unlit', uses: [], functions: [] }] };
+  assert.deepEqual(box(viewAt(both, []), 'zoo').uses.kinds, { base: ['implements', 'inherits'] });
+  assert.deepEqual(box(viewAt(both, ['zoo']), 'zoo/a').uses.kinds, { base: ['inherits'] }); // outside partners too
+  const plain = { ...both, modules: both.modules.map((m) => ({ ...m, kinds: undefined })) };
+  assert.equal(viewAt(plain, []).isa, false);
+  assert.equal(viewAt(plain, []).arrows[0].isa, undefined);
 });
 
 test('the legend counts boxes at this level by lamp', () => {

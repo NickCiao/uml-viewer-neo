@@ -46,6 +46,12 @@ code { color: var(--cream); }
 .head { fill: var(--arrow); }
 .head-hi { fill: var(--cream); }
 .head-bad { fill: var(--lamp-red); }
+/* Inherits or implements: UML's hollow triangle, in the arrow's own colour. */
+.isa { fill: var(--charcoal); stroke: var(--arrow); stroke-width: 1.2px; }
+.isa.isa-hi { stroke: var(--cream); }
+.isa.isa-bad { stroke: var(--lamp-red); }
+.isa-mark { vertical-align: -2px; }
+#card .kind { font-size: 12px; color: var(--cream-dim); }
 .bad-mark { vertical-align: 0; }
 .badge.bad { fill: var(--lamp-red); }
 /* The words stay in a text colour that passes AA; the red is the mark's. */

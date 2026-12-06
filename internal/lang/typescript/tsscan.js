@@ -149,15 +149,48 @@ function main() {
 
   const builtins = new Set(builtinModules);
 
+  // What the file's classes and interfaces extend or implement, by the
+  // project file the name was imported from: 'inherits' for `extends`,
+  // 'implements' for `implements`, and 'inherits' when it does both to one file.
+  function heritageOf(file, text) {
+    const K = ts.SyntaxKind;
+    const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+    const from = new Map(); // a local name -> the specifier it was imported from
+    for (const st of sf.statements) {
+      if (st.kind !== K.ImportDeclaration || !st.importClause) continue;
+      const clause = st.importClause;
+      const names = clause.namedBindings;
+      if (clause.name) from.set(clause.name.text, st.moduleSpecifier.text);
+      if (names && names.kind === K.NamespaceImport) from.set(names.name.text, st.moduleSpecifier.text);
+      for (const el of names && names.kind === K.NamedImports ? names.elements : []) from.set(el.name.text, st.moduleSpecifier.text);
+    }
+    const kinds = new Map();
+    (function visit(node) {
+      for (const clause of node.heritageClauses || []) {
+        const kind = clause.token === K.ExtendsKeyword ? 'inherits' : 'implements';
+        for (const type of clause.types) {
+          let name = type.expression;
+          while (name.kind === K.PropertyAccessExpression) name = name.expression; // ns.Base -> ns
+          const spec = name.kind === K.Identifier ? from.get(name.text) : undefined;
+          const target = spec === undefined ? null : resolveImport(spec, file);
+          if (target && target !== file && kinds.get(target) !== 'inherits') kinds.set(target, kind);
+        }
+      }
+      ts.forEachChild(node, visit);
+    })(sf);
+    return kinds;
+  }
+
   function importsOf(file, text) {
     const out = [];
     const seen = new Set();
+    const kinds = heritageOf(file, text);
     for (const { fileName: spec } of ts.preProcessFile(text, true, true).importedFiles) {
       const target = resolveImport(spec, file);
       if (target) {
         if (target !== file && !seen.has(target)) {
           seen.add(target);
-          out.push({ to: rel(target), project: true });
+          out.push(kinds.has(target) ? { to: rel(target), project: true, kind: kinds.get(target) } : { to: rel(target), project: true });
         }
       } else if (!spec.startsWith('.') && !spec.startsWith('/') && !/^[@~#]\//.test(spec)) {
         const bare = spec.replace(/^node:/, '');

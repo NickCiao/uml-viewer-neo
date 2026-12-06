@@ -69,13 +69,41 @@ test('an arrow lists at most ten imports and counts the rest', () => {
 
 test('an arrow that breaks the dependency rule is red and dashed, with its own head, and says which imports', () => {
   const svg = renderDiagram(top, fakePos(top), on);
-  assert.ok(/<title>pricing → cart\/ \(1 import, ✗ 1 breaks the dependency rule\)\n✗ pricing → cart\/basket<\/title>/.test(svg));
-  assert.equal((svg.match(/class="arrow bad"[^>]*marker-end="url\(#head-bad\)"/g) || []).length, 1);
+  assert.ok(/<title>pricing → cart\/ \(1 import, ✗ 1 breaks the dependency rule\)\n✗ pricing → cart\/basket \(implements\)<\/title>/.test(svg));
+  assert.equal((svg.match(/class="arrow bad"[^>]*marker-end="url\(#isa-bad\)"/g) || []).length, 1); // it also implements
+  const plain = { ...page, modules: page.modules.map((m) => ({ ...m, kinds: undefined })) };
+  const plainTop = viewAt(plain, []);
+  assert.equal((renderDiagram(plainTop, fakePos(plainTop), on).match(/class="arrow bad"[^>]*marker-end="url\(#head-bad\)"/g) || []).length, 1);
   assert.ok(svg.includes('<marker id="head-bad"'));
   // between two modules there is no list, so the arrow says it itself
   assert.equal(arrowText('a', 'b', [{ from: 'a', to: 'b', breaks: true }], false), 'a → b\n✗ breaks the dependency rule');
   const mixed = [{ from: 'x/1', to: 'b', breaks: true }, { from: 'x/2', to: 'b', breaks: true }, { from: 'x/3', to: 'b' }];
   assert.equal(arrowText('x/', 'b', mixed, true).split('\n')[0], 'x/ → b (3 imports, ✗ 2 break the dependency rule)');
+});
+
+test('an import that inherits or implements ends in a hollow triangle and says which', () => {
+  const svg = renderDiagram(top, fakePos(top), on);
+  assert.ok(svg.includes('<title>checkout → pricing (inherits)</title>'));
+  assert.equal((svg.match(/class="arrow"[^>]*marker-end="url\(#isa\)"/g) || []).length, 1);
+  assert.equal((svg.match(/class="arrow"[^>]*marker-end="url\(#head\)"/g) || []).length, 3); // the plain imports
+  for (const id of ['isa', 'isa-hi', 'isa-bad']) assert.ok(svg.includes(`<marker id="${id}" `) && svg.includes(`<path class="isa ${id}"`));
+  // in a folder arrow's list each import says its own kind, and a module arrow names every kind under it
+  const mixed = [{ from: 'z/a', to: 'b', kind: 'inherits' }, { from: 'z/b', to: 'b' }, { from: 'z/c', to: 'b', kind: 'implements' }];
+  assert.equal(arrowText('z/', 'b', mixed, true), 'z/ → b (3 imports)\nz/a → b (inherits)\nz/b → b\nz/c → b (implements)');
+  assert.equal(arrowText('a', 'b', [{ from: 'a', to: 'b', kind: 'implements' }], false), 'a → b (implements)');
+  assert.equal(arrowText('a', 'b', [{ from: 'a', to: 'b', kind: 'inherits', breaks: true }], false), 'a → b (inherits)\n✗ breaks the dependency rule');
+});
+
+test('the legend explains the hollow triangle only when the page has one, and a card names the kind', () => {
+  assert.ok(renderHeader(page, top, null, on).includes('<path class="isa" d="M15,1 L25,6 L15,11 z"/></svg> inherits or implements</span>'));
+  assert.ok(renderHeader(page, viewAt(page, ['cart']), null, on).includes('inherits or implements')); // the same at every level
+  const plain = { ...page, modules: page.modules.map((m) => ({ ...m, kinds: undefined })) };
+  assert.ok(!renderHeader(plain, viewAt(plain, []), null, on).includes('inherits or implements'));
+  assert.ok(renderCard(page, top, 'checkout').includes('<li>pricing <span class="kind">inherits</span></li>'));
+  assert.ok(renderCard(page, top, 'pricing').includes('<h3>Used by</h3><ul><li>checkout <span class="kind">inherits</span></li></ul>'));
+  const css = readFileSync(new URL('./style.css', import.meta.url), 'utf8');
+  assert.ok(/\.isa \{ fill: var\(--charcoal\); stroke: var\(--arrow\);/.test(css), 'the triangle is hollow');
+  assert.ok(/\.isa\.isa-bad \{ stroke: var\(--lamp-red\); \}/.test(css) && /\.isa\.isa-hi \{ stroke: var\(--cream\); \}/.test(css));
 });
 
 test('the legend counts the imports that break the dependency rule in the whole repo, only when the policy has levels', () => {
@@ -113,14 +141,14 @@ test('a card says its module\'s level and marks the partners the dependency rule
   const pricing = renderCard(page, top, 'pricing');
   const note = '<span class="bad"><span class="x">✗</span> breaks the dependency rule</span>';
   assert.ok(pricing.includes('<p class="stats">Level 3 of 3, counted from the outside in</p>'));
-  assert.ok(pricing.includes(`<h3>Uses</h3><ul><li>cart ${note}</li></ul>`));
+  assert.ok(pricing.includes(`<h3>Uses</h3><ul><li>cart <span class="kind">implements</span> ${note}</li></ul>`));
   const cart = renderCard(page, top, 'cart');
-  assert.ok(cart.includes(`<li>pricing ${note}</li>`));
+  assert.ok(cart.includes(`<li>pricing <span class="kind">implements</span> ${note}</li>`));
   assert.ok(cart.includes('<li>checkout</li>'));
   // a box that is also a folder says the level is its own module's; the folder can span several
   assert.ok(cart.includes('<p class="stats">This module\'s level: 2 of 3, counted from the outside in</p>'));
   const basket = renderCard(page, viewAt(page, ['cart']), 'cart/basket');
-  assert.ok(basket.includes(`<li class="off">pricing (outside) ${note}</li>`));
+  assert.ok(basket.includes(`<li class="off">pricing (outside) <span class="kind">implements</span> ${note}</li>`));
   // a module no level names says nothing about levels
   const unranked = { ...page, modules: page.modules.map((m) => (m.id === 'src/pricing.ts' ? { ...m, level: undefined } : m)) };
   assert.ok(!renderCard(unranked, viewAt(unranked, []), 'pricing').includes('Level'));
@@ -139,11 +167,15 @@ test('selecting a box highlights its arrows and fades and dims the rest', () => 
   assert.ok(/class="box selected" data-key="pricing"/.test(svg));
   assert.ok(/class="box dim" data-key="shop"/.test(svg));
   // highlighted arrows get the cream head, the rest keep the grey one
-  assert.equal((svg.match(/class="arrow hi"[^>]*marker-end="url\(#head-hi\)"/g) || []).length, 1);
-  // a breaking arrow stays red, head and all, whether highlighted or faded
-  assert.equal((svg.match(/class="arrow hi bad"[^>]*marker-end="url\(#head-bad\)"/g) || []).length, 1);
+  // checkout→pricing inherits, so its cream head is the hollow one
+  assert.equal((svg.match(/class="arrow hi"[^>]*marker-end="url\(#isa-hi\)"/g) || []).length, 1);
+  // a breaking arrow stays red, head and all, whether highlighted or faded; this one also implements
+  assert.equal((svg.match(/class="arrow hi bad"[^>]*marker-end="url\(#isa-bad\)"/g) || []).length, 1);
   const other = renderDiagram(top, fakePos(top), { selected: 'shop', arrows: true });
-  assert.equal((other.match(/class="arrow faded bad"[^>]*marker-end="url\(#head-bad\)"/g) || []).length, 1);
+  assert.equal((other.match(/class="arrow faded bad"[^>]*marker-end="url\(#isa-bad\)"/g) || []).length, 1);
+  // a plain import keeps the small filled head in every state
+  assert.equal((other.match(/class="arrow hi"[^>]*marker-end="url\(#head-hi\)"/g) || []).length, 1); // shop→checkout
+  assert.equal((other.match(/class="arrow faded"[^>]*marker-end="url\(#head\)"/g) || []).length, 2); // checkout→cart, checkout→zod
   assert.equal((svg.match(/class="arrow faded"[^>]*marker-end="url\(#head\)"/g) || []).length, top.arrows.length - 2);
 });
 

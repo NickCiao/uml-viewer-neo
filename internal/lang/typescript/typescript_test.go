@@ -199,6 +199,49 @@ func TestScanReportsItsPackageNamesAndImportsThatLeaveTheFolder(t *testing.T) {
 	}
 }
 
+func TestScanSaysWhichImportsAClassExtendsOrImplements(t *testing.T) {
+	root := t.TempDir()
+	files := map[string]string{
+		"shapes.ts": "export class Shape {}\nexport interface Drawable { draw(): void }\nexport interface Named { name: string }\nexport default class Base {}\n",
+		"circle.ts": "import { Shape } from './shapes';\nexport class Circle extends Shape {}\n",
+		"pen.ts":    "import type { Drawable as D } from './shapes';\nexport class Pen implements D { draw() {} }\n",
+		"label.ts":  "import { Named } from './shapes';\nexport interface Label extends Named { text: string }\n",
+		"ns.ts":     "import * as s from './shapes';\nexport class Square extends s.Shape {}\n",
+		"dflt.ts":   "import Base from './shapes';\nexport const Mixed = class extends Base {};\n",
+		"both.ts":   "import { Shape, Drawable } from './shapes';\nclass A implements Drawable { draw() {} }\nexport class B extends Shape implements Drawable { draw() {} }\n",
+		// only an import; a base from outside the project; a base in the same file; a mixin call
+		"plain.ts": "import { Shape } from './shapes';\nimport { EventEmitter } from 'node:events';\nimport { mix } from './mix';\n" +
+			"class Local {}\nexport class One extends Local {}\nexport class Two extends EventEmitter {}\nexport class Three extends mix(Shape) {}\n",
+		"mix.ts": "export const mix = (c: any) => c;\n",
+	}
+	for name, src := range files {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, err := Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, m := range s.Modules {
+		for _, imp := range m.Imports {
+			if imp.Project {
+				got[m.ID+" -> "+imp.To] = imp.Kind
+			}
+		}
+	}
+	want := map[string]string{
+		"circle.ts -> shapes.ts": facts.Inherits, "pen.ts -> shapes.ts": facts.Implements,
+		"label.ts -> shapes.ts": facts.Inherits, "ns.ts -> shapes.ts": facts.Inherits,
+		"dflt.ts -> shapes.ts": facts.Inherits, "both.ts -> shapes.ts": facts.Inherits,
+		"plain.ts -> shapes.ts": "", "plain.ts -> mix.ts": "",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("kinds = %v", got)
+	}
+}
+
 func TestModuleDetectionForceMakesEveryFileAModule(t *testing.T) {
 	root := t.TempDir()
 	for name, src := range map[string]string{

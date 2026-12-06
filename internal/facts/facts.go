@@ -8,13 +8,23 @@ import "fmt"
 // Import is one import of a module, as a scanner reports it. A project import
 // names another module's ID in To; anything else is a library or the standard
 // library, named by its import path and, when the scanner knows it, its
-// package name in Module.
+// package name in Module. Kind says what more than importing the module
+// does with a project module: Inherits when a class or interface here
+// extends one from there, Implements when it implements an interface from
+// there; Inherits when it does both.
 type Import struct {
 	To      string `json:"to"`
 	Project bool   `json:"project"`
 	Std     bool   `json:"std,omitempty"`
 	Module  string `json:"module,omitempty"`
+	Kind    string `json:"kind,omitempty"`
 }
+
+// The kinds of import that are more than an import.
+const (
+	Inherits   = "inherits"
+	Implements = "implements"
+)
 
 // Function is one function or method. CoverStart and CoverCol, when set, are
 // where its body starts: coverage before that point belongs to the
@@ -129,19 +139,21 @@ type Page struct {
 // with its own name; Uses holds module IDs and library IDs ("lib:<name>").
 // Level is its place in the policy's levels, 1 for the outermost and 0 when
 // the policy does not rank it; Breaks holds the modules in Uses that sit in
-// an outer level, which the dependency rule forbids.
+// an outer level, which the dependency rule forbids. Kinds says which of
+// Uses it inherits from or implements, by module ID.
 type PageModule struct {
-	ID        string         `json:"id"`
-	Lang      string         `json:"lang,omitempty"`
-	Tree      []string       `json:"tree"`
-	Name      string         `json:"name"`
-	Source    string         `json:"source"`
-	Grade     Grade          `json:"grade"`
-	Stats     *Stats         `json:"stats,omitempty"`
-	Level     int            `json:"level,omitempty"`
-	Functions []PageFunction `json:"functions"`
-	Uses      []string       `json:"uses"`
-	Breaks    []string       `json:"breaks,omitempty"`
+	ID        string            `json:"id"`
+	Lang      string            `json:"lang,omitempty"`
+	Tree      []string          `json:"tree"`
+	Name      string            `json:"name"`
+	Source    string            `json:"source"`
+	Grade     Grade             `json:"grade"`
+	Stats     *Stats            `json:"stats,omitempty"`
+	Level     int               `json:"level,omitempty"`
+	Functions []PageFunction    `json:"functions"`
+	Uses      []string          `json:"uses"`
+	Breaks    []string          `json:"breaks,omitempty"`
+	Kinds     map[string]string `json:"kinds,omitempty"`
 }
 
 // PageFunction is a function as the page sees it; Coverage and CRAP are

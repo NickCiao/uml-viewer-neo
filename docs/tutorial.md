@@ -31,6 +31,10 @@ read from top to bottom. `cmd/`, where the program starts, is at the top, and `m
 everything uses, is at the bottom. An arrow pointing upward is noteworthy because it usually
 means that there's a circular dependency.
 
+In a TypeScript or Python repo some arrows end in a hollow triangle. That is UML's sign for "is
+a": a class at the arrow's tail extends or implements one at its head. Hover over the arrow, or
+open either card, to see which.
+
 The dashed oval is a library from outside the repo, here the TOML parser `menu` uses to read the
 menu file. The standard library isn't drawn, and you can pick which outside libraries appear in
 `.umlv/policy.toml`.

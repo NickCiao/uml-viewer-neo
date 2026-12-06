@@ -39,8 +39,13 @@ function size(label, detail) {
 }
 
 // A box's partners on one side: those on screen, those outside this folder,
-// and of both, those the dependency rule forbids.
-const side = (s) => ({ on: [...s.on].sort(), off: [...s.off].sort(), bad: [...s.bad].sort() });
+// and of both, those the dependency rule forbids and those the box inherits
+// from or implements, with which of the two.
+const newSide = () => ({ on: new Set(), off: new Set(), bad: new Set(), kinds: new Map() });
+const side = (s) => ({
+  on: [...s.on].sort(), off: [...s.off].sort(), bad: [...s.bad].sort(),
+  kinds: Object.fromEntries([...s.kinds].sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, [...v].sort()])),
+});
 
 export function viewAt(page, folder) {
   const depth = folder.length;
@@ -67,7 +72,7 @@ export function viewAt(page, folder) {
     if (key === null) continue;
     if (!boxes.has(key)) {
       boxes.set(key, { key, name: key.split('/').pop(), module: null, members: [], folder: false, hidden: 0,
-        uses: { on: new Set(), off: new Set(), bad: new Set() }, usedBy: { on: new Set(), off: new Set(), bad: new Set() } });
+        uses: newSide(), usedBy: newSide() });
     }
     const b = boxes.get(key);
     b.members.push(m);
@@ -76,13 +81,20 @@ export function viewAt(page, folder) {
   }
 
   // One arrow per pair of boxes, keeping the module imports it stands for.
-  // An import that breaks the dependency rule is marked, and so is its arrow.
+  // An import that breaks the dependency rule is marked, and so is its arrow;
+  // so is one that inherits or implements, by its kind.
   const arrows = new Map();
-  const arrow = (from, to, imp, bad) => {
+  const arrow = (from, to, imp, bad, kind) => {
     const key = `${from}\n${to}`;
     if (!arrows.has(key)) arrows.set(key, { from, to, imports: [] });
-    arrows.get(key).imports.push(bad ? { ...imp, breaks: true } : imp);
+    arrows.get(key).imports.push({ ...imp, ...(bad && { breaks: true }), ...(kind && { kind }) });
     if (bad) arrows.get(key).breaks = true;
+    if (kind) arrows.get(key).isa = true;
+  };
+  // Notes on a pair of partner boxes what the import between them is.
+  const note = (side, key, bad, kind) => {
+    if (bad) side.bad.add(key);
+    if (kind) side.kinds.set(key, (side.kinds.get(key) || new Set()).add(kind));
   };
   const shownLibs = new Map();
   for (const m of page.modules) {
@@ -99,21 +111,22 @@ export function viewAt(page, folder) {
       if (!t) continue;
       const to = boxKey(t);
       const bad = (m.breaks || []).includes(target);
+      const kind = (m.kinds || {})[target];
       if (from !== null && to !== null) {
         // Both ends in one folder box: no arrow at this level, so the box counts the break.
         if (from === to && bad) boxes.get(from).hidden += 1;
         if (from === to) continue;
         boxes.get(from).uses.on.add(to);
         boxes.get(to).usedBy.on.add(from);
-        if (bad) boxes.get(from).uses.bad.add(to);
-        if (bad) boxes.get(to).usedBy.bad.add(from);
-        arrow(from, to, { from: inside(m), to: inside(t) }, bad);
+        note(boxes.get(from).uses, to, bad, kind);
+        note(boxes.get(to).usedBy, from, bad, kind);
+        arrow(from, to, { from: inside(m), to: inside(t) }, bad, kind);
       } else if (from !== null) {
         boxes.get(from).uses.off.add(outsideKey(t));
-        if (bad) boxes.get(from).uses.bad.add(outsideKey(t));
+        note(boxes.get(from).uses, outsideKey(t), bad, kind);
       } else if (to !== null) {
         boxes.get(to).usedBy.off.add(outsideKey(m));
-        if (bad) boxes.get(to).usedBy.bad.add(outsideKey(m));
+        note(boxes.get(to).usedBy, outsideKey(m), bad, kind);
       }
     }
   }
@@ -158,5 +171,7 @@ export function viewAt(page, folder) {
   return {
     folder: [...folder], boxes: list, libraries, arrows: drawn, counts,
     levels: page.levels || 0, breaks: page.modules.reduce((n, m) => n + (m.breaks || []).length, 0),
+    // whether anything on the page inherits or implements, so the legend can say what the mark means
+    isa: page.modules.some((m) => m.kinds && Object.keys(m.kinds).length > 0),
   };
 }
