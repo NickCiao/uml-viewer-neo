@@ -323,7 +323,7 @@ func TestMergePointsALibraryImportAtTheModuleAnotherSourceHas(t *testing.T) {
 		Imports: []facts.Import{{To: "acme/util", Module: "acme/util"}, {To: "fmt", Std: true, Module: "fmt"}, {To: "acme/gone", Module: "acme/gone"}}}}}
 	util := facts.Scan{Lang: "go", Modules: []facts.Module{{ID: "acme/util", Path: "libs/util", Dir: "libs/util"}}}
 	web := facts.Scan{Lang: "typescript", Modules: []facts.Module{{ID: "apps/web/src/main.ts", Path: "apps/web/src/main", File: "apps/web/src/main.ts",
-		Imports: []facts.Import{{To: "@acme/ui", Module: "@acme/ui"}, {To: "@acme/icons", Module: "@acme/icons"}, {To: "zod", Module: "zod"}}}}}
+		Imports: []facts.Import{{To: "@acme/ui", Module: "@acme/ui", Kind: facts.Implements}, {To: "@acme/icons", Module: "@acme/icons"}, {To: "zod", Module: "zod"}}}}}
 	ui := facts.Scan{Lang: "typescript", Packages: map[string]string{"@acme/ui": "packages/ui", "@acme/icons": "packages/icons"},
 		Modules: []facts.Module{
 			{ID: "packages/ui/src/index.ts", Path: "packages/ui/src", File: "packages/ui/src/index.ts",
@@ -337,7 +337,8 @@ func TestMergePointsALibraryImportAtTheModuleAnotherSourceHas(t *testing.T) {
 	if imps := imports["acme/api"]; !reflect.DeepEqual(imps[0], facts.Import{To: "acme/util", Project: true}) || imps[1].Project || imps[2].Project {
 		t.Fatalf("api imports = %+v", imps)
 	}
-	wantWeb := []facts.Import{{To: "packages/ui/src/index.ts", Project: true}, {To: "packages/icons/index.js", Project: true}, {To: "zod", Module: "zod"}}
+	// what a class is built on comes along with the import
+	wantWeb := []facts.Import{{To: "packages/ui/src/index.ts", Project: true, Kind: facts.Implements}, {To: "packages/icons/index.js", Project: true}, {To: "zod", Module: "zod"}}
 	if !reflect.DeepEqual(imports["apps/web/src/main.ts"], wantWeb) {
 		t.Fatalf("web imports = %+v", imports["apps/web/src/main.ts"])
 	}

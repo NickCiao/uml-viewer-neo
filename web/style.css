@@ -51,6 +51,7 @@ code { color: var(--cream); }
 .isa.isa-hi { stroke: var(--cream); }
 .isa.isa-bad { stroke: var(--lamp-red); }
 .isa-mark { vertical-align: -2px; }
+.isa-mark .isa { fill: var(--panel); }
 #card .kind { font-size: 12px; color: var(--cream-dim); }
 .bad-mark { vertical-align: 0; }
 .badge.bad { fill: var(--lamp-red); }

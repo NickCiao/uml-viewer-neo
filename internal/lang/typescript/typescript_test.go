@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"uml-viewer-neo/internal/facts"
@@ -239,6 +240,83 @@ func TestScanSaysWhichImportsAClassExtendsOrImplements(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("kinds = %v", got)
+	}
+}
+
+// kindsOf scans the files as a project and gives "module -> import": kind
+// for every import, of a project module or of a package.
+func kindsOf(t *testing.T, files map[string]string) (map[string]string, []string) {
+	t.Helper()
+	root := t.TempDir()
+	for name, src := range files {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, err := Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, m := range s.Modules {
+		for _, imp := range m.Imports {
+			got[m.ID+" -> "+imp.To] = imp.Kind
+		}
+	}
+	return got, s.Notes
+}
+
+func TestScanReadsABaseByTheNamesInScopeAndThroughWrappers(t *testing.T) {
+	const shape = "import { Shape } from './shapes';\n"
+	got, _ := kindsOf(t, map[string]string{
+		"package.json": `{"name": "shapes"}`,
+		"shapes.ts":    "export class Shape {}\nexport interface Drawable {}\n",
+		"other.ts":     "export interface Named {}\n",
+		// a parameter, a type parameter, a local or a namespace's own declaration takes the name over
+		"param.ts":     shape + "export const mixin = (Shape: any) => class extends Shape {};\n",
+		"typeparam.ts": "import { Drawable } from './shapes';\nexport function f<Drawable>() { return class implements Drawable {}; }\n",
+		"local.ts":     shape + "export function f() { class Shape {}\n return class extends Shape {}; }\n",
+		"taken.ts":     shape + "export function f() { const { Shape } = { Shape: Object };\n return class extends Shape {}; }\n",
+		"space.ts":     shape + "namespace N { export class Shape {}\n export class X extends Shape {} }\n",
+		// a function around the class that leaves the name alone does not
+		"inner.ts": shape + "export function f(other: number) { const x = other;\n return class extends Shape {}; }\n",
+		// brackets, a `!` and casts all lead to the name
+		"paren.ts": shape + "export class P extends (Shape) {}\n",
+		"bang.ts":  shape + "export class P extends Shape! {}\n",
+		"cast.ts":  shape + "export class P extends (Shape as any) {}\n",
+		"angle.ts": shape + "export class P extends (<any>Shape) {}\n",
+		// each name after `implements` counts
+		"two.ts": "import { Drawable } from './shapes';\nimport { Named } from './other';\nexport class T implements Drawable, Named {}\n",
+		// a package may be another source of the repo, so what is built on it is kept
+		"pkg.ts": "import { Component } from 'ui-kit';\nimport { Port } from '@acme/ports/deep';\nimport { help } from 'tools';\n" +
+			"import { EventEmitter } from 'node:events';\n" +
+			"export class Btn extends Component implements Port {}\nexport class Bus extends EventEmitter {}\nhelp();\n",
+	})
+	want := map[string]string{
+		"param.ts -> shapes.ts": "", "typeparam.ts -> shapes.ts": "", "local.ts -> shapes.ts": "",
+		"taken.ts -> shapes.ts": "", "space.ts -> shapes.ts": "",
+		"inner.ts -> shapes.ts": facts.Inherits, "paren.ts -> shapes.ts": facts.Inherits,
+		"bang.ts -> shapes.ts": facts.Inherits, "cast.ts -> shapes.ts": facts.Inherits, "angle.ts -> shapes.ts": facts.Inherits,
+		"two.ts -> shapes.ts": facts.Implements, "two.ts -> other.ts": facts.Implements,
+		"pkg.ts -> ui-kit": facts.Inherits, "pkg.ts -> @acme/ports": facts.Implements,
+		"pkg.ts -> tools": "", "pkg.ts -> node:events": "",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("kinds = %v", got)
+	}
+}
+
+func TestScanGivesUpOnlyTheFunctionsOfAFileNestedTooDeep(t *testing.T) {
+	got, notes := kindsOf(t, map[string]string{
+		"shapes.ts": "export class Shape {}\n",
+		"deep.ts": "import { Shape } from './shapes';\nexport const s = 'a'" + strings.Repeat(" + 'a'", 20000) +
+			";\nexport class Deep extends Shape {}\n",
+	})
+	if !reflect.DeepEqual(got, map[string]string{"deep.ts -> shapes.ts": facts.Inherits}) {
+		t.Fatalf("kinds = %v", got)
+	}
+	if len(notes) != 1 || notes[0] != "Left out the functions of deep.ts: its code nests too deep to read." {
+		t.Fatalf("notes = %q", notes)
 	}
 }
 

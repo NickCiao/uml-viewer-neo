@@ -94,16 +94,18 @@ func uses(m facts.Module, ids map[string]bool, libs []string, used map[string]bo
 }
 
 // kinds says which project modules m inherits from or implements, for the
-// imports that are more than an import.
+// imports that are more than an import. Two imports can reach one module
+// once sources are joined: inheriting then wins, as it does in one file.
 func kinds(m facts.Module, ids map[string]bool) map[string]string {
 	var out map[string]string
 	for _, imp := range m.Imports {
-		if imp.Project && imp.Kind != "" && ids[imp.To] && imp.To != m.ID {
-			if out == nil {
-				out = map[string]string{}
-			}
-			out[imp.To] = imp.Kind
+		if !imp.Project || imp.Kind == "" || !ids[imp.To] || imp.To == m.ID || out[imp.To] == facts.Inherits {
+			continue
 		}
+		if out == nil {
+			out = map[string]string{}
+		}
+		out[imp.To] = imp.Kind
 	}
 	return out
 }

@@ -149,12 +149,30 @@ function main() {
 
   const builtins = new Set(builtinModules);
 
-  // What the file's classes and interfaces extend or implement, by the
-  // project file the name was imported from: 'inherits' for `extends`,
-  // 'implements' for `implements`, and 'inherits' when it does both to one file.
-  function heritageOf(file, text) {
+  // Whether something nearer than the file's imports gives `name` another
+  // meaning at `node`: a parameter or a type parameter, or a declaration in
+  // a function body, block or namespace around it. (At the top of a file a
+  // second declaration of an imported name is an error, so none is looked for.)
+  function shadowed(node, name) {
     const K = ts.SyntaxKind;
-    const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+    const named = (n) => n !== undefined && n.kind === K.Identifier && n.text === name;
+    const binds = (b) => b !== undefined && (named(b) || (b.elements || []).some((e) => binds(e.name)));
+    const declares = (st) => named(st.name) ||
+      (st.kind === K.VariableStatement && st.declarationList.declarations.some((d) => binds(d.name)));
+    for (let at = node.parent; at.kind !== K.SourceFile; at = at.parent) {
+      if ((at.typeParameters || []).some((p) => named(p.name))) return true;
+      if ((at.parameters || []).some((p) => binds(p.name))) return true;
+      if ((at.kind === K.Block || at.kind === K.ModuleBlock) && at.statements.some(declares)) return true;
+    }
+    return false;
+  }
+
+  // What the file's classes and interfaces extend or implement, by where
+  // the name was imported from: a project file, or 'package:' and a
+  // package's name. 'inherits' for `extends`, 'implements' for
+  // `implements`, and 'inherits' when it does both to one place.
+  function heritageOf(file, sf) {
+    const K = ts.SyntaxKind;
     const from = new Map(); // a local name -> the specifier it was imported from
     for (const st of sf.statements) {
       if (st.kind !== K.ImportDeclaration || !st.importClause) continue;
@@ -164,42 +182,55 @@ function main() {
       if (names && names.kind === K.NamespaceImport) from.set(names.name.text, st.moduleSpecifier.text);
       for (const el of names && names.kind === K.NamedImports ? names.elements : []) from.set(el.name.text, st.moduleSpecifier.text);
     }
+    // ns.Base, (Base), Base!, (Base as any), <any>Base: each leads to a name.
+    const wraps = new Set([K.PropertyAccessExpression, K.ParenthesizedExpression, K.NonNullExpression,
+      K.AsExpression, K.SatisfiesExpression, K.TypeAssertionExpression]);
     const kinds = new Map();
-    (function visit(node) {
+    const todo = [sf]; // a list, not recursion: an expression can nest deeper than the stack
+    while (todo.length > 0) {
+      const node = todo.pop();
       for (const clause of node.heritageClauses || []) {
         const kind = clause.token === K.ExtendsKeyword ? 'inherits' : 'implements';
         for (const type of clause.types) {
           let name = type.expression;
-          while (name.kind === K.PropertyAccessExpression) name = name.expression; // ns.Base -> ns
-          const spec = name.kind === K.Identifier ? from.get(name.text) : undefined;
-          const target = spec === undefined ? null : resolveImport(spec, file);
+          while (wraps.has(name.kind)) name = name.expression;
+          const spec = name.kind === K.Identifier && !shadowed(node, name.text) ? from.get(name.text) : undefined;
+          if (spec === undefined) continue;
+          const target = resolveImport(spec, file) || (isPackage(spec) ? 'package:' + packageName(spec) : null);
           if (target && target !== file && kinds.get(target) !== 'inherits') kinds.set(target, kind);
         }
       }
-      ts.forEachChild(node, visit);
-    })(sf);
+      ts.forEachChild(node, (child) => { todo.push(child); });
+    }
     return kinds;
   }
 
-  function importsOf(file, text) {
+  // Whether an import no project file answers to names a package, not a
+  // path or a path alias.
+  const isPackage = (spec) => !spec.startsWith('.') && !spec.startsWith('/') && !/^[@~#]\//.test(spec);
+
+  function importsOf(file, text, sf) {
     const out = [];
     const seen = new Set();
-    const kinds = heritageOf(file, text);
+    const kinds = heritageOf(file, sf);
+    const kindOf = (key) => (kinds.has(key) ? { kind: kinds.get(key) } : {});
     for (const { fileName: spec } of ts.preProcessFile(text, true, true).importedFiles) {
       const target = resolveImport(spec, file);
       if (target) {
         if (target !== file && !seen.has(target)) {
           seen.add(target);
-          out.push(kinds.has(target) ? { to: rel(target), project: true, kind: kinds.get(target) } : { to: rel(target), project: true });
+          out.push({ to: rel(target), project: true, ...kindOf(target) });
         }
-      } else if (!spec.startsWith('.') && !spec.startsWith('/') && !/^[@~#]\//.test(spec)) {
+      } else if (isPackage(spec)) {
         const bare = spec.replace(/^node:/, '');
         const std = spec.startsWith('node:') || builtins.has(bare);
         const name = std ? 'node:' + bare.split('/')[0] : packageName(spec);
         if (!seen.has(name)) {
           seen.add(name);
+          // A package may turn out to be another source of this repo, so
+          // what is built on it is kept for umlv to draw if it is.
           out.push(std ? { to: name, project: false, std: true, module: name }
-            : { to: name, project: false, module: name });
+            : { to: name, project: false, module: name, ...kindOf('package:' + name) });
         }
       }
     }
@@ -229,9 +260,8 @@ function main() {
     return n;
   }
 
-  function functionsOf(file, text) {
+  function functionsOf(file, sf) {
     const K = ts.SyntaxKind;
-    const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
     const out = [];
     const isFn = (n) => n && (n.kind === K.ArrowFunction || n.kind === K.FunctionExpression);
     const nameOf = (n) => (n && n.name && n.name.getText(sf)) || null;
@@ -381,14 +411,25 @@ function main() {
   }
 
   const taken = new Set();
+  const notes = [];
   const modules = files.map((file) => {
     const text = fs.readFileSync(file, 'utf8');
+    const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true); // parsed once, read twice
     let tree = treePath(rel(file));
     if (taken.has(tree)) tree = rel(file).replace(SOURCE, ''); // foo.ts beside foo/index.ts
     taken.add(tree);
+    // A generated file can nest an expression deeper than the stack goes.
+    // Its imports are read without recursion; its functions are given up.
+    let functions = [];
+    try {
+      functions = functionsOf(file, sf);
+    } catch (err) {
+      if (!(err instanceof RangeError)) throw err;
+      notes.push(`Left out the functions of ${rel(file)}: its code nests too deep to read.`);
+    }
     return {
       ns: rel(file), path: tree, name: path.basename(tree) || path.basename(root),
-      file: rel(file), imports: importsOf(file, text), functions: functionsOf(file, text),
+      file: rel(file), imports: importsOf(file, text, sf), functions,
     };
   });
 
@@ -409,7 +450,7 @@ function main() {
     if (own) packages[own] = '';
   } catch (_) { /* no manifest at the top, or not a readable one */ }
 
-  process.stdout.write(JSON.stringify({ lang: 'typescript', prefix, modules, notes: [], packages }));
+  process.stdout.write(JSON.stringify({ lang: 'typescript', prefix, modules, notes, packages }));
 }
 
 main();

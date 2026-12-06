@@ -131,7 +131,7 @@ small, so the layout stays compact and does not move when arrows are hidden.
 | Double-click a folder, Enter, or Open on its card | Open the folder |
 | Esc | Close the card; press again to go up a level |
 | Click the breadcrumb | Go to that level |
-| Hover an arrow | Name the box it comes from and the box it points to; an arrow to or from a folder also lists the module imports it stands for, up to ten, those that break the dependency rule first and marked ✗ |
+| Hover an arrow | Name the box it comes from and the box it points to; an arrow to or from a folder also lists the module imports it stands for, up to ten: those that break the dependency rule first, marked ✗, then those that inherit or implement |
 | Arrows switch | Hide every arrow except the selected box's, so a crowded folder becomes a focus mode |
 | Wheel, drag | Pan |
 | ⌘ or Ctrl with the wheel, pinch | Zoom |
@@ -144,7 +144,8 @@ both ends say "inherits"; when it implements an interface from there, they
 say "implements". Both draw the same, as they do upstream: a reader needs to
 see where the is-a relations run before telling the two apart. A merged
 arrow has the hollow head when any import under it has a kind, and its list
-gives each import's own. The legend explains the triangle only on a page
+gives each import's own. A card sets a partner's kind apart from a broken
+rule with a dot: they are two facts about one import. The legend explains the triangle only on a page
 that has one.
 
 When the policy sets `levels`, the **dependency rule** is checked: an import
@@ -268,11 +269,30 @@ makes a language pluggable. The facts must carry:
   Type-only imports count.
 - **What an import is for,** when it is more than an import: "inherits"
   when a class or interface here extends one imported from that module,
-  "implements" when it implements one. TypeScript reads `extends` and
-  `implements` of names brought in by `import`. Python reads class bases,
-  through `from` imports, module aliases and dotted names, and calls a base
-  that is a `Protocol` or an `ABC` in its own module "implements". A module
-  that does both to one module inherits. Go reports none yet.
+  "implements" when it implements one. A module that does both to one
+  module inherits. Go reports none yet.
+  - TypeScript reads `extends` and `implements` of names brought in by
+    `import`, through `ns.Base`, brackets, `!` and casts. A name that a
+    parameter, a type parameter, or a declaration in a function or namespace
+    around the class takes over is not the import. A base imported from a
+    package keeps its kind too, for when the package is another source of
+    the repo.
+  - Python reads the bases of classes at module level and of the classes
+    nested in them, by the names as they stand at the class: `from` imports,
+    module aliases and dotted names, wherever at module level they are
+    imported (under an `if` or in either half of a `try`), but not names a
+    class, a `def` or an assignment at the top level has taken over since. A
+    base is followed through re-exports to the class that defines it, and
+    that class makes it "implements" when it names `Protocol` or `ABC` as a
+    base, or `ABCMeta` as its metaclass, and those are `typing`'s (or
+    `typing_extensions`') and `abc`'s own. Only what the class says itself
+    counts: a plain subclass of an ABC is a class to inherit from. A class
+    that says it is a `Protocol` or an `ABC` itself inherits from whatever
+    it is built on, as an interface extends an interface. An arrow goes to
+    the module the name was imported from; a class reached through a package
+    with no import of its module (`import zoo`, then `zoo.animals.Animal`)
+    gets one. Classes inside functions and names from `import *` are not
+    read, and a base from another source of the repo is a plain import.
 - **Methods and object-literal methods** as functions, named `Type.method`
   or `object.method`. Everything inside a TypeScript namespace is named
   behind it: `N.f`, and `A.B.f` for `namespace A.B`.
@@ -287,7 +307,8 @@ makes a language pluggable. The facts must carry:
   no leading underscore in any part of its name (`__dunder__` methods count
   as public), and a listed name when the module has `__all__`.
 - **Notes** for anything the scanner left out, such as Python scripts
-  outside every package, so the CLI can say so.
+  outside every package, or the functions of a TypeScript file whose code
+  nests deeper than the scanner can follow, so the CLI can say so.
 
 Tests, vendored code and build output are skipped.
 

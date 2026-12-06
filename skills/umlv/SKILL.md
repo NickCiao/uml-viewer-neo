@@ -39,7 +39,7 @@ umlv --metrics --no-open <repo>   # also runs the repo's tests with coverage: ca
 | `modules[].stats` | `mu`, `sigma`, `max` of the module's function CRAP scores; absent when unlit, or when the module has no functions (then green) |
 | `modules[].functions[]` | `name`, `file`, `line`, `exported` (other modules can call it), `cc`, and when measured `coverage` (0 to 1) and `crap` |
 | `modules[].uses` | IDs of the modules it imports, and `lib:<name>` for libraries listed in the policy |
-| `modules[].kinds` | Optional: for the IDs in `uses` that are more than an import, `"inherits"` (a class or interface here extends one from there) or `"implements"`. TypeScript and Python only |
+| `modules[].kinds` | Optional: for the IDs in `uses` that are more than an import, `"inherits"` (a class or interface here extends one from there) or `"implements"` (in Python: the base's own class statement names `typing.Protocol`, `abc.ABC` or `ABCMeta`). TypeScript and Python only |
 | `levels`, `modules[].level`, `modules[].breaks` | Only when the policy sets `levels` (the dependency rule): how many levels there are, the module's level counted from the outside in (absent when unranked), and the IDs in `uses` that sit in a level further out, which the rule forbids. The policy names levels by folder as in `tree` (`"internal/lang"`) or by repo path, never by `id` |
 | `folders` | Keyed by folder path (`"cart"`, `"internal/lang"`): `grade`, `stats` and `functions`, pooled over every measured function under the folder; absent when nothing under it was measured |
 | `coverageAt` | When the coverage report was written, the oldest when several languages each have one; absent means never measured |
