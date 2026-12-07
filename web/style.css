@@ -12,7 +12,7 @@ code { color: var(--cream); }
 
 #header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 24px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--rule); }
 .crumbs a { color: var(--brass); cursor: pointer; text-decoration: none; }
-.crumbs a:last-child { color: var(--cream); }
+.crumbs a:last-child, .crumbs .here { color: var(--cream); }
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 12px; color: var(--cream-dim); }
 .times { margin-left: auto; font-size: 12px; color: var(--cream-dim); }
 .label { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--brass); }

@@ -1,6 +1,7 @@
 // model.js: page data and a folder in; boxes, merged arrows, badge counts,
-// folder hotspots and box sizes out. No DOM and no layout here. Grades,
-// folders' included, come from the page data.
+// folder hotspots and box sizes out. A module that declares types has a view
+// of its own below it, of the same shape. No DOM and no layout here. Grades,
+// folders' and types' included, come from the page data.
 
 // Box geometry in pixels, shared with render.js. Text is monospaced, so a
 // box's width follows from its character count.
@@ -51,6 +52,94 @@ const side = (s) => ({
   on: [...s.on].sort(), off: [...s.off].sort(), bad: [...s.bad].sort(),
   kinds: Object.fromEntries([...s.kinds].sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, [...v].sort()])),
 });
+
+// What is true of the whole page, wherever a view is. The legend counts
+// every break in the repo: an arrow count would read 0 while breaks sat
+// inside a folder box. `isa` is whether anything on the page inherits or
+// implements, so the legend can say what the mark means.
+const pageWide = (page) => ({
+  levels: page.levels || 0,
+  breaks: page.modules.reduce((n, m) => n + (m.breaks || []).length, 0),
+  isa: page.modules.some((m) => (m.kinds && Object.keys(m.kinds).length > 0) ||
+    [...(m.types || []), ...(m.funcs ? [m.funcs] : [])].some((t) => (t.uses || []).some((u) => u.kind))),
+});
+
+// The module at exactly this place in the tree, when it declares types: the
+// one whose types a view can show.
+export function moduleAt(page, tree) {
+  const key = keyOf(tree);
+  return page.modules.find((m) => keyOf(m.tree) === key && (m.types || []).length > 0) || null;
+}
+
+// The box for a module's functions that are no type's methods. No type can
+// be called this.
+export const FUNCS = '(functions)';
+
+// The view below a module: a box for each type it declares and one for its
+// other functions, with an arrow from each to the types of the module it
+// names. Types of other modules are partners outside, named by their
+// module's place and their own name. Returns null when no module at `tree`
+// declares types.
+export function typesAt(page, tree) {
+  const mod = moduleAt(page, tree);
+  if (!mod) return null;
+  // A method is named "<type>.<method>"; any other function is the module's own.
+  const names = new Set(mod.types.map((t) => t.name));
+  const owner = (f) => (f.name.includes('.') && names.has(f.name.split('.')[0]) ? f.name.split('.')[0] : null);
+  const methods = (name) => mod.functions.filter((f) => owner(f) === name);
+  const others = mod.functions.filter((f) => owner(f) === null);
+  const parts = mod.types.map((t) => ({ ...t, key: t.name, functions: methods(t.name) }));
+  if (mod.funcs) parts.push({ ...mod.funcs, key: FUNCS, name: FUNCS, functions: others, funcs: true });
+
+  const boxes = new Map(parts.map((p) => [p.key, { part: p, uses: newSide(), usedBy: newSide() }]));
+  const arrows = [];
+  const note = (side, key, kind) => { if (kind) side.kinds.set(key, (side.kinds.get(key) || new Set()).add(kind)); };
+  const place = (m) => keyOf(m.tree);
+  const byId = new Map(page.modules.map((m) => [m.id, m]));
+  for (const p of parts) {
+    for (const u of p.uses || []) {
+      const from = boxes.get(p.key).uses;
+      if (u.module === mod.id) {
+        if (!boxes.has(u.type) || u.type === p.key) continue;
+        from.on.add(u.type);
+        boxes.get(u.type).usedBy.on.add(p.key);
+        note(from, u.type, u.kind);
+        note(boxes.get(u.type).usedBy, p.key, u.kind);
+        arrows.push({ from: p.key, to: u.type, imports: [{ from: p.key, to: u.type, ...(u.kind && { kind: u.kind }) }], ...(u.kind && { isa: true }) });
+      } else if (byId.has(u.module)) {
+        const name = `${place(byId.get(u.module))}.${u.type}`;
+        from.off.add(name);
+        note(from, name, u.kind);
+      }
+    }
+  }
+  // Who outside the module uses its types: other modules' types, and their functions.
+  for (const m of page.modules) {
+    if (m.id === mod.id) continue;
+    const users = [...(m.types || []).map((t) => [`${place(m)}.${t.name}`, t]), ...(m.funcs ? [[`${place(m)} ${FUNCS}`, m.funcs]] : [])];
+    for (const [name, user] of users) {
+      for (const u of user.uses || []) {
+        if (u.module !== mod.id || !boxes.has(u.type)) continue;
+        boxes.get(u.type).usedBy.off.add(name);
+        note(boxes.get(u.type).usedBy, name, u.kind);
+      }
+    }
+  }
+
+  const counts = { red: 0, amber: 0, green: 0, unlit: 0 };
+  const list = [...boxes.values()].sort((a, b) => a.part.key.localeCompare(b.part.key)).map(({ part: p, uses, usedBy }) => {
+    const label = shorten(p.name);
+    const n = p.functions.length;
+    const detail = p.funcs ? `${n} function${n === 1 ? '' : 's'}` : p.interface ? '«interface»' : '';
+    counts[p.grade] += 1;
+    return {
+      key: p.key, name: p.name, kind: 'type', label, detail, moduleId: null, grade: p.grade, stats: p.stats || null,
+      pool: null, worst: null, hidden: 0, part: p, uses: side(uses), usedBy: side(usedBy), ...size(label, detail),
+    };
+  });
+  return { folder: [...tree], types: true, module: mod, alsoFolder: folderExists(page, tree),
+    boxes: list, libraries: [], arrows, counts, ...pageWide(page) };
+}
 
 export function viewAt(page, folder) {
   const depth = folder.length;
@@ -144,7 +233,9 @@ export function viewAt(page, folder) {
     // A folder's lamp pools its functions, so a red module inside a calmer
     // folder is named on the box rather than hidden by the average.
     const red = b.members.filter((m) => m.grade === 'red').length;
-    const label = shorten(b.name) + (b.folder ? '/ ›' : '');
+    // A module that declares types opens too, into them; a folder opens into its modules.
+    const types = b.folder ? 0 : (b.module.types || []).length;
+    const label = shorten(b.name) + (b.folder ? '/ ›' : types ? ' ›' : '');
     const n = b.members.length;
     // Nor is a break of the dependency rule between two modules inside it hidden.
     const detail = b.folder
@@ -157,7 +248,7 @@ export function viewAt(page, folder) {
       label, detail, moduleId: b.module ? b.module.id : null, grade,
       stats: b.module && !b.folder ? b.module.stats || null : null,
       pool, worst: b.folder ? worstModule(b.members, b.key) : null,
-      modules: b.members.length, measured, hidden: b.hidden,
+      modules: b.members.length, measured, hidden: b.hidden, types,
       uses: side(b.uses),
       usedBy: side(b.usedBy),
       ...size(label, detail),
@@ -174,12 +265,5 @@ export function viewAt(page, folder) {
     a.from.localeCompare(b.from) || a.to.localeCompare(b.to);
   for (const a of arrows.values()) a.imports.sort(byName);
   const drawn = [...arrows.values()];
-  // The legend counts every break in the repo, wherever this view is: an
-  // arrow count would read 0 while breaks sat inside a folder box.
-  return {
-    folder: [...folder], boxes: list, libraries, arrows: drawn, counts,
-    levels: page.levels || 0, breaks: page.modules.reduce((n, m) => n + (m.breaks || []).length, 0),
-    // whether anything on the page inherits or implements, so the legend can say what the mark means
-    isa: page.modules.some((m) => m.kinds && Object.keys(m.kinds).length > 0),
-  };
+  return { folder: [...folder], boxes: list, libraries, arrows: drawn, counts, ...pageWide(page) };
 }

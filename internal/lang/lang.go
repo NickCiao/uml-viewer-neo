@@ -290,8 +290,21 @@ func tellApart(s *facts.Scan, src Source, ids map[string]int, merged []facts.Mod
 				m.Imports[j].To = to
 			}
 		}
+		rename(m.FuncUses, renamed)
+		for _, t := range m.Types {
+			rename(t.Uses, renamed)
+		}
 	}
 	return len(renamed)
+}
+
+// rename points the uses of a renamed module's types at its new ID.
+func rename(refs []facts.TypeRef, renamed map[string]string) {
+	for i := range refs {
+		if to, ok := renamed[refs[i].Module]; ok {
+			refs[i].Module = to
+		}
+	}
 }
 
 // settle finds the module at index i a place of its own in the folder

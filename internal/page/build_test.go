@@ -144,6 +144,87 @@ func TestBuildMarksImportsThatPointToAnOuterLevel(t *testing.T) {
 	}
 }
 
+// typed is a Go repo of two packages: store declares types, with methods
+// and other functions, and names a type of money.
+func typed() (facts.Scan, facts.Scores) {
+	fn := func(name string) facts.Function {
+		return facts.Function{Name: name, File: "store/store.go", Start: 1, End: 2, CC: 1}
+	}
+	scan := facts.Scan{Lang: "go", Modules: []facts.Module{
+		{ID: "zoo/money", Path: "money", Name: "money", Dir: "money", Lang: "go",
+			Types: []facts.Type{{Name: "Amount", File: "money/money.go", Line: 3}}},
+		{ID: "zoo/store", Path: "store", Name: "store", Dir: "store", Lang: "go", Imports: []facts.Import{project("zoo/money")},
+			Functions: []facts.Function{fn("Item.Total"), fn("Item.price"), fn("Open"), fn("lost.Method"), fn("Shelf.Add")},
+			Types: []facts.Type{
+				{Name: "Item", File: "store/store.go", Line: 9, Uses: []facts.TypeRef{{Module: "zoo/money", Type: "Amount"}, {Module: "zoo/gone", Type: "Old"},
+					{Module: "zoo/money", Type: "Missing"}, {Module: "zoo/store", Type: "Reader", Kind: facts.Implements}}},
+				{Name: "Reader", Interface: true, File: "store/read.go", Line: 4},
+				{Name: "Shelf", File: "store/store.go", Line: 20},
+				{Name: "Tag", File: "store/store.go", Line: 30}},
+			FuncUses: []facts.TypeRef{{Module: "zoo/store", Type: "Item"}, {Module: "zoo/gone", Type: "Old"}}},
+		{ID: "zoo/plain", Path: "plain", Name: "plain", Dir: "plain", Lang: "go", Functions: []facts.Function{fn("Run")}},
+	}}
+	scores := facts.Scores{
+		"zoo/money": {Grade: facts.Green},
+		"zoo/store": {Grade: facts.Amber, Stats: &facts.Stats{Mu: 6, Sigma: 5, Max: 14}, Functions: map[string]facts.FunctionScore{
+			"Item.Total": {Coverage: 1, CRAP: 2}, "Item.price": {Coverage: 1, CRAP: 4}, "Open": {Coverage: 0, CRAP: 14}, "lost.Method": {Coverage: 1, CRAP: 2}}},
+	}
+	return scan, scores
+}
+
+func TestBuildGradesEachTypeOnItsMethodsAndTheOtherFunctionsTogether(t *testing.T) {
+	scan, scores := typed()
+	store := find(Build(scan, scores, Options{}), "zoo/store")
+	want := []facts.PageType{
+		// its uses keep only the types that are on the page
+		{Name: "Item", File: "store/store.go", Line: 9, Grade: facts.Green, Stats: &facts.Stats{Mu: 3, Sigma: 1, Max: 4},
+			Uses: []facts.TypeRef{{Module: "zoo/money", Type: "Amount"}, {Module: "zoo/store", Type: "Reader", Kind: facts.Implements}}},
+		// no methods to measure: green, as a module with no functions is
+		{Name: "Reader", Interface: true, File: "store/read.go", Line: 4, Grade: facts.Green},
+		// methods, but none in the coverage report: unlit
+		{Name: "Shelf", File: "store/store.go", Line: 20, Grade: facts.Unlit},
+		{Name: "Tag", File: "store/store.go", Line: 30, Grade: facts.Green},
+	}
+	if !reflect.DeepEqual(store.Types, want) {
+		t.Fatalf("types = %+v", store.Types)
+	}
+	// a function, and a method on a type the module does not declare, are graded together
+	funcs := &facts.PageFuncs{Grade: facts.Red, Stats: &facts.Stats{Mu: 8, Sigma: 6, Max: 14}, Uses: []facts.TypeRef{{Module: "zoo/store", Type: "Item"}}}
+	if !reflect.DeepEqual(store.Funcs, funcs) {
+		t.Fatalf("funcs = %+v, stats %+v", store.Funcs, store.Funcs.Stats)
+	}
+	// the module's own grade is what it was
+	if store.Grade != facts.Amber || len(store.Functions) != 5 {
+		t.Fatalf("store = %+v", store)
+	}
+}
+
+func TestBuildLeavesTypesUnlitUntilTheModuleIsMeasuredAndGivesNoneToAModuleWithout(t *testing.T) {
+	scan, scores := typed()
+	p := Build(scan, scores, Options{})
+	// nothing but types: no box for other functions; and no types: nothing below the module at all
+	if money := find(p, "zoo/money"); len(money.Types) != 1 || money.Types[0].Grade != facts.Green || money.Funcs != nil {
+		t.Fatalf("money = %+v", money)
+	}
+	if plain := find(p, "zoo/plain"); plain.Types != nil || plain.Funcs != nil {
+		t.Fatalf("plain = %+v", plain)
+	}
+	store := find(Build(scan, facts.Scores{}, Options{}), "zoo/store")
+	for _, ty := range store.Types {
+		if ty.Grade != facts.Unlit || ty.Stats != nil {
+			t.Fatalf("unmeasured: %+v", ty)
+		}
+	}
+	if store.Funcs.Grade != facts.Unlit || store.Funcs.Stats != nil {
+		t.Fatalf("unmeasured funcs = %+v", store.Funcs)
+	}
+	// a page without Go has no types in its data
+	out, _ := json.Marshal(find(Build(shopScan(), shopScores(), shopOptions()), "src/pricing.ts"))
+	if bytes.Contains(out, []byte(`"types":`)) || bytes.Contains(out, []byte(`"funcs":`)) {
+		t.Fatalf("pricing = %s", out)
+	}
+}
+
 func TestBuildSaysWhichUsesAreMoreThanAnImport(t *testing.T) {
 	p := Build(shopScan(), shopScores(), shopOptions())
 	if got := find(p, "src/checkout.ts").Kinds; !reflect.DeepEqual(got, map[string]string{"src/pricing.ts": "inherits"}) {

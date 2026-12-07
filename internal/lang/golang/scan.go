@@ -1,6 +1,7 @@
 // Package golang scans Go modules. Packages and imports come from `go list`,
 // so build constraints and the module path are whatever the toolchain says.
-// Functions, their line ranges and cyclomatic complexity come from go/parser.
+// Functions, their line ranges and cyclomatic complexity come from go/parser,
+// and so do the types of each package and how they stand to each other.
 package golang
 
 import (
@@ -15,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"uml-viewer-neo/internal/facts"
@@ -46,6 +48,9 @@ func Scan(root string) (facts.Scan, error) {
 	prefix := modulePath(pkgs)
 	requires := readRequires(filepath.Join(root, "go.mod"))
 
+	fset := token.NewFileSet()
+	parsed := parseAll(root, fset, pkgs)
+	types := parsed.typeFacts(fset)
 	scan := facts.Scan{Lang: "go", Prefix: scannedPath(pkgs, root), Modules: []facts.Module{}}
 	for _, p := range pkgs {
 		if len(p.GoFiles)+len(p.CgoFiles) == 0 {
@@ -56,16 +61,60 @@ func Scan(root string) (facts.Scan, error) {
 		if rel == "." {
 			rel = ""
 		}
+		t := types[p.ImportPath]
 		scan.Modules = append(scan.Modules, facts.Module{
 			ID:        p.ImportPath,
 			Path:      rel,
 			Name:      p.Name,
 			Dir:       rel,
-			Imports:   imports(p.Imports, prefix, requires),
-			Functions: functions(root, p),
+			Imports:   imports(p.Imports, prefix, requires, t.kinds),
+			Functions: functions(fset, p.Name, parsed[p.ImportPath]),
+			Types:     t.types,
+			FuncUses:  t.funcUses,
 		})
 	}
 	return scan, nil
+}
+
+// parseAll reads the syntax of every package's files, once.
+func parseAll(root string, fset *token.FileSet, pkgs []listed) project {
+	names := map[string]string{}
+	for _, p := range pkgs {
+		names[p.ImportPath] = p.Name
+	}
+	out := project{}
+	for _, p := range pkgs {
+		if len(p.GoFiles)+len(p.CgoFiles) > 0 {
+			out[p.ImportPath] = parse(root, fset, p, names)
+		}
+	}
+	return out
+}
+
+// parse reads a package's files in name order. A file that does not parse
+// is left out, as it always was.
+func parse(root string, fset *token.FileSet, p listed, names map[string]string) *pkg {
+	out := &pkg{path: p.ImportPath}
+	files := append(append([]string{}, p.GoFiles...), p.CgoFiles...)
+	sort.Strings(files)
+	for _, name := range files {
+		full := filepath.Join(p.Dir, name)
+		syntax, err := parser.ParseFile(fset, full, nil, parser.SkipObjectResolution)
+		if err != nil {
+			continue
+		}
+		rel, _ := filepath.Rel(root, full)
+		f := &file{syntax: syntax, rel: filepath.ToSlash(rel), imports: map[string]string{}}
+		for _, spec := range syntax.Imports {
+			path, _ := strconv.Unquote(spec.Path.Value)
+			if name := importName(spec, path, names); name != "" {
+				f.imports[name] = path
+			}
+		}
+		out.files = append(out.files, f)
+	}
+	out.gather()
+	return out
 }
 
 func goList(root string) ([]listed, error) {
@@ -181,14 +230,17 @@ func isStd(path string) bool {
 	return !strings.Contains(first, ".")
 }
 
-func imports(paths []string, prefix string, requires []string) []facts.Import {
+// imports sorts a package's imports into the project's, the standard
+// library's and other modules'. kinds says which project imports are more
+// than an import: a type here implements or embeds an interface from there.
+func imports(paths []string, prefix string, requires []string, kinds map[string]string) []facts.Import {
 	out := []facts.Import{}
 	for _, path := range paths {
 		switch {
 		case path == "C" || path == "unsafe":
 			continue
 		case under(path, prefix):
-			out = append(out, facts.Import{To: path, Project: true})
+			out = append(out, facts.Import{To: path, Project: true, Kind: kinds[path]})
 		case isStd(path):
 			out = append(out, facts.Import{To: path, Std: true, Module: path})
 		default:
@@ -205,30 +257,22 @@ func imports(paths []string, prefix string, requires []string) []facts.Import {
 	return out
 }
 
-func functions(root string, p listed) []facts.Function {
+// functions lists a package's functions with a body, file by file.
+func functions(fset *token.FileSet, name string, p *pkg) []facts.Function {
 	out := []facts.Function{}
-	files := append(append([]string{}, p.GoFiles...), p.CgoFiles...)
-	sort.Strings(files)
-	fset := token.NewFileSet()
-	for _, name := range files {
-		full := filepath.Join(p.Dir, name)
-		f, err := parser.ParseFile(fset, full, nil, parser.SkipObjectResolution)
-		if err != nil {
-			continue
-		}
-		rel, _ := filepath.Rel(root, full)
-		for _, d := range f.Decls {
+	for _, f := range p.files {
+		for _, d := range f.syntax.Decls {
 			fd, ok := d.(*ast.FuncDecl)
 			if !ok || fd.Body == nil {
 				continue
 			}
 			out = append(out, facts.Function{
 				Name:     funcName(fd),
-				File:     filepath.ToSlash(rel),
+				File:     f.rel,
 				Start:    fset.Position(fd.Pos()).Line,
 				End:      fset.Position(fd.End()).Line,
 				CC:       complexity(fd),
-				Exported: exported(p.Name, fd),
+				Exported: exported(name, fd),
 			})
 		}
 	}
@@ -256,17 +300,8 @@ func exported(pkg string, fd *ast.FuncDecl) bool {
 }
 
 func recvType(e ast.Expr) string {
-	switch t := e.(type) {
-	case *ast.StarExpr:
-		return recvType(t.X)
-	case *ast.IndexExpr:
-		return recvType(t.X)
-	case *ast.IndexListExpr:
-		return recvType(t.X)
-	case *ast.ParenExpr:
-		return recvType(t.X)
-	case *ast.Ident:
-		return t.Name
+	if id, ok := bare(e).(*ast.Ident); ok {
+		return id.Name
 	}
 	return "?"
 }

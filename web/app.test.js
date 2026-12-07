@@ -6,27 +6,32 @@ import { parseHash, formatHash, onEscape, restore, zoomAt, panBy, fitted } from 
 const page = JSON.parse(readFileSync(new URL('./testdata/shop.page.json', import.meta.url)));
 
 test('the URL fragment round-trips the folder, the selection and the arrows switch', () => {
-  const state = { folder: ['cart'], selected: 'cart/basket', arrows: false };
+  const state = { folder: ['cart'], types: false, selected: 'cart/basket', arrows: false };
   assert.deepEqual(parseHash(formatHash(state)), state);
-  assert.deepEqual(parseHash(''), { folder: [], selected: null, arrows: true });
-  assert.deepEqual(parseHash('#f=cart&s=cart/basket'), { folder: ['cart'], selected: 'cart/basket', arrows: true });
-  assert.equal(formatHash({ folder: [], selected: null, arrows: true }), '');
+  assert.deepEqual(parseHash(''), { folder: [], types: false, selected: null, arrows: true });
+  assert.deepEqual(parseHash('#f=cart&s=cart/basket'), { folder: ['cart'], types: false, selected: 'cart/basket', arrows: true });
+  assert.equal(formatHash({ folder: [], types: false, selected: null, arrows: true }), '');
+  // the view below a module, of its types, is a link like any other
+  const below = { folder: ['internal', 'policy'], types: true, selected: 'Policy', arrows: true };
+  assert.equal(formatHash(below), '#f=internal%2Fpolicy&v=types&s=Policy');
+  assert.deepEqual(parseHash(formatHash(below)), below);
+  assert.equal(parseHash('#f=cart&v=other').types, false);
 });
 
 test('Esc closes the card first, then goes up a level, then does nothing', () => {
-  const s = { folder: ['cart'], selected: 'cart/basket', arrows: true };
-  const once = onEscape(s);
+  const s = { folder: ['cart'], types: false, selected: 'cart/basket', arrows: true };
+  const once = onEscape(s, page);
   assert.deepEqual(once, { ...s, selected: null });
-  assert.deepEqual(onEscape(once).folder, []);
-  const top = { folder: [], selected: null, arrows: true };
-  assert.deepEqual(onEscape(top), top);
+  assert.deepEqual(onEscape(once, page).folder, []);
+  const top = { folder: [], types: false, selected: null, arrows: true };
+  assert.deepEqual(onEscape(top, page), top);
 });
 
 test('a link into a folder that a re-scan removed opens the top with a notice', () => {
-  const { state, notice } = restore(page, { folder: ['gone'], selected: 'gone/x', arrows: false });
-  assert.deepEqual(state, { folder: [], selected: null, arrows: false });
-  assert.ok(notice.includes('gone/'));
-  assert.equal(restore(page, { folder: ['cart'], selected: null, arrows: true }).notice, null);
+  const { state, notice } = restore(page, { folder: ['gone'], types: false, selected: 'gone/x', arrows: false });
+  assert.deepEqual(state, { folder: [], types: false, selected: null, arrows: false });
+  assert.equal(notice, 'gone/ no longer exists in this scan; showing the top level.');
+  assert.equal(restore(page, { folder: ['cart'], types: false, selected: null, arrows: true }).notice, null);
 });
 
 test('zooming keeps the point under the pointer still, and panning moves the view', () => {

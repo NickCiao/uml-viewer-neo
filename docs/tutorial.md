@@ -31,9 +31,14 @@ read from top to bottom. `cmd/`, where the program starts, is at the top, and `m
 everything uses, is at the bottom. An arrow pointing upward is noteworthy because it usually
 means that there's a circular dependency.
 
-In a TypeScript or Python repo some arrows end in a hollow triangle. That is UML's sign for "is
-a": a class at the arrow's tail extends or implements one at its head. Hover over the arrow, or
-open either card, to see which.
+The bakery has none, but in other repos some arrows end in a hollow triangle. That is UML's sign
+for "is a": a class or type at the arrow's tail extends or implements one at its head. Hover over
+the arrow, or open either card, to see which.
+
+A Go package that declares types has a `›` after its name too, like `menu ›`, and opens one level
+further: a box for each type in the package and one for the functions that belong to no type, with
+arrows for which type names which. Open it as you open a folder. Each type has a lamp of its own,
+graded on its methods.
 
 The dashed oval is a library from outside the repo, here the TOML parser `menu` uses to read the
 menu file. The standard library isn't drawn, and you can pick which outside libraries appear in
