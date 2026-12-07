@@ -295,7 +295,9 @@ func TestMergeTellsApartTwoModulesWithOneIDAndKeepsTheirImports(t *testing.T) {
 		{ID: "app", Path: "services/a", Dir: "services/a", Imports: []facts.Import{{To: "app/db", Project: true}}},
 		{ID: "app/db", Path: "services/a/db", Dir: "services/a/db"}}}
 	b := facts.Scan{Lang: "go", Modules: []facts.Module{
-		{ID: "app", Path: "services/b", Dir: "services/b", Imports: []facts.Import{{To: "app/db", Project: true}, {To: "app/queue", Project: true}}},
+		{ID: "app", Path: "services/b", Dir: "services/b", Imports: []facts.Import{{To: "app/db", Project: true}, {To: "app/queue", Project: true}},
+			Types:    []facts.Type{{Name: "Server", Uses: []facts.TypeRef{{Module: "app/db", Type: "Conn"}, {Module: "app/queue", Type: "Job"}}}},
+			FuncUses: []facts.TypeRef{{Module: "app", Type: "Server"}}},
 		{ID: "app/db", Path: "services/b/db", Dir: "services/b/db"},
 		{ID: "app/queue", Path: "services/b/queue", Dir: "services/b/queue"}}}
 	srcA, srcB := Source{Lang: goLang, Root: "services/a"}, Source{Lang: goLang, Root: "services/b"}
@@ -308,6 +310,13 @@ func TestMergeTellsApartTwoModulesWithOneIDAndKeepsTheirImports(t *testing.T) {
 	// service b's main still imports its own db, under its new ID, and the module only it has
 	if imps := got.Modules[2].Imports; imps[0].To != "app/db (services/b)" || imps[1].To != "app/queue" {
 		t.Fatalf("imports = %+v", imps)
+	}
+	// and so do its types and functions name the types of their own source
+	if uses := got.Modules[2].Types[0].Uses; uses[0].Module != "app/db (services/b)" || uses[1].Module != "app/queue" {
+		t.Fatalf("type uses = %+v", uses)
+	}
+	if uses := got.Modules[2].FuncUses; uses[0].Module != "app (services/b)" {
+		t.Fatalf("function uses = %+v", uses)
 	}
 	// the scan it came from is renamed too, so each is scored under its own ID
 	if b.Modules[0].ID != "app (services/b)" || b.Modules[1].ID != "app/db (services/b)" || a.Modules[0].ID != "app" {

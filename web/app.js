@@ -1,36 +1,45 @@
 // app.js: the page's state and events. Everything it draws comes from
 // model, layout and render; the pure helpers below are what the tests check.
-import { viewAt, folderExists } from './model.js';
+import { viewAt, typesAt, moduleAt, folderExists } from './model.js';
 import { layout } from './layout.js';
 import { renderDiagram, renderHeader, renderCard } from './render.js';
 
 export function parseHash(hash) {
   const p = new URLSearchParams(String(hash || '').replace(/^#/, ''));
   const f = p.get('f') || '';
-  return { folder: f ? f.split('/') : [], selected: p.get('s') || null, arrows: p.get('a') !== 'off' };
+  // v=types is the view below the module at f: its types.
+  return { folder: f ? f.split('/') : [], types: p.get('v') === 'types', selected: p.get('s') || null, arrows: p.get('a') !== 'off' };
 }
 
 export function formatHash(state) {
   const p = new URLSearchParams();
   if (state.folder.length) p.set('f', state.folder.join('/'));
+  if (state.types) p.set('v', 'types');
   if (state.selected) p.set('s', state.selected);
   if (!state.arrows) p.set('a', 'off');
   const s = p.toString();
   return s ? `#${s}` : '';
 }
 
-export function onEscape(state) {
+// Esc closes the card, then goes up a level. Up from a module's types is
+// the folder its box is in: its own place when it has modules under it,
+// and otherwise the folder above.
+export function onEscape(state, page) {
   if (state.selected) return { ...state, selected: null };
+  if (state.types) {
+    return { ...state, types: false, folder: folderExists(page, state.folder) ? state.folder : state.folder.slice(0, -1) };
+  }
   if (state.folder.length) return { ...state, folder: state.folder.slice(0, -1) };
   return state;
 }
 
 export function restore(page, state) {
-  if (folderExists(page, state.folder)) return { state, notice: null };
-  return {
-    state: { ...state, folder: [], selected: null },
-    notice: `${state.folder.join('/')}/ no longer exists in this scan; showing the top level.`,
-  };
+  if (state.types && moduleAt(page, state.folder)) return { state, notice: null };
+  const gone = state.types
+    ? `${state.folder.join('/')} has no types in this scan; showing the top level.`
+    : `${state.folder.join('/')}/ no longer exists in this scan; showing the top level.`;
+  if (!state.types && folderExists(page, state.folder)) return { state, notice: null };
+  return { state: { ...state, folder: [], types: false, selected: null }, notice: gone };
 }
 
 export function zoomAt([x, y, w, h], factor, fx, fy) {
@@ -72,7 +81,7 @@ export function start(doc, win) {
   const setView = (vb) => { zoomed = vb; svg().setAttribute('viewBox', vb.join(' ')); };
 
   async function draw() {
-    view = viewAt(page, state.folder);
+    view = state.types ? typesAt(page, state.folder) : viewAt(page, state.folder);
     const keys = [...view.boxes, ...view.libraries].map((n) => n.key);
     if (state.selected && !keys.includes(state.selected)) state = { ...state, selected: null };
     pos = await layout(view);
@@ -93,11 +102,13 @@ export function start(doc, win) {
     win.history.replaceState(null, '', formatHash(state) || win.location.pathname);
   }
 
-  const open = (folder) => { state = { ...state, folder, selected: null }; notice = null; return draw(); };
+  const open = (folder, types = false) => { state = { ...state, folder, types, selected: null }; notice = null; return draw(); };
   const set = (changes) => { state = { ...state, ...changes }; paint(); };
+  // A folder opens into its modules, and a module that declares types into those.
   const openSelected = () => {
     const box = view.boxes.find((b) => b.key === state.selected);
-    if (box && box.kind !== 'module') open(box.key.split('/'));
+    if (box && (box.kind === 'folder' || box.kind === 'both')) open(box.key.split('/'));
+    else if (box && box.types) open(box.key.split('/'), true);
   };
 
   let drag = null;
@@ -117,12 +128,14 @@ export function start(doc, win) {
   });
   card.addEventListener('click', (e) => {
     const button = e.target.closest('[data-open]');
+    const types = e.target.closest('[data-types]');
     if (button) open(button.dataset.open.split('/'));
+    else if (types) open(types.dataset.types.split('/'), true);
   });
   doc.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      const next = onEscape(state);
-      if (next.folder.length !== state.folder.length) open(next.folder);
+      const next = onEscape(state, page);
+      if (next.folder.length !== state.folder.length || next.types !== state.types) open(next.folder, next.types);
       else set(next);
     } else if (e.key === 'Enter') {
       openSelected();

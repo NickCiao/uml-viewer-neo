@@ -41,9 +41,32 @@ type Function struct {
 	Exported   bool   `json:"exported,omitempty"`
 }
 
+// TypeRef is a project type that a type, or a module's functions, name or
+// are built on: the module that declares it and its name there. Kind is
+// Implements when the type has every method the interface it points at asks
+// for, Inherits when it is an interface that embeds that one, and empty when
+// it only names the type.
+type TypeRef struct {
+	Module string `json:"module"`
+	Type   string `json:"type"`
+	Kind   string `json:"kind,omitempty"`
+}
+
+// Type is a type a module declares at its top level, where a scanner reports
+// them. Its methods are the module's functions named "<Name>.<method>".
+type Type struct {
+	Name      string    `json:"name"`
+	Interface bool      `json:"interface,omitempty"`
+	File      string    `json:"file"`
+	Line      int       `json:"line"`
+	Uses      []TypeRef `json:"uses,omitempty"`
+}
+
 // Module is the unit a language imports. ID is what imports point at; Path
 // is its place in the folder tree ("" for the repo's root module). Lang is
-// the language it is written in, filled in once its source is known.
+// the language it is written in, filled in once its source is known. Types
+// are the types it declares and FuncUses what its functions on no type use,
+// when its scanner reads types.
 type Module struct {
 	ID        string     `json:"ns"`
 	Lang      string     `json:"lang,omitempty"`
@@ -53,6 +76,8 @@ type Module struct {
 	Dir       string     `json:"dir,omitempty"`
 	Imports   []Import   `json:"imports"`
 	Functions []Function `json:"functions"`
+	Types     []Type     `json:"types,omitempty"`
+	FuncUses  []TypeRef  `json:"func_uses,omitempty"`
 }
 
 // Source is the repo-relative path a source link should open: the module's
@@ -140,7 +165,9 @@ type Page struct {
 // Level is its place in the policy's levels, 1 for the outermost and 0 when
 // the policy does not rank it; Breaks holds the modules in Uses that sit in
 // an outer level, which the dependency rule forbids. Kinds says which of
-// Uses it inherits from or implements, by module ID.
+// Uses it inherits from or implements, by module ID. Types are the types it
+// declares, and Funcs its functions that are no type's methods; both are
+// absent for a module whose scanner reads no types, or that declares none.
 type PageModule struct {
 	ID        string            `json:"id"`
 	Lang      string            `json:"lang,omitempty"`
@@ -154,6 +181,31 @@ type PageModule struct {
 	Uses      []string          `json:"uses"`
 	Breaks    []string          `json:"breaks,omitempty"`
 	Kinds     map[string]string `json:"kinds,omitempty"`
+	Types     []PageType        `json:"types,omitempty"`
+	Funcs     *PageFuncs        `json:"funcs,omitempty"`
+}
+
+// PageType is a type as the page sees it. Its methods are the module's
+// functions named "<Name>.<method>", and its grade is theirs: unlit when the
+// module was not measured or none of them was, green with no stats when it
+// has none. Uses holds the types of modules on the page that it names,
+// implements or embeds.
+type PageType struct {
+	Name      string    `json:"name"`
+	Interface bool      `json:"interface,omitempty"`
+	File      string    `json:"file"`
+	Line      int       `json:"line"`
+	Grade     Grade     `json:"grade"`
+	Stats     *Stats    `json:"stats,omitempty"`
+	Uses      []TypeRef `json:"uses,omitempty"`
+}
+
+// PageFuncs is the functions of a module that are no type's methods, taken
+// together: their grade, and the types they name.
+type PageFuncs struct {
+	Grade Grade     `json:"grade"`
+	Stats *Stats    `json:"stats,omitempty"`
+	Uses  []TypeRef `json:"uses,omitempty"`
 }
 
 // PageFunction is a function as the page sees it; Coverage and CRAP are

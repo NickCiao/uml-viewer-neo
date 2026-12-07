@@ -28,6 +28,10 @@ const BAD_MARK = '<svg class="bad-mark" width="24" height="8" viewBox="0 0 24 8"
   '<path class="arrow bad" d="M0,4 H17"/><path class="head-bad" d="M16,0 L24,4 L16,8 z"/></svg>';
 const MARGIN = 24;
 
+// Whether a box is a folder, with modules inside it: alone, or with a module
+// of its own as well. A module and a type hold none.
+const holds = (b) => b.kind === 'folder' || b.kind === 'both';
+
 export function renderDiagram(view, pos, ui) {
   if (view.boxes.length === 0) return '<p class="empty">Nothing to show here.</p>';
   const sel = ui.selected;
@@ -37,10 +41,10 @@ export function renderDiagram(view, pos, ui) {
     : selLib ? view.boxes.filter((b) => b.uses.on.includes(sel)).map((b) => b.key) : []);
   const nameOf = (key) => {
     const b = view.boxes.find((x) => x.key === key);
-    return b ? b.name + (b.kind === 'module' ? '' : '/') : displayName(key);
+    return b ? b.name + (holds(b) ? '/' : '') : displayName(key);
   };
   const dim = (key) => sel && key !== sel && !partners.has(key);
-  const isFolder = (key) => view.boxes.some((b) => b.key === key && b.kind !== 'module');
+  const isFolder = (key) => view.boxes.some((b) => b.key === key && holds(b));
   const drawn = new Map(view.arrows.map((a) => [`${a.from}\n${a.to}`, a]));
 
   const arrows = pos.edges.map((e) => {
@@ -57,7 +61,7 @@ export function renderDiagram(view, pos, ui) {
 
   const boxes = view.boxes.map((b) => {
     const p = pos.nodes[b.key];
-    const cls = ['box', b.kind === 'module' ? '' : 'folder', b.key === sel ? 'selected' : '', dim(b.key) ? 'dim' : '']
+    const cls = ['box', holds(b) ? 'folder' : '', b.key === sel ? 'selected' : '', dim(b.key) ? 'dim' : '']
       .filter(Boolean).join(' ');
     const cy = G.padY + G.line / 2;
     const tx = G.padX + G.lamp + G.gap;
@@ -135,8 +139,12 @@ function stamp(iso) {
 }
 
 export function renderHeader(page, view, notice, ui) {
-  const crumbs = [`<a data-folder="">${esc(page.repo)}</a>`].concat(view.folder.map((seg, i) =>
-    `<a data-folder="${esc(view.folder.slice(0, i + 1).join('/'))}">${esc(seg)}/</a>`)).join(' ');
+  // Below a module the trail ends at its types. The module's own place is a
+  // folder to go back to only when it has modules under it.
+  const folders = view.types && !view.alsoFolder ? view.folder.slice(0, -1) : view.folder;
+  const crumbs = [`<a data-folder="">${esc(page.repo)}</a>`].concat(folders.map((seg, i) =>
+    `<a data-folder="${esc(view.folder.slice(0, i + 1).join('/'))}">${esc(seg)}/</a>`),
+  view.types ? [`<span class="here">${esc(view.module.name)} types</span>`] : []).join(' ');
   const c = view.counts;
   const legend = page.coverageAt
     ? [['red', 'high'], ['amber', 'medium'], ['green', 'low'], ['unlit', 'not measured']]
@@ -148,9 +156,9 @@ export function renderHeader(page, view, notice, ui) {
   const rule = view.levels
     ? `<span>${BAD_MARK} ${view.breaks} import${view.breaks === 1 ? ' breaks' : 's break'} ${RULE}</span>` : '';
   return `<nav class="crumbs">${crumbs}</nav>` +
-    `<div class="legend">${legend}<span>→ imports</span>` +
+    `<div class="legend">${legend}<span>→ ${view.types ? 'uses' : 'imports'}</span>` +
     (view.isa ? `<span>${ISA_MARK} inherits or implements</span>` : '') + rule +
-    '<span><b>3+2</b> partners: used by above, uses below; +n outside this folder</span>' +
+    `<span><b>3+2</b> partners: used by above, uses below; +n outside this ${view.types ? 'module' : 'folder'}</span>` +
     `<button data-toggle-arrows>arrows ${ui.arrows ? 'on' : 'off'}</button></div>` +
     `<div class="times">${times}</div>` +
     (notice ? `<p class="notice">${esc(notice)}</p>` : '');
@@ -165,13 +173,24 @@ export function renderCard(page, view, key) {
   const b = view.boxes.find((x) => x.key === key);
   if (!b) return '';
   const m = b.moduleId ? page.modules.find((x) => x.id === b.moduleId) : null;
-  let html = `<h2><span class="lamp-dot lamp-${b.grade}"></span>${esc(b.name)}${b.kind === 'module' ? '' : '/'}</h2>`;
+  let html = `<h2><span class="lamp-dot lamp-${b.grade}"></span>${esc(b.name)}${holds(b) ? '/' : ''}</h2>`;
+  if (b.kind === 'type') html += typeSection(page, view.module, b.part);
   if (m) html += moduleSection(page, m, b.kind === 'both' ? 'This module' : 'Grade');
-  if (b.kind !== 'module') html += folderSection(page, b);
+  if (b.types) html += `<p>${b.types} type${b.types === 1 ? '' : 's'}</p><button data-types="${esc(b.key)}">Open</button>`;
+  if (holds(b)) html += folderSection(page, b);
   return html + partners('Uses', b.uses) + partners('Used by', b.usedBy);
 }
 
 const link = (page, path, line) => esc(page.editorPrefix + encodeURI(path) + (line ? `:${line}` : ''));
+
+// A type's card, or the card of a module's other functions: what it is,
+// where it is declared, and its methods graded as a module's functions are.
+function typeSection(page, mod, part) {
+  const what = part.funcs ? `The functions of ${esc(mod.name)} that are no type's methods`
+    : `${part.interface ? 'Interface' : 'Type'} in ${esc(mod.name)}`;
+  const where = part.funcs ? '' : `<a class="path" href="${link(page, part.file, part.line)}">${esc(part.file)}:${part.line}</a>`;
+  return where + `<p class="stats">${what}</p>` + gradeSection(page, part, 'Grade');
+}
 
 const statsLine = (s) => `<p class="stats">CRAP mean ${fmt(s.mu)} · spread ${fmt(s.sigma)} · worst ${fmt(s.max)}</p>`;
 
@@ -181,6 +200,13 @@ function moduleSection(page, m, title) {
   let html = `<a class="path" href="${link(page, m.source)}">${esc(m.source || '.')}</a>`;
   // On a box that is also a folder the level is the module's own; the folder can span several.
   if (m.level) html += `<p class="stats">${title === 'This module' ? 'This module\'s level: ' : 'Level '}${m.level} of ${page.levels}, counted from the outside in</p>`;
+  return html + gradeSection(page, m, title);
+}
+
+// The grade of a module, or of a type or the other functions inside one,
+// with the functions it was read from, worst first.
+function gradeSection(page, m, title) {
+  let html = '';
   if (m.grade === 'unlit') return html + `<p>${title}: not measured</p>`;
   if (!m.stats) return html + `<p>${title}: ${m.grade} (no functions to score)</p>`;
   const band = (page.bands || {})[m.grade] || '';

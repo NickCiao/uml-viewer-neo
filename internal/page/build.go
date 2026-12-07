@@ -26,8 +26,12 @@ type Options struct {
 // nothing about it: unlisted libraries and the standard library are dropped.
 func Build(scan facts.Scan, scores facts.Scores, o Options) facts.Page {
 	ids := map[string]bool{}
+	declared := map[facts.TypeRef]bool{}
 	for _, m := range scan.Modules {
 		ids[m.ID] = true
+		for _, t := range m.Types {
+			declared[facts.TypeRef{Module: m.ID, Type: t.Name}] = true
+		}
 	}
 	used := map[string]bool{}
 	p := facts.Page{
@@ -53,6 +57,7 @@ func Build(scan facts.Scan, scores facts.Scores, o Options) facts.Page {
 			}
 			pm.Functions = append(pm.Functions, pf)
 		}
+		pm.Types, pm.Funcs = types(m, pm.Functions, measured, declared)
 		p.Modules = append(p.Modules, pm)
 	}
 	sort.Slice(p.Modules, func(i, j int) bool { return p.Modules[i].ID < p.Modules[j].ID })
@@ -106,6 +111,68 @@ func kinds(m facts.Module, ids map[string]bool) map[string]string {
 			out = map[string]string{}
 		}
 		out[imp.To] = imp.Kind
+	}
+	return out
+}
+
+// types gives a module's types as the page sees them, each graded on its
+// methods, and the module's other functions graded together. A module that
+// declares no types has neither: there is nothing below it to open.
+func types(m facts.Module, fns []facts.PageFunction, measured bool, declared map[facts.TypeRef]bool) ([]facts.PageType, *facts.PageFuncs) {
+	if len(m.Types) == 0 {
+		return nil, nil
+	}
+	methods := map[string][]facts.PageFunction{}
+	var others []facts.PageFunction
+	for _, f := range fns {
+		if owner, _, isMethod := strings.Cut(f.Name, "."); isMethod && declared[facts.TypeRef{Module: m.ID, Type: owner}] {
+			methods[owner] = append(methods[owner], f)
+		} else {
+			others = append(others, f)
+		}
+	}
+	out := make([]facts.PageType, 0, len(m.Types))
+	for _, t := range m.Types {
+		pt := facts.PageType{Name: t.Name, Interface: t.Interface, File: t.File, Line: t.Line, Uses: onPage(t.Uses, declared)}
+		pt.Grade, pt.Stats = pooled(methods[t.Name], measured)
+		out = append(out, pt)
+	}
+	if len(others) == 0 {
+		return out, nil
+	}
+	funcs := &facts.PageFuncs{Uses: onPage(m.FuncUses, declared)}
+	funcs.Grade, funcs.Stats = pooled(others, measured)
+	return out, funcs
+}
+
+// pooled grades some of a module's functions taken together, as a module
+// is graded: unlit when the module was not measured or none of them was,
+// and green with no stats when there are none to measure.
+func pooled(fns []facts.PageFunction, measured bool) (facts.Grade, *facts.Stats) {
+	var craps []float64
+	for _, f := range fns {
+		if f.CRAP != nil {
+			craps = append(craps, *f.CRAP)
+		}
+	}
+	switch {
+	case !measured || (len(craps) == 0 && len(fns) > 0):
+		return facts.Unlit, nil
+	case len(fns) == 0:
+		return facts.Green, nil
+	}
+	stats := metrics.StatsOf(craps)
+	return metrics.GradeOf(stats), stats
+}
+
+// onPage keeps the uses of types that are on the page: omit can take a
+// module off it, and its types go with it.
+func onPage(refs []facts.TypeRef, declared map[facts.TypeRef]bool) []facts.TypeRef {
+	var out []facts.TypeRef
+	for _, r := range refs {
+		if declared[facts.TypeRef{Module: r.Module, Type: r.Type}] {
+			out = append(out, r)
+		}
 	}
 	return out
 }

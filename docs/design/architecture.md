@@ -129,6 +129,7 @@ small, so the layout stays compact and does not move when arrows are hidden.
 | Click a box | Select it: its arrows brighten, other arrows fade, unrelated boxes dim; its card opens |
 | Click empty space | Deselect |
 | Double-click a folder, Enter, or Open on its card | Open the folder |
+| The same on a module whose box reads `name ›` | Open its types |
 | Esc | Close the card; press again to go up a level |
 | Click the breadcrumb | Go to that level |
 | Hover an arrow | Name the box it comes from and the box it points to; an arrow to or from a folder also lists the module imports it stands for, up to ten: those that break the dependency rule first, marked ✗, then those that inherit or implement |
@@ -147,6 +148,23 @@ arrow has the hollow head when any import under it has a kind, and its list
 gives each import's own. A card sets a partner's kind apart from a broken
 rule with a dot: they are two facts about one import. The legend explains the triangle only on a page
 that has one.
+
+A module that declares **types** (a Go package, so far) opens one level
+further, into a view of its own. Its box reads `name ›`; a module that is
+also a folder opens into the folder as before, and its own box in there
+opens the types. The view has a box for each type the package declares, an
+interface saying `«interface»`, and one box called `(functions)` for the
+functions that are no type's methods. An arrow runs from a box to each type
+of the package it names, and ends in the hollow triangle where a type
+implements an interface or an interface embeds one. A type's lamp is graded
+on its methods, as a module's is on its functions, and its card lists them;
+a type with no methods is green with "no functions to score". Types of
+other packages are partners outside the view: the badges count them and the
+cards name them, `orders.Repo` for a type and `orders (functions)` for a
+package's functions. The breadcrumb ends in `name types`, the legend says
+"→ uses", and the dependency rule is not drawn here: it is a rule about
+modules. Types are parts of a package, not modules: they add nothing to the
+module counts, the folder grades or the summary.
 
 When the policy sets `levels`, the **dependency rule** is checked: an import
 may point to a level further in or stay in its own, and one that points back
@@ -176,10 +194,11 @@ so selecting a box never re-lays-out the diagram; while it is open, the
 fitted view is centred in the width the card leaves, so the box's partners
 are not hidden behind it. A zoomed or panned view is left where it is.
 
-The current folder, the selected box and the arrows switch live in the URL
-fragment, so refreshing after a re-scan keeps your place, and a sent page can
-point straight at a card. If that folder no longer exists, the page opens at
-the top with a one-line notice.
+The current folder, whether it is a module's types that are open (`v=types`),
+the selected box and the arrows switch live in the URL fragment, so
+refreshing after a re-scan keeps your place, and a sent page can point
+straight at a card. If that folder no longer exists, or that module no
+longer has types, the page opens at the top with a one-line notice.
 
 ## Metrics
 
@@ -270,7 +289,13 @@ makes a language pluggable. The facts must carry:
 - **What an import is for,** when it is more than an import: "inherits"
   when a class or interface here extends one imported from that module,
   "implements" when it implements one. A module that does both to one
-  module inherits. Go reports none yet.
+  module inherits.
+  - Go has no such statement, so the scanner works it out from the types
+    below: an import is "implements" when a type here has every method of
+    an interface declared there, and "inherits" when an interface here
+    embeds one from there. The kind is a fact about an import, so it needs
+    one: a type that fits an interface of a package its own never imports,
+    as Go allows, shows that in the types view only.
   - TypeScript reads `extends` and `implements` of names brought in by
     `import`, through `ns.Base`, brackets, `!` and casts. A name that a
     parameter, a type parameter, or a declaration in a function or namespace
@@ -293,6 +318,28 @@ makes a language pluggable. The facts must carry:
     with no import of its module (`import zoo`, then `zoo.animals.Animal`)
     gets one. Classes inside functions and names from `import *` are not
     read, and a base from another source of the repo is a plain import.
+- **A module's types,** from Go: every type a package declares outside its
+  functions, with whether it is an interface, where it is declared, and the
+  project types it names in its declaration and in its methods. The
+  package's other functions report the types they name the same way. All of
+  it is read from the syntax alone, so a scan stays as fast as it was and
+  needs no build that works.
+  - A bare name is the package's own type unless the function it stands in
+    declares that name itself, anywhere in it: a parameter, a variable, a
+    type parameter. `alias.Name` is a type of the package the file imports
+    under that name. A name the scanner cannot place is left out.
+  - A type implements an interface of the project when it has a method for
+    each one the interface asks for, with the same parameter and result
+    types as they are spelled, read through each file's own import names.
+    Methods promoted from an embedded struct count, and so do those an
+    interface gets from the ones it embeds. Pointer and value receivers are
+    not told apart. Two spellings of one type, through an alias say, count
+    as two types: without type-checking they cannot be matched.
+  - Embedding a struct is a plain use. An interface that embeds another
+    inherits from it. An empty interface, a generic one, a constraint
+    (`~int | ~string`) and one that embeds an interface from outside the
+    project (other than `error`) are matched by nobody: what they ask for
+    is unknown or everything.
 - **Methods and object-literal methods** as functions, named `Type.method`
   or `object.method`. Everything inside a TypeScript namespace is named
   behind it: `N.f`, and `A.B.f` for `namespace A.B`.
@@ -324,7 +371,8 @@ needs to know which tool ran.
 
 The CLI embeds one JSON document in the page: when the repo was scanned and
 measured, the scan facts with each function's scores and each module's
-grade filled in, and each folder's pooled grade. Policy is resolved before embedding (libraries are marked,
+grade filled in, each folder's pooled grade, and for a module with types a
+grade for each type and for its other functions together. Policy is resolved before embedding (libraries are marked,
 the editor becomes a link prefix), so the page knows nothing about policy.
 One Go type owns this shape; `model.js` and `render.js` are its only readers. The same
 document is also written to `.umlv/data.json`, so agents and scripts can

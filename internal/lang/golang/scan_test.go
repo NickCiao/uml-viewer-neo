@@ -73,7 +73,7 @@ func TestScanLeavesOutTests(t *testing.T) {
 
 func TestImportsResolveLibrariesToTheirModule(t *testing.T) {
 	got := imports([]string{"github.com/spf13/pflag/sub", "fmt", "github.com/acme/shop/x", "C", "golang.org/x/tools/go/ast"},
-		"github.com/acme/shop", []string{"github.com/spf13/pflag", "golang.org/x/tools"})
+		"github.com/acme/shop", []string{"github.com/spf13/pflag", "golang.org/x/tools"}, nil)
 	want := []facts.Import{
 		{To: "github.com/spf13/pflag/sub", Module: "github.com/spf13/pflag"},
 		{To: "fmt", Std: true, Module: "fmt"},
@@ -235,7 +235,8 @@ func TestFunctionsSkipFilesThatDoNotParse(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got := functions(dir, listed{Dir: dir, GoFiles: []string{"bad.go", "good.go"}})
+	fset := token.NewFileSet()
+	got := functions(fset, "p", parse(dir, fset, listed{Dir: dir, GoFiles: []string{"bad.go", "good.go"}}, nil))
 	if len(got) != 1 || got[0].Name != "Good" || got[0].File != "good.go" {
 		t.Fatalf("got %+v", got)
 	}
