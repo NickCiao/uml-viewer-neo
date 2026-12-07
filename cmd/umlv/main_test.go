@@ -86,7 +86,7 @@ func TestScansARepoAndWritesThePageAndData(t *testing.T) {
 }
 
 func TestScansEverySampleRepoEndToEnd(t *testing.T) {
-	for language, modules := range map[string]int{"golang": 2, "python": 5, "typescript": 5} {
+	for language, modules := range map[string]int{"golang": 2, "python": 5, "typescript": 5, "rust": 8} {
 		dir := copySample(t, language)
 		if code, _, errOut, _ := umlv(t, "--no-open", dir); code != 0 {
 			t.Fatalf("%s: exit %d: %s", language, code, errOut)
@@ -105,6 +105,9 @@ func TestScansEverySampleRepoEndToEnd(t *testing.T) {
 
 func TestExplainNamesTheToolAndHowToInstallIt(t *testing.T) {
 	if got := explain(&facts.MissingToolError{Tool: "node"}); !strings.Contains(got, "node is not installed") || !strings.Contains(got, "nodejs.org") {
+		t.Fatalf("got %q", got)
+	}
+	if got := explain(&facts.MissingToolError{Tool: "cargo"}); !strings.Contains(got, "cargo is not installed") || !strings.Contains(got, "rustup.rs") {
 		t.Fatalf("got %q", got)
 	}
 }

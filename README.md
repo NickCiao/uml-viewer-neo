@@ -1,13 +1,13 @@
 # umlv
 
-`umlv` turns a Go, TypeScript or Python repository into one HTML page: the folders and modules
+`umlv` turns a Go, TypeScript, Python or Rust repository into one HTML page: the folders and modules
 as boxes, their imports as arrows, and a lamp on each box showing how risky its code is to change.
 
 New to the page? [docs/tutorial.md](docs/tutorial.md) walks through a small example.
 
 ## Use
 
-    umlv [--metrics] [--lang go|typescript|python] [--no-open] [repo]
+    umlv [--metrics] [--lang go|typescript|python|rust] [--no-open] [repo]
 
 `umlv ~/code/some-repo` scans the repo and opens `.umlv/index.html`. A repo with more than one
 language, say Go with a `web/` folder of TypeScript, shows them in one picture; `--lang` keeps it
@@ -25,8 +25,9 @@ To keep `.umlv/` out of every repo's `git status`:
 
     go install ./cmd/umlv
 
-Scanning needs the repo's own toolchain: `go`, `node` or `python3`. Coverage needs its test tools:
-nothing extra for Go, `pytest-cov` for Python, `@vitest/coverage-v8` for vitest.
+Scanning needs the repo's own toolchain: `go`, `node`, `python3` or `cargo`. Coverage needs its test
+tools: nothing extra for Go, `pytest-cov` for Python, `@vitest/coverage-v8` for vitest,
+`cargo-llvm-cov` for Rust.
 
 ## Develop
 

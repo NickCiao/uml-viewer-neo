@@ -200,7 +200,8 @@ func TestScanBesideOtherSourcesPutsEachFileWhereItReallyIs(t *testing.T) {
 	if index, app := got.Modules[0], got.Modules[1]; index.Path != "web/src" || app.Path != "web/src/ui/app" {
 		t.Fatalf("index = %+v, app = %+v", index, app)
 	}
-	for file, want := range map[string]string{"a/b.py": "a/b", "a/__init__.py": "a", "__init__.py": "", "index.ts": "", "x/index.d.ts": "x/index.d", "noext": "noext"} {
+	for file, want := range map[string]string{"a/b.py": "a/b", "a/__init__.py": "a", "__init__.py": "", "index.ts": "", "x/index.d.ts": "x/index.d", "noext": "noext",
+		"src/db/mod.rs": "src/db", "mod.rs": "", "src/mod.ts": "src/mod", "src/lib.rs": "src/lib"} {
 		if got := filePlace(file); got != want {
 			t.Errorf("filePlace(%q) = %q, want %q", file, got, want)
 		}

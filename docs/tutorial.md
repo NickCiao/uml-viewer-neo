@@ -10,7 +10,7 @@ Run `umlv examples/bakery` and you get this:
 
 ![The bakery's top level, before any tests have run](tutorial/unmeasured.png)
 
-A box is either a folder or a module. In Go, a module is a package; in TypeScript or Python it's just a file. 
+A box is either a folder or a module. In Go, a module is a package; in TypeScript, Python or Rust it's just a file. 
 `report`, `menu` and `money` are modules.
 
 Boxes that are folders have names that end in `/ ›`, like `orders/ ›`, is a folder. These are

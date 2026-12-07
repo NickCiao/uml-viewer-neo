@@ -1,4 +1,4 @@
-// Command umlv scans a Go, TypeScript or Python repo and writes one HTML
+// Command umlv scans a Go, TypeScript, Python or Rust repo and writes one HTML
 // page of its modules, imports and grades to <repo>/.umlv/index.html, with
 // the same data in .umlv/data.json.
 package main
@@ -20,6 +20,7 @@ import (
 	"uml-viewer-neo/internal/lang"
 	"uml-viewer-neo/internal/lang/golang"
 	"uml-viewer-neo/internal/lang/python"
+	"uml-viewer-neo/internal/lang/rust"
 	"uml-viewer-neo/internal/lang/typescript"
 	"uml-viewer-neo/internal/metrics"
 	"uml-viewer-neo/internal/page"
@@ -27,9 +28,9 @@ import (
 )
 
 // languages, in the order detection tries them.
-var languages = []lang.Language{golang.Lang, python.Lang, typescript.Lang}
+var languages = []lang.Language{golang.Lang, python.Lang, typescript.Lang, rust.Lang}
 
-const usage = "usage: umlv [--metrics] [--lang go|typescript|python] [--no-open] [repo]"
+const usage = "usage: umlv [--metrics] [--lang go|typescript|python|rust] [--no-open] [repo]"
 
 type options struct {
 	root, lang      string
@@ -69,7 +70,7 @@ func parseArgs(args []string, stderr io.Writer) (options, error) {
 	flags.SetOutput(stderr)
 	flags.Usage = func() { fmt.Fprintln(stderr, usage); flags.PrintDefaults() }
 	flags.BoolVar(&o.metrics, "metrics", false, "run the repo's tests with coverage first")
-	flags.StringVar(&o.lang, "lang", "", "go, typescript or python; overrides detection")
+	flags.StringVar(&o.lang, "lang", "", "go, typescript, python or rust; overrides detection")
 	flags.BoolVar(&o.noOpen, "no-open", false, "write the page without opening a browser")
 	if err := flags.Parse(args); err != nil {
 		return o, usageError{}
@@ -444,6 +445,7 @@ var installHints = map[string]string{
 	"go":      "install Go from https://go.dev/dl",
 	"node":    "install Node.js from https://nodejs.org",
 	"python3": "install Python 3 from https://www.python.org/downloads",
+	"cargo":   "install Rust from https://rustup.rs",
 }
 
 // explain adds an install hint when the error is a missing tool.
