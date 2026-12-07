@@ -1,6 +1,6 @@
 ---
 name: umlv
-description: Use when exploring an unfamiliar Go, TypeScript or Python repo, deciding which code is risky to change before editing it, finding what imports a module, or showing a human how a codebase fits together.
+description: Use when exploring an unfamiliar Go, TypeScript, Python or Rust repo, deciding which code is risky to change before editing it, finding what imports a module, or showing a human how a codebase fits together.
 ---
 
 # umlv
@@ -31,15 +31,15 @@ umlv --metrics --no-open <repo>   # also runs the repo's tests with coverage: ca
 
 | Field | Meaning |
 |---|---|
-| `modules[].id` | What imports point at: a repo-relative file path (TypeScript, Python), or a Go import path. Two Go modules in one repo with the same name are told apart by folder: `app` and `app (b)` |
-| `modules[].lang` | `go`, `typescript` or `python` |
+| `modules[].id` | What imports point at: a repo-relative file path (TypeScript, Python, Rust), or a Go import path. Two Go modules in one repo with the same name are told apart by folder: `app` and `app (b)` |
+| `modules[].lang` | `go`, `typescript`, `python` or `rust` |
 | `modules[].tree` | Array: the module's place in the folder tree, ending with its own name, e.g. `["cart","basket"]` for `src/cart/basket.ts`. Not the file path |
 | `modules[].source` | Repo-relative file, or directory for a Go package |
 | `modules[].grade` | `green`, `amber`, `red`, or `unlit` (not measured) |
 | `modules[].stats` | `mu`, `sigma`, `max` of the module's function CRAP scores; absent when unlit, or when the module has no functions (then green) |
 | `modules[].functions[]` | `name`, `file`, `line`, `exported` (other modules can call it), `cc`, and when measured `coverage` (0 to 1) and `crap` |
 | `modules[].uses` | IDs of the modules it imports, and `lib:<name>` for libraries listed in the policy |
-| `modules[].kinds` | Optional: for the IDs in `uses` that are more than an import, `"inherits"` (a class or interface here extends one from there) or `"implements"` (in Python: the base's own class statement names `typing.Protocol`, `abc.ABC` or `ABCMeta`; in Go: a type here has every method of an interface declared there, and `"inherits"` is an interface embedding one) |
+| `modules[].kinds` | Optional: for the IDs in `uses` that are more than an import, `"inherits"` (a class or interface here extends one from there) or `"implements"` (in Python: the base's own class statement names `typing.Protocol`, `abc.ABC` or `ABCMeta`; in Go: a type here has every method of an interface declared there, and `"inherits"` is an interface embedding one; in Rust: `impl Trait for Type`, and `"inherits"` is `trait A: B`) |
 | `modules[].types[]` | Go only: the types the package declares. `name`, `file`, `line`, `interface` (true or absent), `grade` and `stats` over its methods (the functions named `<name>.<method>`), and `uses`: the project types it names, each `{module, type}` plus `kind` (`"implements"` or `"inherits"`) when it is more than a use. Read from syntax, not type-checked |
 | `modules[].funcs` | Go only, beside `types`: `grade`, `stats` and `uses` for the package's functions that are no type's methods |
 | `levels`, `modules[].level`, `modules[].breaks` | Only when the policy sets `levels` (the dependency rule): how many levels there are, the module's level counted from the outside in (absent when unranked), and the IDs in `uses` that sit in a level further out, which the rule forbids. The policy names levels by folder as in `tree` (`"internal/lang"`) or by repo path, never by `id` |

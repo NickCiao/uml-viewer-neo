@@ -27,11 +27,11 @@ read.
 ## Goals
 
 Version 1 is done when it replaces the fork for everyday reading of Go,
-TypeScript and Python repos:
+TypeScript and Python repos (Rust came after):
 
 - One Go binary. Nothing else to install beyond the scanned repo's own
-  toolchain (`go`, `node` or `python3`) and, for `--metrics`, its own test
-  tools.
+  toolchain (`go`, `node`, `python3` or `cargo`) and, for `--metrics`, its
+  own test tools.
 - One self-contained HTML file per scan that works offline and can be sent
   to someone.
 - Drill-down by folder, one arrow per pair of boxes, and a card for every
@@ -48,13 +48,13 @@ TypeScript and Python repos:
 - Other agents can use it well: the page data is also written as plain
   JSON, and a skill teaches agents to run `umlv` and query that file.
 
-**Not in version 1:** mutation testing, proposals, Rust, live rescanning. See
+**Not in version 1:** mutation testing, proposals, live rescanning. See
 [Later](#later).
 
 ## Command line
 
 ```
-umlv [--metrics] [--lang go|typescript|python] [--no-open] [repo]
+umlv [--metrics] [--lang go|typescript|python|rust] [--no-open] [repo]
 ```
 
 `repo` defaults to the current directory. `--metrics` runs the repo's tests
@@ -205,7 +205,10 @@ longer has types, the page opens at the top with a one-line notice.
 **CRAP** (Change Risk Anti-Patterns) measures how risky a function is to
 change: `CC² × (1 − coverage)³ + CC`, where **CC** (cyclomatic complexity)
 is 1 plus one for every branch point: `if`, conditional expression, loop,
-`case`, `catch` or `except`, `&&`, `||`, `??`. A fully tested function
+`case`, `catch` or `except`, `&&`, `||`, `??`. In Rust that is each `if`,
+`while`, `for` and `loop`, each arm of a `match` after the first, the `else`
+of a `let ... else`, `&&`, `||`, and each `?`, which is the early return
+that Go writes as `if err != nil`. A fully tested function
 scores its CC; an untested complex one scores far higher.
 
 **Coverage** counts only what runs inside a function's body. A `def` line,
@@ -296,6 +299,10 @@ makes a language pluggable. The facts must carry:
     embeds one from there. The kind is a fact about an import, so it needs
     one: a type that fits an interface of a package its own never imports,
     as Go allows, shows that in the types view only.
+  - Rust says it outright: `impl Trait for Type` implements the trait, and
+    `trait A: B` inherits from `B`. The trait is found by the path written
+    there, or by the `use` that brought its name in; one that came in with
+    a `use a::*` is not found.
   - TypeScript reads `extends` and `implements` of names brought in by
     `import`, through `ns.Base`, brackets, `!` and casts. A name that a
     parameter, a type parameter, or a declaration in a function or namespace
@@ -349,7 +356,9 @@ makes a language pluggable. The facts must carry:
     is unknown or everything.
 - **Methods and object-literal methods** as functions, named `Type.method`
   or `object.method`. Everything inside a TypeScript namespace is named
-  behind it: `N.f`, and `A.B.f` for `namespace A.B`.
+  behind it: `N.f`, and `A.B.f` for `namespace A.B`. Rust names them as
+  Rust does: `Type::method`, a trait's own `Trait::method`, and `inner::f`
+  for a function in a `mod inner { }` written inside a file.
 - **Whether each function is exported**, so other modules can call it: in Go
   an exported name outside a main package, and for a method an exported type
   too; in TypeScript an `export`, a name in `export { }`, `export default`,
@@ -359,12 +368,51 @@ makes a language pluggable. The facts must carry:
   `export default` or an `export import` alias), or at the top of a script,
   a file with no import or export, whose namespaces are global. In Python,
   no leading underscore in any part of its name (`__dunder__` methods count
-  as public), and a listed name when the module has `__all__`.
+  as public), and a listed name when the module has `__all__`. In Rust, a
+  `pub` of any width but `pub(self)`, with every `mod { }` around it in the
+  file `pub` too; a method of a trait wherever its type is not private to
+  the file; a method of a type's own when both are `pub`; a method a
+  trait gives a body when the trait is `pub`; and a `#[tauri::command]`,
+  which the front end calls.
 - **Notes** for anything the scanner left out, such as Python scripts
   outside every package, or the functions of a TypeScript file whose code
   nests deeper than the scanner can follow, so the CLI can say so.
 
 Tests, vendored code and build output are skipped.
+
+**Rust** has no parser in its toolchain that a program can borrow, so the
+scanner brings a small one: a lexer that knows comments, strings and
+lifetimes, and a reader of declarations that matches brackets and looks no
+deeper than it must. It does not expand macros and does not check types.
+
+- `cargo metadata` names the packages and their targets, without looking at
+  dependencies, so it needs no network. Each library and program is read
+  from its root file, following `mod name;` to `name.rs` or `name/mod.rs`
+  as Rust does, and `#[path]` where one is given. Tests, benchmarks,
+  examples and build scripts are not targets it reads. A file no `mod`
+  reaches is not part of the build and is left out; a `mod` whose file is
+  missing gets a note.
+- A module is a file. `lib.rs` stands for its package and `mod.rs` for its
+  folder, and the folder the first target's root is in (usually `src`) is
+  dropped from the tree. A `mod name { }` inside a file is part of that
+  file.
+- An import is a path that leads to another file: in a `use`, or written
+  out in code (`crate::db::open()`, `#[derive(serde::Serialize)]`). A path
+  is followed from `crate`, `self`, `super`, a child module, a name a `use`
+  brought in, or a dependency in `Cargo.toml`, as far as it names modules;
+  the rest is something in the last one. A `use` can build on a name only
+  when the `use` that brings it in is written above it, and a name that
+  came in with a `use a::*` is not known. A `use` whose first name is none
+  of those is tried from the crate's root, as the 2015 edition reads it.
+  `mod name;` declares a module and is not an import of it. A dependency
+  that is another package of the workspace is an arrow to its files; any
+  other is a library, under the name `Cargo.toml` gives it. What only
+  tests or the build script depend on is no library of a module's.
+- Anything under `#[cfg(test)]`, and any `#[test]` or `#[bench]` function,
+  is left out, with its imports.
+- Code inside a macro call is read only as far as paths and branches go:
+  a function a macro defines is not seen. A function declared inside
+  another's body is counted as part of it.
 
 ### Coverage units: report reader to CRAP
 
@@ -448,6 +496,7 @@ report under the repo's own `.umlv/raw/`, in a folder named after it, so
 | Go | `go.mod` | a package | `go list` and `go/parser`, inside the binary | `go test -coverprofile` |
 | TypeScript, JavaScript | `tsconfig.json`, `package.json` | a file | TypeScript's own parser, through `node` | vitest or jest, istanbul JSON |
 | Python | `pyproject.toml`, `setup.py` | a file | Python's `ast`, through `python3` | `python3 -m pytest --cov`, coverage.py JSON |
+| Rust | `Cargo.toml` | a file | `cargo metadata` and a lexer of its own, inside the binary | `cargo llvm-cov --lcov` |
 
 The TypeScript and Python scanners are scripts carried inside the binary and
 piped into `node -` or `python3 -` on standard input, so nothing is written
@@ -532,7 +581,7 @@ would only be incomplete.
 
 | Situation | Behaviour |
 |---|---|
-| The repo's toolchain (`go`, `node`, `python3`) is missing | Stop; name the tool and how to install it |
+| The repo's toolchain (`go`, `node`, `python3`, `cargo`) is missing | Stop; name the tool and how to install it |
 | No language recognised | Stop; suggest `--lang` |
 | A scanner fails | Stop; show its error output |
 | A source `umlv` found by itself, other than the first, cannot be scanned | Leave it out with a note; the first source still makes a page, and no policy is written until a whole scan can fill it in. The first source, or one named by `--lang` or the policy, stops the run instead |
@@ -565,5 +614,4 @@ repo, once in colour and once in greyscale.
 |---|---|
 | Mutation testing (`--mutate`) | gremlins, mutmut, Stryker; adds the M lamp |
 | Proposals | Alternative groupings of folders, viewed as their own diagram; `model.js` keeps building the folder tree separate from viewing one level of it, so a proposal is just another tree |
-| Rust | A Rust scanner |
 | Live rescan | An optional small server, if refreshing proves annoying |

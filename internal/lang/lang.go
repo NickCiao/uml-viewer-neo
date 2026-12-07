@@ -162,13 +162,20 @@ func (s Source) Scan(repo string, alone bool) (facts.Scan, error) {
 }
 
 // filePlace is where a module's file really sits in the folder tree: its
-// path without the extension, or its folder for an index or __init__ file.
+// path without the extension, or its folder for a file that stands for one.
 func filePlace(file string) string {
-	place := strings.TrimSuffix(file, path.Ext(file))
-	if base := path.Base(place); base == "index" || base == "__init__" {
-		place = strings.TrimPrefix(path.Dir(place), ".")
+	if standsForFolder(file) {
+		return strings.TrimPrefix(path.Dir(file), ".")
 	}
-	return place
+	return strings.TrimSuffix(file, path.Ext(file))
+}
+
+// standsForFolder is whether a file is its folder's own module: an index
+// or __init__ file, or Rust's mod.rs.
+func standsForFolder(file string) bool {
+	base := path.Base(file)
+	stem := strings.TrimSuffix(base, path.Ext(base))
+	return stem == "index" || stem == "__init__" || base == "mod.rs"
 }
 
 // place puts the source's folder in front of everything in m that is a path
