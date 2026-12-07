@@ -31,13 +31,22 @@ type decl struct {
 	in *file
 }
 
-// goType is a type declared at the top level of a package.
+// goType is a type declared at the top level of a package. asked is what
+// it asks for as an interface, once that has been worked out.
 type goType struct {
 	name    string
 	spec    *ast.TypeSpec
 	in      *file
 	pkg     *pkg
 	methods []decl
+	asked   *asked
+}
+
+// asked is the methods an interface asks for, and whether they can be
+// known at all.
+type asked struct {
+	methods map[string]string
+	ok      bool
 }
 
 // pkg is a package's syntax: its types by name, and its functions that are
@@ -77,11 +86,12 @@ func importName(spec *ast.ImportSpec, path string, names map[string]string) stri
 
 // guessName is the usual name of the package at an import path: its last
 // part, or the one before a version ("example.com/kit/v2" is kit), without
-// a version of the gopkg.in kind ("yaml.v3" is yaml).
+// a version of the gopkg.in kind ("yaml.v3" is yaml). A path ends in a
+// version only from v2 on: "k8s.io/api/core/v1" is the package v1.
 func guessName(path string) string {
 	parts := strings.Split(path, "/")
 	last := parts[len(parts)-1]
-	if len(parts) > 1 && isVersion(last) {
+	if len(parts) > 1 && isVersion(last) && last != "v0" && last != "v1" {
 		last = parts[len(parts)-2]
 	}
 	if i := strings.LastIndex(last, "."); i > 0 && isVersion(last[i+1:]) {
@@ -457,8 +467,14 @@ func (s speller) built(e ast.Expr) string {
 }
 
 // signature spells a function type's parameters and results, one type for
-// each, whatever they are called and however they are grouped.
+// each, whatever they are called and however they are grouped. A method
+// with type parameters of its own is spelled like no interface's: it is
+// not the method an interface asks for.
 func (s speller) signature(ft *ast.FuncType) string {
+	generic := ""
+	if ft.TypeParams != nil {
+		generic = "[...]"
+	}
 	list := func(fields *ast.FieldList) string {
 		var out []string
 		for _, fld := range fieldsOf(fields) {
@@ -468,7 +484,7 @@ func (s speller) signature(ft *ast.FuncType) string {
 		}
 		return strings.Join(out, ",")
 	}
-	return "(" + list(ft.Params) + ")(" + list(ft.Results) + ")"
+	return generic + "(" + list(ft.Params) + ")(" + list(ft.Results) + ")"
 }
 
 func fieldsOf(list *ast.FieldList) []*ast.Field {
@@ -514,40 +530,121 @@ func (pr project) embedded(t *goType) []*goType {
 	return out
 }
 
+// memberName is a method's or a field's name as packages tell it apart: one
+// that is not exported is its own package's, and no other package's method
+// of the same spelling is it.
+func memberName(name string, p *pkg) string {
+	if ast.IsExported(name) {
+		return name
+	}
+	return p.path + "." + name
+}
+
 // methodSet is every method a type has, by name, each with its signature
 // spelled out: its own, and those the project types it embeds hand up to
-// it. A method of its own hides one handed up.
-func (pr project) methodSet(t *goType, seen map[*goType]bool) map[string]string {
-	if seen[t] {
-		return nil
-	}
-	seen[t] = true
-	if t.isInterface() {
-		asked, _ := pr.required(t, map[*goType]bool{})
-		return asked
-	}
-	out := map[string]string{}
-	for _, m := range t.methods {
-		out[m.fn.Name.Name] = speller{m.in, t.pkg, typeParams(m.fn)}.signature(m.fn.Type)
-	}
-	for _, e := range pr.embedded(t) {
-		for name, sig := range pr.methodSet(e, seen) {
-			if _, own := out[name]; !own {
-				out[name] = sig
+// it, picked as Go picks them. The shallowest of a name wins, and a name
+// met twice at one depth, or one a field has taken, is no method at all: a
+// field's signature is spelled "", which is no method's.
+func (pr project) methodSet(t *goType) map[string]string {
+	out, settled, seen := map[string]string{}, map[string]bool{}, map[*goType]bool{}
+	for level := map[*goType]int{t: 1}; len(level) > 0; level = pr.below(level, seen) {
+		found := map[string][]string{}
+		for at, ways := range level {
+			seen[at] = true
+			pr.members(at, ways, found)
+		}
+		for name, sigs := range found {
+			if !settled[name] && len(sigs) == 1 {
+				out[name] = sigs[0]
 			}
+			settled[name] = true
 		}
 	}
 	return out
+}
+
+// below is the project types embedded one level under those of level, each
+// with how many ways lead to it, two standing for any more. A type already
+// met higher up is not met again.
+func (pr project) below(level map[*goType]int, seen map[*goType]bool) map[*goType]int {
+	next := map[*goType]int{}
+	for at, ways := range level {
+		for _, e := range pr.embedded(at) {
+			if !seen[e] {
+				next[e] = min(next[e]+ways, 2)
+			}
+		}
+	}
+	return next
+}
+
+// members adds what a type answers to at its own depth, once for each way
+// that leads to it: every method with its signature spelled out, and every
+// field with none.
+func (pr project) members(t *goType, ways int, found map[string][]string) {
+	add := func(name, sig string) {
+		for n := ways; n > 0; n-- {
+			found[name] = append(found[name], sig)
+		}
+	}
+	asked, _ := pr.required(t, map[*goType]bool{})
+	for name, sig := range asked {
+		add(name, sig)
+	}
+	for _, m := range t.methods {
+		add(memberName(m.fn.Name.Name, t.pkg), speller{m.in, t.pkg, typeParams(m.fn)}.signature(m.fn.Type))
+	}
+	for _, name := range fieldNames(t) {
+		add(memberName(name, t.pkg), "")
+	}
+}
+
+// fieldNames is the names of a struct's fields. An embedded one goes by its
+// type's name.
+func fieldNames(t *goType) []string {
+	st, _ := t.spec.Type.(*ast.StructType)
+	if st == nil {
+		return nil
+	}
+	var out []string
+	for _, fld := range fieldsOf(st.Fields) {
+		for _, n := range fld.Names {
+			out = append(out, n.Name)
+		}
+		if len(fld.Names) == 0 {
+			out = append(out, embeddedName(fld.Type))
+		}
+	}
+	return out
+}
+
+func embeddedName(e ast.Expr) string {
+	if sel, ok := bare(e).(*ast.SelectorExpr); ok {
+		return sel.Sel.Name
+	}
+	return recvType(e)
 }
 
 // required is the methods an interface asks for, by name, each with its
 // signature spelled out. It is not ok when that cannot be read from the
 // project's own code: the interface takes type arguments, lists type
 // constraints, or embeds an interface from outside the project. The
-// built-in error is the one outsider it knows.
+// built-in error is the one outsider it knows. Each interface is worked
+// out once, however many embed it.
 func (pr project) required(t *goType, onPath map[*goType]bool) (map[string]string, bool) {
+	if onPath[t] {
+		return nil, false
+	}
+	if t.asked == nil {
+		methods, ok := pr.ask(t, onPath)
+		t.asked = &asked{methods, ok}
+	}
+	return t.asked.methods, t.asked.ok
+}
+
+func (pr project) ask(t *goType, onPath map[*goType]bool) (map[string]string, bool) {
 	spec, isInterface := t.spec.Type.(*ast.InterfaceType)
-	if !isInterface || t.spec.TypeParams != nil || onPath[t] {
+	if !isInterface || t.spec.TypeParams != nil {
 		return nil, false
 	}
 	onPath[t] = true
@@ -556,7 +653,7 @@ func (pr project) required(t *goType, onPath map[*goType]bool) (map[string]strin
 	for _, fld := range fieldsOf(spec.Methods) {
 		if ft, isMethod := fld.Type.(*ast.FuncType); isMethod {
 			for _, n := range fld.Names {
-				out[n.Name] = speller{t.in, t.pkg, nil}.signature(ft)
+				out[memberName(n.Name, t.pkg)] = speller{t.in, t.pkg, nil}.signature(ft)
 			}
 			continue
 		}
@@ -639,18 +736,24 @@ func (pr project) heirs(interfaces []*goType, all map[*goType]uses) {
 }
 
 // implementers marks each type that has every method an interface asks for.
+// Each interface is filed under one method it asks for, whichever, so that
+// a type is held only against the interfaces that ask for a method it has.
 func (pr project) implementers(interfaces, others []*goType, all map[*goType]uses) {
-	asked := map[*goType]map[string]string{}
+	asking := map[string][]*goType{}
 	for _, i := range interfaces {
-		if need, ok := pr.required(i, map[*goType]bool{}); ok && len(need) > 0 {
-			asked[i] = need
+		need, _ := pr.required(i, map[*goType]bool{})
+		for name := range need {
+			asking[name] = append(asking[name], i)
+			break
 		}
 	}
 	for _, t := range others {
-		have := pr.methodSet(t, map[*goType]bool{})
-		for i, need := range asked {
-			if covers(have, need) {
-				all[t][typeKey{i.pkg.path, i.name}] = facts.Implements
+		have := pr.methodSet(t)
+		for name := range have {
+			for _, i := range asking[name] {
+				if covers(have, i.asked.methods) {
+					all[t][typeKey{i.pkg.path, i.name}] = facts.Implements
+				}
 			}
 		}
 	}

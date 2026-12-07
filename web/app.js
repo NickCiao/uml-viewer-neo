@@ -36,7 +36,7 @@ export function onEscape(state, page) {
 export function restore(page, state) {
   if (state.types && moduleAt(page, state.folder)) return { state, notice: null };
   const gone = state.types
-    ? `${state.folder.join('/')} has no types in this scan; showing the top level.`
+    ? `${state.folder.join('/') || page.repo} has no types in this scan; showing the top level.`
     : `${state.folder.join('/')}/ no longer exists in this scan; showing the top level.`;
   if (!state.types && folderExists(page, state.folder)) return { state, notice: null };
   return { state: { ...state, folder: [], types: false, selected: null }, notice: gone };

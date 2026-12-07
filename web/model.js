@@ -137,7 +137,8 @@ export function typesAt(page, tree) {
       pool: null, worst: null, hidden: 0, part: p, uses: side(uses), usedBy: side(usedBy), ...size(label, detail),
     };
   });
-  return { folder: [...tree], types: true, module: mod, alsoFolder: folderExists(page, tree),
+  // The view goes by the name on the module's box: its folder's, whatever the package inside is called.
+  return { folder: [...tree], types: true, module: mod, name: tree[tree.length - 1] || mod.name, alsoFolder: folderExists(page, tree),
     boxes: list, libraries: [], arrows, counts, ...pageWide(page) };
 }
 

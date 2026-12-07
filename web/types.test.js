@@ -116,6 +116,13 @@ test('the trail ends at the module\'s types, and leads back to its folder only w
   assert.ok(driver.includes('<a data-folder="">zoo</a> <a data-folder="sql">sql/</a> <span class="here">driver types</span></nav>'));
   const ports = renderHeader(zoo, typesAt(zoo, ['ports']), null, on);
   assert.ok(ports.includes('<nav class="crumbs"><a data-folder="">zoo</a> <span class="here">ports types</span></nav>'));
+  // the view goes by the name on the module's box, its folder's, whatever the package inside is called
+  const cmd = { ...zoo, modules: zoo.modules.map((m) => (m.id === 'zoo/sql/driver' ? { ...m, name: 'main' } : m)) };
+  assert.ok(renderHeader(cmd, typesAt(cmd, ['sql', 'driver']), null, on).includes('<span class="here">driver types</span>'));
+  assert.ok(renderCard(cmd, typesAt(cmd, ['sql', 'driver']), 'Conn').includes('<p class="stats">Type in driver</p>'));
+  // a module at the top of the repo has no folder to go by, and goes by its own name
+  const flat = { ...zoo, modules: zoo.modules.map((m) => (m.id === 'zoo/ports' ? { ...m, tree: [] } : m)) };
+  assert.ok(renderHeader(flat, typesAt(flat, []), null, on).includes('<nav class="crumbs"><a data-folder="">zoo</a> <span class="here">ports types</span></nav>'));
   // an arrow here is a use, not an import, and what is outside is outside the module
   assert.ok(ports.includes('<span>→ uses</span>') && ports.includes('+n outside this module</span>'));
   assert.ok(ports.includes('inherits or implements'));
@@ -183,4 +190,6 @@ test('a link to the types of a module that has none any more opens the top with 
   // a folder that exists is no place for types unless a module sits exactly there
   assert.equal(restore({ ...zoo, modules: zoo.modules.filter((m) => m.id !== 'zoo/sql') }, { folder: ['sql'], types: true, selected: null, arrows: true }).notice,
     'sql has no types in this scan; showing the top level.');
+  // a link that asks for types and names no module
+  assert.equal(restore(zoo, { folder: [], types: true, selected: null, arrows: true }).notice, 'zoo has no types in this scan; showing the top level.');
 });

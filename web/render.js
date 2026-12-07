@@ -144,7 +144,7 @@ export function renderHeader(page, view, notice, ui) {
   const folders = view.types && !view.alsoFolder ? view.folder.slice(0, -1) : view.folder;
   const crumbs = [`<a data-folder="">${esc(page.repo)}</a>`].concat(folders.map((seg, i) =>
     `<a data-folder="${esc(view.folder.slice(0, i + 1).join('/'))}">${esc(seg)}/</a>`),
-  view.types ? [`<span class="here">${esc(view.module.name)} types</span>`] : []).join(' ');
+  view.types ? [`<span class="here">${esc(view.name)} types</span>`] : []).join(' ');
   const c = view.counts;
   const legend = page.coverageAt
     ? [['red', 'high'], ['amber', 'medium'], ['green', 'low'], ['unlit', 'not measured']]
@@ -174,7 +174,7 @@ export function renderCard(page, view, key) {
   if (!b) return '';
   const m = b.moduleId ? page.modules.find((x) => x.id === b.moduleId) : null;
   let html = `<h2><span class="lamp-dot lamp-${b.grade}"></span>${esc(b.name)}${holds(b) ? '/' : ''}</h2>`;
-  if (b.kind === 'type') html += typeSection(page, view.module, b.part);
+  if (b.kind === 'type') html += typeSection(page, view.name, b.part);
   if (m) html += moduleSection(page, m, b.kind === 'both' ? 'This module' : 'Grade');
   if (b.types) html += `<p>${b.types} type${b.types === 1 ? '' : 's'}</p><button data-types="${esc(b.key)}">Open</button>`;
   if (holds(b)) html += folderSection(page, b);
@@ -185,9 +185,9 @@ const link = (page, path, line) => esc(page.editorPrefix + encodeURI(path) + (li
 
 // A type's card, or the card of a module's other functions: what it is,
 // where it is declared, and its methods graded as a module's functions are.
-function typeSection(page, mod, part) {
-  const what = part.funcs ? `The functions of ${esc(mod.name)} that are no type's methods`
-    : `${part.interface ? 'Interface' : 'Type'} in ${esc(mod.name)}`;
+function typeSection(page, name, part) {
+  const what = part.funcs ? `The functions of ${esc(name)} that are no type's methods`
+    : `${part.interface ? 'Interface' : 'Type'} in ${esc(name)}`;
   const where = part.funcs ? '' : `<a class="path" href="${link(page, part.file, part.line)}">${esc(part.file)}:${part.line}</a>`;
   return where + `<p class="stats">${what}</p>` + gradeSection(page, part, 'Grade');
 }

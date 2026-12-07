@@ -321,9 +321,10 @@ makes a language pluggable. The facts must carry:
 - **A module's types,** from Go: every type a package declares outside its
   functions, with whether it is an interface, where it is declared, and the
   project types it names in its declaration and in its methods. The
-  package's other functions report the types they name the same way. All of
-  it is read from the syntax alone, so a scan stays as fast as it was and
-  needs no build that works.
+  package's other functions report the types they name the same way; what
+  a package-level variable or constant names is not read. All of it is read
+  from the syntax alone, so a scan needs no build that works and takes
+  little longer than it did.
   - A bare name is the package's own type unless the function it stands in
     declares that name itself, anywhere in it: a parameter, a variable, a
     type parameter. `alias.Name` is a type of the package the file imports
@@ -331,10 +332,16 @@ makes a language pluggable. The facts must carry:
   - A type implements an interface of the project when it has a method for
     each one the interface asks for, with the same parameter and result
     types as they are spelled, read through each file's own import names.
-    Methods promoted from an embedded struct count, and so do those an
-    interface gets from the ones it embeds. Pointer and value receivers are
-    not told apart. Two spellings of one type, through an alias say, count
-    as two types: without type-checking they cannot be matched.
+    Methods promoted from an embedded struct count where Go would pick
+    them: the shallowest of a name wins, and a name met twice at one depth,
+    or one a field has taken, is nobody's. So do the methods an interface
+    gets from the ones it embeds. Only the project's own types are looked
+    into: what a struct gets from an outside type it embeds
+    (`bytes.Buffer`) is not seen. A method that is not exported matches
+    only in its own package, and one with type parameters of its own
+    matches nothing. Pointer and value receivers are not told apart. Two
+    spellings of one type, through an alias say, count as two types:
+    without type-checking they cannot be matched.
   - Embedding a struct is a plain use. An interface that embeds another
     inherits from it. An empty interface, a generic one, a constraint
     (`~int | ~string`) and one that embeds an interface from outside the
