@@ -1,6 +1,7 @@
 package golang
 
 import (
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -493,10 +494,135 @@ import (
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("names = %v", got)
 	}
-	for path, name := range map[string]string{"v2": "v2", "example.com/v": "v", "example.com/vault": "vault", "a/b.c": "b.c"} {
+	// a path ends in a version only from v2 on: the packages of an API are often called v1
+	for path, name := range map[string]string{"v2": "v2", "example.com/v": "v", "example.com/vault": "vault", "a/b.c": "b.c",
+		"k8s.io/api/core/v1": "v1", "example.com/api/v0": "v0", "example.com/kit/v10": "kit", "gopkg.in/check.v1": "check"} {
 		if got := guessName(path); got != name {
 			t.Errorf("guessName(%q) = %q, want %q", path, got, name)
 		}
+	}
+}
+
+func TestAPromotedMethodCountsOnlyWhereGoWouldPickIt(t *testing.T) {
+	mods := scanFiles(t, map[string]string{
+		"pick/pick.go": `package pick
+
+type Stringer interface{ String() string }
+type IntM interface{ M(int) }
+type PlainM interface{ M() }
+type Closer interface{ Close() error }
+type Mider interface{ Mid() }
+
+type S1 struct{}
+func (S1) String() string { return "" }
+type S2 struct{}
+func (S2) String() string { return "" }
+type Amb struct { S1; S2 }
+
+type Core struct{}
+func (Core) String() string { return "" }
+type Left struct{ Core }
+type Right struct{ Core }
+type Both struct { Left; Right }
+type Deep struct{ Both }
+type Own struct { Left; Right }
+func (Own) String() string { return "" }
+type Again struct { Core; Left }
+
+type E struct{}
+func (E) M(int) {}
+type C struct{ E }
+type B struct{}
+func (B) M() {}
+type D struct { C; B }
+
+type Base struct{}
+func (Base) Close() error { return nil }
+type F struct { Base; Close int }
+
+type Inner struct{}
+func (Inner) Mid() {}
+type Mid struct{ Inner }
+type Outer struct{ Mid }
+type Far struct{ *other.Mid; Inner }
+`,
+	})
+	want := map[string][]string{
+		// two of a name at one depth are nobody's, and so is one method reached two ways
+		"Amb":  {"pick.S1", "pick.S2"},
+		"Both": {"pick.Left", "pick.Right"},
+		"Deep": {"pick.Both"},
+		// a method of the type's own settles it; a type met higher up is not met again below
+		"Own":   {"pick.Left", "pick.Right", "pick.Stringer implements"},
+		"Again": {"pick.Core", "pick.Left", "pick.Stringer implements"},
+		"Left":  {"pick.Core", "pick.Stringer implements"},
+		// the shallowest of a name wins, whatever is deeper
+		"C": {"pick.E", "pick.IntM implements"},
+		"D": {"pick.B", "pick.C", "pick.PlainM implements"},
+		// a field takes its name, and an embedded one goes by its type's
+		"F":     {"pick.Base"},
+		"Mid":   {"pick.Inner", "pick.Mider implements"},
+		"Outer": {"pick.Mid"},
+		"Far":   {"pick.Inner"},
+	}
+	for name, uses := range want {
+		if got := short(typeOf(t, mods["pick"], name).Uses); !reflect.DeepEqual(got, uses) {
+			t.Errorf("%s uses %v, want %v", name, got, uses)
+		}
+	}
+}
+
+func TestAMethodThatIsNotExportedIsItsOwnPackagesAlone(t *testing.T) {
+	mods := scanFiles(t, map[string]string{
+		"seal/seal.go": "package seal\n\ntype Sealed interface {\n\thidden()\n\tPub()\n}\n\ntype Mine struct{}\n\n" +
+			"func (Mine) hidden() {}\n\nfunc (Mine) Pub() {}\n\ntype Shut struct {\n\tMine\n\thidden int\n}\n",
+		// spelled the same in another package it is another method; handed up from seal's own type it is seal's
+		"out/out.go": "package out\n\nimport \"example.com/zoo/seal\"\n\ntype Theirs struct{}\n\nfunc (Theirs) hidden() {}\n\n" +
+			"func (Theirs) Pub() {}\n\ntype Wrap struct{ seal.Mine }\n\ntype Wider interface {\n\tseal.Sealed\n\tMore()\n}\n\n" +
+			"type Most struct{ seal.Mine }\n\nfunc (Most) More() {}\n\ntype Field struct {\n\tseal.Mine\n\thidden int\n}\n",
+		// a method with type parameters of its own is not the method an interface asks for
+		"gen/gen.go": "package gen\n\ntype Doer interface{ Do() error }\n\ntype G struct{}\n\nfunc (G) Do[T any]() error { return nil }\n\n" +
+			"type Plain struct{}\n\nfunc (Plain) Do() error { return nil }\n",
+	})
+	want := map[string][]string{
+		"seal.Mine":  {"seal.Sealed implements"},
+		"seal.Shut":  {"seal.Mine"},
+		"out.Theirs": {},
+		"out.Wrap":   {"seal.Mine", "seal.Sealed implements"},
+		"out.Most":   {"out.Wider implements", "seal.Mine", "seal.Sealed implements"},
+		// a field of seal's own takes the name; a field of out's is no member of seal's, and takes nothing
+		"out.Field": {"seal.Mine", "seal.Sealed implements"},
+		"gen.G":     {},
+		"gen.Plain": {"gen.Doer implements"},
+	}
+	for name, uses := range want {
+		pkg, ty, _ := strings.Cut(name, ".")
+		if got := short(typeOf(t, mods[pkg], ty).Uses); !reflect.DeepEqual(got, uses) {
+			t.Errorf("%s uses %v, want %v", name, got, uses)
+		}
+	}
+}
+
+// A lattice of types, each embedding the two below it, is 2^40 paths deep:
+// an interface has to be worked out once, and a struct met once at a depth
+// however many ways lead to it.
+func TestATypeManyEmbedIsWorkedOutOnce(t *testing.T) {
+	src := "package lat\n\ntype A0 interface{ Name() string }\n\ntype B0 interface{ Name() string }\n\n" +
+		"type C0 struct{}\n\nfunc (C0) Name() string { return \"\" }\n\ntype D0 struct{}\n\n"
+	for i := 1; i <= 40; i++ {
+		src += fmt.Sprintf("type A%d interface {\n\tA%d\n\tB%d\n}\n\ntype B%d interface {\n\tA%d\n\tB%d\n}\n\n", i, i-1, i-1, i, i-1, i-1)
+		src += fmt.Sprintf("type C%d struct {\n\tC%d\n\tD%d\n}\n\ntype D%d struct {\n\tC%d\n\tD%d\n}\n\n", i, i-1, i-1, i, i-1, i-1)
+	}
+	mods := scanFiles(t, map[string]string{"lat/lat.go": src})
+	if got := short(typeOf(t, mods["lat"], "C0").Uses); len(got) != 82 || got[0] != "lat.A0 implements" {
+		t.Errorf("C0 uses %v", got)
+	}
+	// one way down to C0 is its method handed up; from two on it is nobody's
+	if got := short(typeOf(t, mods["lat"], "C1").Uses); len(got) != 84 || got[0] != "lat.A0 implements" {
+		t.Errorf("C1 uses %v", got)
+	}
+	if got := short(typeOf(t, mods["lat"], "C40").Uses); !reflect.DeepEqual(got, []string{"lat.C39", "lat.D39"}) {
+		t.Errorf("C40 uses %v", got)
 	}
 }
 
@@ -512,7 +638,8 @@ func TestAnEmbeddingThatGoesInACircleEnds(t *testing.T) {
 	if got := short(typeOf(t, loop, "A").Uses); !reflect.DeepEqual(got, []string{"loop.B inherits"}) {
 		t.Errorf("A uses %v", got)
 	}
-	// an interface reached twice is asked for once, not taken for a circle
+	// an interface reached twice is asked for once, not taken for a circle;
+	// what it hands up to a struct that embeds it comes with it
 	if got := short(typeOf(t, loop, "S").Uses); !reflect.DeepEqual(got, []string{"loop.Diamond implements", "loop.Left implements",
 		"loop.Right implements", "loop.T", "loop.Top implements"}) {
 		t.Errorf("S uses %v", got)

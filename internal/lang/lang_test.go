@@ -139,7 +139,8 @@ func found() facts.Scan {
 			{ID: "example.com/m", Path: "", Name: "m", Dir: ""},
 			{ID: "example.com/m/cart", Path: "cart", Name: "cart", Dir: "cart",
 				Imports:   []facts.Import{{To: "example.com/m", Project: true}},
-				Functions: []facts.Function{{Name: "Add", File: "cart/cart.go", Start: 9}}},
+				Functions: []facts.Function{{Name: "Add", File: "cart/cart.go", Start: 9}},
+				Types:     []facts.Type{{Name: "Cart", File: "cart/cart.go", Line: 3}}},
 		}}
 }
 
@@ -178,7 +179,8 @@ func TestScanPlacesASubFolderSourceInTheRepo(t *testing.T) {
 		t.Fatalf("root = %+v", root)
 	}
 	if cart.ID != "example.com/m/cart" || cart.Dir != "backend/cart" || cart.Path != "backend/cart" ||
-		cart.Imports[0].To != "example.com/m" || cart.Functions[0].File != "backend/cart/cart.go" || cart.Lang != "go" {
+		cart.Imports[0].To != "example.com/m" || cart.Functions[0].File != "backend/cart/cart.go" ||
+		cart.Types[0].File != "backend/cart/cart.go" || cart.Lang != "go" {
 		t.Fatalf("cart = %+v", cart)
 	}
 }

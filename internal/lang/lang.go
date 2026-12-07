@@ -184,6 +184,9 @@ func (s Source) place(m *facts.Module) {
 	for i := range m.Functions {
 		m.Functions[i].File = in(m.Functions[i].File)
 	}
+	for i := range m.Types {
+		m.Types[i].File = in(m.Types[i].File)
+	}
 	if !s.Lang.FileIDs {
 		return
 	}
@@ -281,21 +284,26 @@ func tellApart(s *facts.Scan, src Source, ids map[string]int, merged []facts.Mod
 		return 0
 	}
 	for i := range s.Modules {
-		m := &s.Modules[i]
-		if to, ok := renamed[m.ID]; ok {
-			m.ID = to
-		}
-		for j := range m.Imports {
-			if to, ok := renamed[m.Imports[j].To]; ok && m.Imports[j].Project {
-				m.Imports[j].To = to
-			}
-		}
-		rename(m.FuncUses, renamed)
-		for _, t := range m.Types {
-			rename(t.Uses, renamed)
-		}
+		renameIn(&s.Modules[i], renamed)
 	}
 	return len(renamed)
+}
+
+// renameIn gives m its new ID when it has one, and points what it imports
+// and what its types and functions use at the new IDs of the others.
+func renameIn(m *facts.Module, renamed map[string]string) {
+	if to, ok := renamed[m.ID]; ok {
+		m.ID = to
+	}
+	for j := range m.Imports {
+		if to, ok := renamed[m.Imports[j].To]; ok && m.Imports[j].Project {
+			m.Imports[j].To = to
+		}
+	}
+	rename(m.FuncUses, renamed)
+	for _, t := range m.Types {
+		rename(t.Uses, renamed)
+	}
 }
 
 // rename points the uses of a renamed module's types at its new ID.

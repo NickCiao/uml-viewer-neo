@@ -137,10 +137,10 @@ func types(m facts.Module, fns []facts.PageFunction, measured bool, declared map
 		pt.Grade, pt.Stats = pooled(methods[t.Name], measured)
 		out = append(out, pt)
 	}
-	if len(others) == 0 {
+	funcs := &facts.PageFuncs{Uses: onPage(m.FuncUses, declared)}
+	if len(others) == 0 && len(funcs.Uses) == 0 {
 		return out, nil
 	}
-	funcs := &facts.PageFuncs{Uses: onPage(m.FuncUses, declared)}
 	funcs.Grade, funcs.Stats = pooled(others, measured)
 	return out, funcs
 }

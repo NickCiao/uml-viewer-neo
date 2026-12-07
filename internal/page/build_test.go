@@ -163,6 +163,10 @@ func typed() (facts.Scan, facts.Scores) {
 				{Name: "Tag", File: "store/store.go", Line: 30}},
 			FuncUses: []facts.TypeRef{{Module: "zoo/store", Type: "Item"}, {Module: "zoo/gone", Type: "Old"}}},
 		{ID: "zoo/plain", Path: "plain", Name: "plain", Dir: "plain", Lang: "go", Functions: []facts.Function{fn("Run")}},
+		{ID: "zoo/asm", Path: "asm", Name: "asm", Dir: "asm", Lang: "go", Types: []facts.Type{{Name: "Reg", File: "asm/asm.go", Line: 3}},
+			FuncUses: []facts.TypeRef{{Module: "zoo/asm", Type: "Reg"}, {Module: "zoo/gone", Type: "Old"}}},
+		{ID: "zoo/tools", Path: "tools", Name: "tools", Dir: "tools", Lang: "go", Functions: []facts.Function{fn("Run")},
+			Types: []facts.Type{{Name: "Kit", File: "tools/tools.go", Line: 3}}},
 	}}
 	scores := facts.Scores{
 		"zoo/money": {Grade: facts.Green},
@@ -208,6 +212,15 @@ func TestBuildLeavesTypesUnlitUntilTheModuleIsMeasuredAndGivesNoneToAModuleWitho
 	}
 	if plain := find(p, "zoo/plain"); plain.Types != nil || plain.Funcs != nil {
 		t.Fatalf("plain = %+v", plain)
+	}
+	// functions that name no type are a box all the same
+	if tools := find(p, "zoo/tools"); tools.Funcs == nil || tools.Funcs.Uses != nil {
+		t.Fatalf("tools funcs = %+v", tools.Funcs)
+	}
+	// functions written elsewhere (in assembly, say) have nothing to measure, but what they name still shows
+	asm := find(p, "zoo/asm")
+	if want := (&facts.PageFuncs{Grade: facts.Unlit, Uses: []facts.TypeRef{{Module: "zoo/asm", Type: "Reg"}}}); !reflect.DeepEqual(asm.Funcs, want) {
+		t.Fatalf("asm funcs = %+v", asm.Funcs)
 	}
 	store := find(Build(scan, facts.Scores{}, Options{}), "zoo/store")
 	for _, ty := range store.Types {
