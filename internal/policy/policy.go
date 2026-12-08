@@ -199,6 +199,22 @@ func (p *Policy) check() error {
 	if p.Editor != "vscode" && p.Editor != "cursor" {
 		return fmt.Errorf("editor must be \"vscode\" or \"cursor\", not %q", p.Editor)
 	}
+	if err := p.checkSources(); err != nil {
+		return err
+	}
+	if !local(p.Coverage.Report) {
+		return errReport
+	}
+	p.Levels = filled(p.Levels)
+	if twice := repeated(p.Levels); twice != "" {
+		return fmt.Errorf("levels names %q in two levels; a folder or module belongs to one", twice)
+	}
+	return nil
+}
+
+// checkSources tidies each source and rejects one umlv cannot use, or one
+// listed twice.
+func (p *Policy) checkSources() error {
 	listed := map[[2]string]bool{}
 	for i := range p.Sources {
 		src := &p.Sources[i]
@@ -212,13 +228,6 @@ func (p *Policy) check() error {
 		if !local(src.Report) {
 			return errReport
 		}
-	}
-	if !local(p.Coverage.Report) {
-		return errReport
-	}
-	p.Levels = filled(p.Levels)
-	if twice := repeated(p.Levels); twice != "" {
-		return fmt.Errorf("levels names %q in two levels; a folder or module belongs to one", twice)
 	}
 	return nil
 }
@@ -263,20 +272,7 @@ func (p Policy) OmitFrom(scan facts.Scan) facts.Scan {
 	if len(list) == 0 {
 		return scan
 	}
-	drop := make([]bool, len(scan.Modules))
-	var unmatched []string
-	for _, e := range list {
-		path, _ := reading(scan.Modules, e)
-		found := false
-		for i, m := range scan.Modules {
-			if within(path(m), e.path) {
-				drop[i], found = true, true
-			}
-		}
-		if !found {
-			unmatched = append(unmatched, fmt.Sprintf("Nothing matches %q under omit in %s.", e.raw, File))
-		}
-	}
+	drop, unmatched := omitted(scan.Modules, list)
 	kept := []facts.Module{}
 	for i, m := range scan.Modules {
 		if !drop[i] {
@@ -289,6 +285,25 @@ func (p Policy) OmitFrom(scan facts.Scan) facts.Scan {
 	}
 	scan.Modules, scan.Notes = kept, append(notes, unmatched...)
 	return scan
+}
+
+// omitted marks the modules the omit list's entries name, with a note for
+// each entry that names none.
+func omitted(modules []facts.Module, list []entry) (drop []bool, unmatched []string) {
+	drop = make([]bool, len(modules))
+	for _, e := range list {
+		path, _ := reading(modules, e)
+		found := false
+		for i, m := range modules {
+			if within(path(m), e.path) {
+				drop[i], found = true, true
+			}
+		}
+		if !found {
+			unmatched = append(unmatched, fmt.Sprintf("Nothing matches %q under omit in %s.", e.raw, File))
+		}
+	}
+	return drop, unmatched
 }
 
 // cover is one name in the levels and the modules it covers, by their index
@@ -321,24 +336,9 @@ func (c cover) closer(d cover) bool {
 // that matched nothing, and one saying how many modules no level covers.
 func (p Policy) Ranked(scan facts.Scan) (facts.Scan, map[string]int, error) {
 	covers, notes := p.covers(scan)
-	over := make([][]cover, len(scan.Modules))
-	for _, c := range covers {
-		for _, i := range c.modules {
-			over[i] = append(over[i], c)
-		}
-	}
-	ranks := map[string]int{}
-	var unranked []string
-	for i, m := range scan.Modules {
-		if len(over[i]) == 0 {
-			unranked = append(unranked, m.Place())
-			continue
-		}
-		win, err := closest(over[i], m)
-		if err != nil {
-			return scan, nil, err
-		}
-		ranks[m.ID] = win.level
+	ranks, unranked, err := rankEach(scan.Modules, covers)
+	if err != nil {
+		return scan, nil, err
 	}
 	if len(covers) > 0 && len(unranked) > 0 {
 		notes = append(notes, fmt.Sprintf("Levels in %s cover %d of %d modules; imports to or from the rest are not checked: %s.",
@@ -348,6 +348,30 @@ func (p Policy) Ranked(scan facts.Scan) (facts.Scan, map[string]int, error) {
 		scan.Notes = append(append([]string{}, scan.Notes...), notes...)
 	}
 	return scan, ranks, nil
+}
+
+// rankEach gives each module the level of the cover closest to it, by module
+// ID, and lists the places of the modules no cover reaches.
+func rankEach(modules []facts.Module, covers []cover) (ranks map[string]int, unranked []string, err error) {
+	over := make([][]cover, len(modules))
+	for _, c := range covers {
+		for _, i := range c.modules {
+			over[i] = append(over[i], c)
+		}
+	}
+	ranks = map[string]int{}
+	for i, m := range modules {
+		if len(over[i]) == 0 {
+			unranked = append(unranked, m.Place())
+			continue
+		}
+		win, err := closest(over[i], m)
+		if err != nil {
+			return nil, nil, err
+		}
+		ranks[m.ID] = win.level
+	}
+	return ranks, unranked, nil
 }
 
 // covers resolves every name in the levels to the modules it covers, with a

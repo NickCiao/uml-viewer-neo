@@ -540,13 +540,20 @@ func (r *reading) declaration(it item, lv *level, prefix string, open bool) {
 		return
 	}
 	lv.uses = append(lv.uses, r.paths(it.from, it.hi)...)
-	switch {
-	case it.body < 0:
-	case it.kw == "fn":
+	if it.body >= 0 {
+		r.body(it, lv, prefix, open)
+	}
+}
+
+// body reads what an item says with its body: a function, or the methods
+// of an impl or a trait.
+func (r *reading) body(it item, lv *level, prefix string, open bool) {
+	switch it.kw {
+	case "fn":
 		r.function(it, prefix, open && (it.pub || it.command))
-	case it.kw == "impl":
+	case "impl":
 		r.impl(it, lv, prefix, open)
-	case it.kw == "trait":
+	case "trait":
 		lv.uses = append(lv.uses, r.supertraits(it.at+2, it.body)...)
 		r.methods(it, prefix+it.name+"::", func(item) bool { return open && it.pub })
 	}
