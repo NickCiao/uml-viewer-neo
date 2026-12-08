@@ -201,10 +201,31 @@ func TestScanBesideOtherSourcesPutsEachFileWhereItReallyIs(t *testing.T) {
 		t.Fatalf("index = %+v, app = %+v", index, app)
 	}
 	for file, want := range map[string]string{"a/b.py": "a/b", "a/__init__.py": "a", "__init__.py": "", "index.ts": "", "x/index.d.ts": "x/index.d", "noext": "noext",
-		"src/db/mod.rs": "src/db", "mod.rs": "", "src/mod.ts": "src/mod", "src/lib.rs": "src/lib"} {
+		"src/db/mod.rs": "src/db", "mod.rs": "", "src/mod.ts": "src/mod", "src/lib.rs": "src/lib", "src/index.rs": "src/index", "__init__.rs": "__init__"} {
 		if got := filePlace(file); got != want {
 			t.Errorf("filePlace(%q) = %q, want %q", file, got, want)
 		}
+	}
+}
+
+func TestScanTellsApartTheFunctionsOfAModuleThatShareAName(t *testing.T) {
+	l := Language{Name: "go", Scan: func(string) (facts.Scan, error) {
+		return facts.Scan{Modules: []facts.Module{
+			{ID: "m", Dir: "", Functions: []facts.Function{{Name: "init", File: "a.go", Start: 3}, {Name: "Run", File: "a.go", Start: 9},
+				{Name: "init", File: "sub/b.go", Start: 3}, {Name: "init", File: "a.go", Start: 20}}},
+			{ID: "m/other", Dir: "other", Functions: []facts.Function{{Name: "init", File: "other/a.go", Start: 3}}},
+		}}, nil
+	}}
+	got, _ := Source{Lang: l, Root: "svc"}.Scan("/repo", true)
+	var names []string
+	for _, m := range got.Modules {
+		for _, f := range m.Functions {
+			names = append(names, f.Name)
+		}
+	}
+	// only a name its own module has twice is added to, and a module elsewhere has its own names
+	if want := []string{"init (a.go:3)", "Run", "init (b.go:3)", "init (a.go:20)", "init"}; !reflect.DeepEqual(names, want) {
+		t.Fatalf("names = %q", names)
 	}
 }
 

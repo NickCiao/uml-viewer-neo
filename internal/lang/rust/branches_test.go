@@ -31,14 +31,17 @@ func TestEachDecisionAddsOneToAFunctionsComplexity(t *testing.T) {
 		"let v = match x { A => 1, B => 2 }; select! { a => 1, b => 2 }": 2,
 		"if let Foo { a } = match x { A => 1, B => 2 } { a } else { 0 }": 3,
 		// && and || between two values, but not a closure's bars or two references
-		"a && b || c":                           3,
-		"f(a) && g[b] || h? && 1 == 2":          5,
-		"let f = || 1; let g = move || 2;":      1,
-		"xs.iter().map(|x| x + 1).any(|&&x| x)": 1,
-		"let r: &&str = &&s; for x in &&xs {}":  2,
-		"spawn(|| { a || b })":                  2,
-		"return || x":                           1,
-		"match x { A => || 1, _ => || 2 }":      2,
+		"a && b || c":                             3,
+		"f(a) && g[b] || h? && 1 == 2":            5,
+		"let f = || 1; let g = move || 2;":        1,
+		"xs.iter().map(|x| x + 1).any(|&&x| x)":   1,
+		"let r: &&str = &&s; for x in &&xs {}":    2,
+		"spawn(|| { a || b })":                    2,
+		"return || x":                             1,
+		"call(&mut || a, async || b)":             1,
+		"for &&x in xs { } if &&a == b { }":       3,
+		"while &&a == b { } match &&x { v => v }": 2,
+		"match x { A => || 1, _ => || 2 }":        2,
 		// ? leaves early; ?Sized is a bound
 		"let a = f()?; g(a)?.h()?":      4,
 		"fn inner<T: ?Sized>(t: &T) {}": 1,
@@ -82,12 +85,14 @@ func TestCodeThatDoesNotCompileStillScans(t *testing.T) {
 		"#[", "#", "fn f(", "fn f() -> ", "} fn g() {}", "'", "\"", "r#\"", "b'", "/*", "use ::;", "use a as;", "impl<", "trait T<",
 		"#[path =] mod a;", "#[path = 5] mod a;", "pub", "pub(crate)", "extern", "extern \"C\"", "unsafe", "match", "fn f() { match }",
 		"fn f() { let } ", "fn f() { else }", "#[cfg(test)]", "#![cfg(test)] fn real() {}", "\x00\xff\xfe", "fn f() { a::<", "::", "a::",
+		"#!", "#![", "#[cfg(", "#[cfg(all(", "#[cfg_attr(", "#[cfg_attr(a, path", "#[cfg_attr(a, path =", "a!", "a! {", "a::! { }", "if", "else {",
+		"fn f() -> A<{", "impl A<", "] ] ) ( ( [ }", "= #[cfg_attr(x, y)] mod a;",
 	} {
 		r := read("f.rs", src)
 		_ = r.top
 	}
 	// an attribute about the file is not about the item after it
-	if fns := functionsOf("#![cfg(test)] fn real() {}"); fns["real"].CC != 1 {
+	if fns := functionsOf("#![allow(test)] fn real() {}"); fns["real"].CC != 1 {
 		t.Errorf("functions = %v", fns)
 	}
 	// an item after a stray closing brace is still read

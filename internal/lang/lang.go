@@ -148,6 +148,7 @@ func (s Source) Scan(repo string, alone bool) (facts.Scan, error) {
 	for i := range scan.Modules {
 		m := &scan.Modules[i]
 		m.Lang = s.Lang.Name
+		nameApart(m.Functions)
 		if !alone && m.File != "" {
 			m.Path = filePlace(m.File)
 		}
@@ -170,12 +171,30 @@ func filePlace(file string) string {
 	return strings.TrimSuffix(file, path.Ext(file))
 }
 
-// standsForFolder is whether a file is its folder's own module: an index
-// or __init__ file, or Rust's mod.rs.
+// standsForFolder is whether a file is its folder's own module: Rust's
+// mod.rs, or another language's index or __init__ file.
 func standsForFolder(file string) bool {
 	base := path.Base(file)
 	stem := strings.TrimSuffix(base, path.Ext(base))
-	return stem == "index" || stem == "__init__" || base == "mod.rs"
+	if path.Ext(base) == ".rs" {
+		return stem == "mod"
+	}
+	return stem == "index" || stem == "__init__"
+}
+
+// nameApart tells the functions of one module that share a name apart, by
+// where each starts: Go's init, or a Rust function written once for each
+// system. A function's scores are kept under its name.
+func nameApart(fns []facts.Function) {
+	shared := map[string]int{}
+	for _, f := range fns {
+		shared[f.Name]++
+	}
+	for i, f := range fns {
+		if shared[f.Name] > 1 {
+			fns[i].Name = fmt.Sprintf("%s (%s:%d)", f.Name, path.Base(f.File), f.Start)
+		}
+	}
 }
 
 // place puts the source's folder in front of everything in m that is a path

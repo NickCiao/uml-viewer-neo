@@ -29,19 +29,20 @@ type crate struct {
 }
 
 // node is one module in a crate's tree: a file, or a `mod name { }` inside
-// one. dir is the folder its child modules' files are looked for in. scope
-// is the names its `use`s bring in, each with the module it is or is
-// declared in, and whole says which of those names are modules themselves.
+// one. dir is the folder its child modules' files are looked for in. all
+// are its child modules and kids the one a name leads to: two can share a
+// name, each under a cfg of its own. scope is what each name its `use`s
+// bring in leads to.
 type node struct {
 	name   string
 	lv     *level
 	file   *reading
 	parent *node
 	kids   map[string]*node
+	all    []*node
 	crate  *crate
 	dir    string
-	scope  map[string]*node
-	whole  map[string]bool
+	scope  map[string]place
 }
 
 // project is everything one scan reads. found is what each file imports,
@@ -62,42 +63,62 @@ type project struct {
 func (p *project) grow(n *node, above map[*reading]bool) {
 	n.kids = map[string]*node{}
 	for _, inner := range n.lv.inline {
-		kid := &node{name: inner.name, lv: inner, file: n.file, parent: n, crate: n.crate, dir: filepath.Join(n.dir, inner.name)}
-		n.kids[kid.name] = kid
-		p.grow(kid, above)
+		p.adopt(n, &node{name: inner.name, lv: inner, file: n.file, dir: filepath.Join(n.dir, inner.name)}, above)
 	}
 	above[n.file] = true
 	for _, decl := range n.lv.mods {
-		at, dir := p.find(n, decl)
-		file := p.load(at, n.crate.pkg)
-		if file == nil {
-			p.notes = append(p.notes, fmt.Sprintf("Left out mod %s of %s: no file for it was found.", decl.name, n.file.file))
-			continue
+		if why := p.declared(n, decl, above); why != "" {
+			p.notes = append(p.notes, fmt.Sprintf("Left out mod %s of %s: %s.", decl.name, n.file.file, why))
 		}
-		if above[file] {
-			continue
-		}
-		kid := &node{name: decl.name, lv: file.top, file: file, parent: n, crate: n.crate, dir: dir}
-		n.kids[kid.name] = kid
-		p.grow(kid, above)
 	}
 	delete(above, n.file)
+}
+
+// adopt makes kid a module of n and gives it its own modules. Paths lead
+// to the first module of a name; one after it is still read.
+func (p *project) adopt(n, kid *node, above map[*reading]bool) {
+	kid.parent, kid.crate = n, n.crate
+	if n.kids[kid.name] == nil {
+		n.kids[kid.name] = kid
+	}
+	n.all = append(n.all, kid)
+	p.grow(kid, above)
+}
+
+// declared gives n the module a `mod name;` declares, from each place its
+// file is found in, and says why not when it is found in none.
+func (p *project) declared(n *node, decl modDecl, above map[*reading]bool) (why string) {
+	why = "no file for it was found"
+	for _, place := range decl.places {
+		at, dir := p.find(n, decl.name, place)
+		file := p.load(at, n.crate.pkg)
+		switch {
+		case file != nil:
+			why = ""
+			if !above[file] {
+				p.adopt(n, &node{name: decl.name, lv: file.top, file: file, dir: dir}, above)
+			}
+		case isFile(at) && why != "":
+			why = "its file is outside the folder scanned"
+		}
+	}
+	return why
 }
 
 // find is the file of a module declared in n, and the folder that file's
 // own child modules are looked for in. A module is name.rs, whose children
 // are in name/, or name/mod.rs, whose children are beside it; a #[path]
 // names the file outright, and its children are beside it too.
-func (p *project) find(n *node, decl modDecl) (file, dir string) {
-	if decl.path != "" {
+func (p *project) find(n *node, mod, written string) (file, dir string) {
+	if written != "" {
 		base := n.dir
 		if n.lv == n.file.top {
 			base = filepath.Dir(filepath.Join(p.root, filepath.FromSlash(n.file.file)))
 		}
-		file = filepath.Join(base, filepath.FromSlash(decl.path))
+		file = filepath.Join(base, filepath.FromSlash(written))
 		return file, filepath.Dir(file)
 	}
-	name := strings.TrimPrefix(decl.name, "r#")
+	name := strings.TrimPrefix(mod, "r#")
 	flat, nested := filepath.Join(n.dir, name+".rs"), filepath.Join(n.dir, name, "mod.rs")
 	if isFile(flat) {
 		return flat, filepath.Join(n.dir, name)
@@ -115,13 +136,8 @@ func (p *project) eachNode(do func(*node)) {
 	var walk func(n *node)
 	walk = func(n *node) {
 		do(n)
-		names := make([]string, 0, len(n.kids))
-		for name := range n.kids {
-			names = append(names, name)
-		}
-		sort.Strings(names)
-		for _, name := range names {
-			walk(n.kids[name])
+		for _, kid := range n.all {
+			walk(kid)
 		}
 	}
 	for _, c := range p.all {
@@ -185,7 +201,7 @@ func (p *project) start(n *node, path []string, decl bool) (place, []string, boo
 		return place{node: next, whole: true}, rest, true
 	}
 	if at, known := n.scope[first]; known {
-		return place{node: at, whole: n.whole[first]}, rest, true
+		return at, rest, true
 	}
 	if at, ok := p.outside(n, first); ok {
 		return at, rest, true
@@ -221,13 +237,13 @@ func (p *project) outside(n *node, name string) (place, bool) {
 // glob brings in no name the scanner can know, and neither does a path
 // written in code.
 func (p *project) scope(n *node) {
-	n.scope, n.whole = map[string]*node{}, map[string]bool{}
+	n.scope = map[string]place{}
 	for _, u := range n.lv.uses {
 		if u.alias == "" {
 			continue
 		}
-		if at, ok := p.resolve(n, u.path, true); ok && at.node != nil {
-			n.scope[u.alias], n.whole[u.alias] = at.node, at.whole
+		if at, ok := p.resolve(n, u.path, true); ok {
+			n.scope[u.alias] = at
 		}
 	}
 }
