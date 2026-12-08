@@ -169,7 +169,8 @@ pub fn extra() {}
 func TestReadNamesEachFunctionByItsModuleAndType(t *testing.T) {
 	fns := functionsOf(shapes)
 	got := names(fns, func(facts.Function) bool { return true })
-	want := []string{"(u8,u8)::area", "Circle::area", "Circle::fmt", "Circle::secret", "F::area", "Hidden::default", "Hidden::poke",
+	// the area a Circle has of its own and the one it has as a Shape are two functions
+	want := []string{"(u8,u8)::area", "<Circle as Shape>::area", "Circle::area", "Circle::fmt", "Circle::secret", "F::area", "Hidden::default", "Hidden::poke",
 		"Pair::from", "Quiet::hush", "Shape::boxed", "Shape::name", "Wrapper::area", "[T]::area", "above", "exported", "extra",
 		"fixed", "greet", "helper", "inside", "mine", "outer::f", "outer::g", "outer::inner::Deep::m", "outer::inner::deep",
 		"outside_tests", "raw", "scoped", "slow", "unit"}
@@ -195,6 +196,33 @@ func TestReadNamesAMethodAfterItsTypeWhateverStandsAroundIt(t *testing.T) {
 		"const A: S = S { v: 1 }; use a::{b, c}; static B: u8 = { 1 }; fn after() {}": {"after"},
 		// a raw name keeps its mark
 		"fn r#match() {} mod r#mod { fn r#fn() {} }": {"r#match", "r#mod::r#fn"},
+		// two methods a type has by one name are told apart by the trait each is from
+		"impl fmt::Display for Id { fn fmt() {} } impl fmt::Debug for Id { fn fmt() {} } impl Id { fn new() {} }": {
+			"<Id as fmt::Debug>::fmt", "<Id as fmt::Display>::fmt", "Id::new"},
+		"impl From<u8> for Id { fn from() {} } impl<'a> From<&'a str> for Id { fn from() {} fn only() {} }": {
+			"<Id as From<&'a str>>::from", "<Id as From<u8>>::from", "Id::only"},
+		"impl Id { fn fmt() {} } impl Display for Id { fn fmt() {} }":     {"<Id as Display>::fmt", "Id::fmt"},
+		"mod m { impl A for B { fn f() {} } impl C for B { fn f() {} } }": {"m::<B as A>::f", "m::<B as C>::f"},
+		// braces inside <..> are a number given to a type, not the body
+		"fn f() -> Buf<{ N + 1 }> { } impl Buf<{ 1 + 1 }> { fn g() {} } trait T { fn w(&self) -> Buf<{ 3 }>; fn x() where A<{ 1 > 0 }>: B {} }": {
+			"Buf::g", "T::x", "f"},
+		"fn f() -> bool { a > b } fn g() {}": {"f", "g"},
+		// what a macro is given where an item stands is read as items, and so are the branches cfg_if! is given;
+		// what a macro is made of is not, and neither is a value
+		"cfg_rt! { pub fn spawn() {} impl Rt { fn go() {} } } a::cfg_if! { if #[cfg(unix)] { fn a() {} } else { fn b() {} } } " +
+			"macro_rules! m { () => { fn never() {} } } lazy_static! { static ref X: u8 = { fn hidden() {} 1 }; } #[cfg(test)] t! { fn gone() {} }": {
+			"Rt::go", "a", "b", "spawn"},
+		// a cfg that only holds in a test build, whatever else it asks for
+		"#[cfg(all(test, not(miri)))] fn t1() {} #[cfg(any(test, feature = \"testing\"))] fn kept() {} #[cfg(any(test, all(unix, test)))] fn t2() {} " +
+			"#[cfg(not(test))] fn real() {} #[cfg(any())] fn never() {} #[cfg(test = \"x\")] fn odd() {} #[cfg(all(unix, any(test)))] fn t3() {} #[cfg(any(test,))] fn t4() {}": {
+			"kept", "never", "odd", "real"},
+		// a #![cfg(test)] says so of all it is written in, where it leads; any other says nothing of what follows
+		"#![allow(dead_code)] #![cfg(test)] fn gone() {}":                     {},
+		"mod m { #![cfg(test)] fn gone() {} } fn kept() {}":                   {"kept"},
+		"#![cfg_attr(test, allow(unused))] fn a() {} #![cfg(test)] fn b() {}": {"a", "b"},
+		"#!/usr/bin/env run\nfn main() {}":                                    {"main"},
+		// a byte order mark is not code
+		"\ufefffn first() {}": {"first"},
 	} {
 		if got := names(functionsOf(src), func(facts.Function) bool { return true }); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s\n got %q\nwant %q", src, got, want)
@@ -207,7 +235,7 @@ func TestReadSaysWhichFunctionsOtherFilesCanCall(t *testing.T) {
 	// pub in any width but pub(self); a trait's methods when its type is not
 	// private to the file; a Tauri command; and nothing inside a private
 	// module or on a private type
-	want := []string{"(u8,u8)::area", "Circle::area", "Circle::fmt", "F::area", "Pair::from", "Shape::boxed", "Shape::name",
+	want := []string{"(u8,u8)::area", "<Circle as Shape>::area", "Circle::area", "Circle::fmt", "F::area", "Pair::from", "Shape::boxed", "Shape::name",
 		"Wrapper::area", "[T]::area", "above", "exported", "extra", "fixed", "greet", "inside", "outer::f", "raw", "scoped", "slow", "unit"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("exported\n got %v\nwant %v", got, want)
@@ -222,26 +250,66 @@ pub mod open;
 mod moved;
 #[cfg(test)]
 mod tests;
+#[cfg_attr(unix, path = "unix.rs")]
+#[cfg_attr(windows, path = "win.rs")]
+mod sys;
+#[cfg_attr(docsrs, doc(cfg(feature = "path")))]
+#[cfg_attr(test, path::to::this)]
+mod documented;
 mod inline {
     mod below;
     pub mod deeper { mod lowest; }
 }
+cfg_unix! { mod in_macro; pub mod open_in_macro { mod under; } }
+crate::macros::cfg_if! { if #[cfg(unix)] { mod first; } else if #[cfg(windows)] { mod second; } else { mod third; } }
+feature!(mod in_parens;);
+macro_rules! make { ($name:ident) => { mod $name; mod never; } }
 `)
-	if want := []modDecl{{"plain", ""}, {"open", ""}, {"moved", "odd/place.rs"}}; !reflect.DeepEqual(r.top.mods, want) {
+	usual := []string{""}
+	// a path that holds only sometimes leaves the usual place to look in as well; what a macro is given is read
+	// like the file around it, but not what one is made of
+	want := []modDecl{{"plain", usual}, {"open", usual}, {"moved", []string{"odd/place.rs"}}, {"sys", []string{"unix.rs", "win.rs", ""}},
+		{"documented", usual}, {"in_macro", usual}, {"first", usual}, {"second", usual}, {"third", usual}, {"in_parens", usual}}
+	if !reflect.DeepEqual(r.top.mods, want) {
 		t.Fatalf("mods = %v", r.top.mods)
 	}
 	inline := r.top.inline[0]
-	if inline.name != "inline" || !reflect.DeepEqual(inline.mods, []modDecl{{"below", ""}}) {
+	if inline.name != "inline" || !reflect.DeepEqual(inline.mods, []modDecl{{"below", usual}}) {
 		t.Fatalf("inline = %+v", inline)
 	}
 	if deeper := inline.inline[0]; deeper.name != "deeper" || deeper.mods[0].name != "lowest" {
 		t.Fatalf("deeper = %+v", deeper)
+	}
+	if opened := r.top.inline[1]; opened.name != "open_in_macro" || opened.mods[0].name != "under" {
+		t.Fatalf("in the macro = %+v", opened)
+	}
+	// what a macro is made of names paths like any other code
+	if got := pathsOf("macro_rules! m { () => { a::b() } }"); !reflect.DeepEqual(got, []string{"a::b"}) {
+		t.Fatalf("paths = %q", got)
+	}
+	// the path a macro is called by is still a path the file names
+	if got := pathsOf("crate::macros::cfg_if! { if #[cfg(unix)] { use a::b; } }"); !reflect.DeepEqual(got, []string{"crate::macros::cfg_if", "use a::b as b"}) {
+		t.Fatalf("paths = %q", got)
 	}
 }
 
 // pathsOf reads src and writes each path its top level names: a::b for
 // one written in code, "use a::b as c" for a use, with "*" for a glob and
 // the kind after it when it has one.
+func TestReadKnowsAPrivateTypeOnlyWhereItIsDeclared(t *testing.T) {
+	for src, want := range map[string][]string{
+		// a union is a type like any other; another name for a type says nothing about the type
+		"union U { a: u8 } impl U { pub fn f() {} } type Alias = P; impl Alias { pub fn g() {} }": {"Alias::g"},
+		// a private type of one module is not the type by that name in another
+		"mod a { struct Late; impl Late { pub fn hid() {} } } pub struct Late; impl Late { pub fn f() {} }": {"Late::f"},
+		"pub mod a { pub struct T; impl T { pub fn f() {} } } struct T; impl T { pub fn hid() {} }":         {"a::T::f"},
+	} {
+		if got := names(functionsOf(src), func(f facts.Function) bool { return f.Exported }); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s\n got %q\nwant %q", src, got, want)
+		}
+	}
+}
+
 func pathsOf(src string) []string {
 	out := []string{}
 	for _, u := range read("f.rs", src).top.uses {

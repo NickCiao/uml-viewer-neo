@@ -42,10 +42,12 @@ func (s *source) after(i int) int {
 
 // attrs is what an item's attributes say that the scanner acts on: the item
 // is built only for tests, it is a Tauri command, or it is a module whose
-// file is somewhere else.
+// file is somewhere else. A #[cfg_attr(.., path = "..")] names the file
+// only sometimes, so there may be several, and the usual place besides.
 type attrs struct {
 	test, command bool
-	path          string
+	paths         []string
+	sometimes     bool
 }
 
 // item is one declaration in a module, an impl or a trait. from is its
@@ -109,14 +111,60 @@ func (s *source) attribute(lo, hi int, a *attrs) {
 	switch full := strings.Join(name, "::"); {
 	case full == "":
 	case full == "cfg":
-		a.test = a.test || s.has(lo, hi, "test") && !s.has(lo, hi, "not")
+		a.test = a.test || s.onlyInTests(lo+2, s.group(lo+1))
+	case full == "cfg_attr":
+		at := s.find(lo+2, s.group(lo+1), "path")
+		if file := s.assigned(at+1, hi); at >= 0 && file != "" {
+			a.paths, a.sometimes = append(a.paths, file), true
+		}
 	case forTests[name[len(name)-1]]:
 		a.test = true
 	case full == "path":
-		a.path = s.assigned(lo+1, hi)
+		a.paths = append(a.paths, s.assigned(lo+1, hi))
 	case full == "tauri::command":
 		a.command = true
 	}
+}
+
+// onlyInTests is whether the cfg condition from lo to hi holds only when
+// tests are built: `test` itself, an all() with such a part, or an any()
+// of nothing but such parts. What a not() says is never that.
+func (s *source) onlyInTests(lo, hi int) bool {
+	parts := s.split(lo+2, s.group(lo+1))
+	switch s.word(lo) {
+	case "test":
+		return hi == lo+1
+	case "all":
+		return s.count(parts) > 0
+	case "any":
+		return len(parts) > 0 && s.count(parts) == len(parts)
+	}
+	return false
+}
+
+// count is how many of the cfg conditions hold only when tests are built.
+func (s *source) count(parts [][2]int) int {
+	n := 0
+	for _, p := range parts {
+		if s.onlyInTests(p[0], p[1]) {
+			n++
+		}
+	}
+	return n
+}
+
+// split cuts the tokens from lo to hi at each comma outside brackets.
+func (s *source) split(lo, hi int) [][2]int {
+	var out [][2]int
+	for i := lo; i < hi; i = s.after(i) {
+		if s.is(i, ",") {
+			out, lo = append(out, [2]int{lo, i}), i+1
+		}
+	}
+	if lo < hi {
+		out = append(out, [2]int{lo, hi})
+	}
+	return out
 }
 
 // assigned is the string after the `=` at i, or "" when there is none.
@@ -128,14 +176,29 @@ func (s *source) assigned(i, hi int) string {
 	return text
 }
 
-// has says whether the word appears anywhere from lo to hi.
-func (s *source) has(lo, hi int, w string) bool {
+// find is where the word first stands from lo to hi, or -1.
+func (s *source) find(lo, hi int, w string) int {
 	for i := lo; i < hi; i++ {
 		if s.word(i) == w {
-			return true
+			return i
 		}
 	}
-	return false
+	return -1
+}
+
+// testsOnly is whether what starts at lo opens with a #![cfg(test)]: all
+// of the file or module it is written in is then built only for tests.
+func (s *source) testsOnly(lo, hi int) bool {
+	var a attrs
+	for i := lo; i < hi && s.is(i, "#") && s.is(i+1, "!"); {
+		to := s.group(i + 2)
+		if to < 0 {
+			break
+		}
+		s.attribute(i+3, to, &a)
+		i = to + 1
+	}
+	return a.test
 }
 
 // visibility reads a pub at i, with whatever narrows it, and returns what
@@ -154,7 +217,7 @@ func (s *source) visibility(i int, it *item) int {
 }
 
 // The words that can stand before fn, impl, trait or mod.
-var qualifiers = map[string]bool{"default": true, "const": true, "async": true, "unsafe": true, "extern": true, "auto": true, "safe": true}
+var qualifiers = map[string]bool{"const": true, "async": true, "unsafe": true, "extern": true}
 
 // The declarations the scanner looks into.
 var opened = map[string]bool{"fn": true, "mod": true, "impl": true, "trait": true}
@@ -177,20 +240,44 @@ func (s *source) keyword(i int) int {
 }
 
 // until finds where the item at i ends: after the first semicolon, or
-// after the first brace group, which is then its body. Only a function's,
-// a module's, an impl's and a trait's body is looked into, so it does no
-// harm that the braces of `use a::{b, c};` or of a constant's value end
-// the item early: what is left is an item that declares nothing.
+// after the first brace group, which is then its body. Braces inside <...>
+// are a number given to a type, as in `-> Buf<{ N + 1 }>`, and no body.
+// Only a function's, a module's, an impl's and a trait's body is looked
+// into, so it does no harm that the braces of `use a::{b, c};` or of a
+// constant's value end the item early: what is left is an item that
+// declares nothing.
 func (s *source) until(i, hi int) (end, body int) {
+	depth := 0
 	for ; i < hi; i = s.after(i) {
-		if s.is(i, ";") {
+		switch {
+		case s.is(i, ";"):
 			return i + 1, -1
-		}
-		if s.is(i, "{") && s.group(i) >= 0 {
+		case s.is(i, "<"):
+			depth++
+		case s.is(i, ">"):
+			depth--
+		case depth == 0 && s.is(i, "{") && s.group(i) >= 0:
 			return s.group(i) + 1, i
 		}
 	}
 	return hi, -1
+}
+
+// inside is what an item holds that is itself a run of items: the brackets
+// of a macro called where an item stands, like `cfg_unix! { mod a; }`, and
+// the branches of the `if #[cfg(..)] { } else { }` that cfg_if! is given.
+// A macro_rules! has its name before its brackets, and is not one: it is
+// a definition, and holds patterns instead.
+func (s *source) inside(it item) (lo, hi int, ok bool) {
+	if (it.kw == "if" || it.kw == "else") && it.body >= 0 {
+		return it.body + 1, s.group(it.body), true
+	}
+	names, bang := s.path(it.at, it.hi)
+	if len(names) == 0 || !s.is(bang, "!") {
+		return 0, 0, false
+	}
+	to := s.group(bang + 1)
+	return bang + 2, to, to >= 0
 }
 
 // The marks and words that can stand before a path without being part of it.
@@ -270,8 +357,17 @@ func (s *source) typeName(lo, hi int) string {
 	if to < 0 || to >= hi {
 		return "?"
 	}
+	return s.text(end, to+1)
+}
+
+// text is the tokens from lo to hi as they would be written, with a space
+// only where two words meet.
+func (s *source) text(lo, hi int) string {
 	var b strings.Builder
-	for i := end; i <= to; i++ {
+	for i := lo; i < hi; i++ {
+		if i > lo && s.toks[i].kind != punct && s.toks[i-1].kind != punct {
+			b.WriteByte(' ')
+		}
 		b.WriteString(s.toks[i].text)
 	}
 	return b.String()
@@ -358,44 +454,72 @@ func with(path []string, name string) []string {
 // level is one module's worth of a file: the file's own, or a
 // `mod name { }` written inside it. mods are the modules it declares that
 // have files of their own.
+// private are the names of the types and traits it declares without pub,
+// and tests says all of it is built only for tests.
 type level struct {
-	name   string
-	mods   []modDecl
-	inline []*level
-	uses   []use
+	name    string
+	mods    []modDecl
+	inline  []*level
+	uses    []use
+	private map[string]bool
+	tests   bool
 }
 
-// modDecl is a `mod name;`, with the path its attribute gives, if any.
-type modDecl struct{ name, path string }
+// modDecl is a `mod name;` and the places its file may be in: each path an
+// attribute gives, and "" for where a module's file usually is.
+type modDecl struct {
+	name   string
+	places []string
+}
 
-// reading is one file as the scanner reads it. private are the names of the
-// types and traits it declares without pub.
+// reading is one file as the scanner reads it. full is the longer name of
+// each method that implements a trait, by its place in funcs.
 type reading struct {
 	*source
-	file    string
-	top     *level
-	funcs   []facts.Function
-	private map[string]bool
+	file  string
+	top   *level
+	funcs []facts.Function
+	full  map[int]string
 }
 
 // read reads the Rust source text of the file named file.
 func read(file, text string) *reading {
-	r := &reading{source: &source{lex(text)}, file: file, top: &level{}, private: map[string]bool{}}
+	text = strings.TrimPrefix(text, "\ufeff")
+	r := &reading{source: &source{lex(text)}, file: file, top: &level{private: map[string]bool{}}, full: map[int]string{}}
 	r.module(0, len(r.toks), r.top, "", true)
+	r.tellApart()
 	return r
 }
 
+// tellApart gives the methods of one name that a type has from two traits
+// the names that say which is which: <Id as Display>::fmt.
+func (r *reading) tellApart() {
+	shared := map[string]int{}
+	for _, f := range r.funcs {
+		shared[f.Name]++
+	}
+	for i, full := range r.full {
+		if shared[r.funcs[i].Name] > 1 {
+			r.funcs[i].Name = full
+		}
+	}
+}
+
 // The declarations that name a type.
-var types = map[string]bool{"struct": true, "enum": true, "union": true, "trait": true, "type": true}
+var types = map[string]bool{"struct": true, "enum": true, "union": true, "trait": true}
 
 // module reads the declarations from lo to hi into lv. prefix is what goes
 // before a function's name here, and open is whether code outside the file
 // can reach in this far.
 func (r *reading) module(lo, hi int, lv *level, prefix string, open bool) {
+	if r.testsOnly(lo, hi) {
+		lv.tests = true
+		return
+	}
 	its := r.items(lo, hi)
 	for _, it := range its {
 		if types[it.kw] && !it.pub {
-			r.private[it.name] = true
+			lv.private[it.name] = true
 		}
 	}
 	for _, it := range its {
@@ -408,6 +532,11 @@ func (r *reading) module(lo, hi int, lv *level, prefix string, open bool) {
 func (r *reading) declaration(it item, lv *level, prefix string, open bool) {
 	if it.kw == "mod" {
 		r.mod(it, lv, prefix, open)
+		return
+	}
+	if lo, hi, ok := r.inside(it); ok {
+		lv.uses = append(lv.uses, r.paths(it.from, lo)...)
+		r.module(lo, hi, lv, prefix, open)
 		return
 	}
 	lv.uses = append(lv.uses, r.paths(it.from, it.hi)...)
@@ -427,37 +556,46 @@ func (r *reading) declaration(it item, lv *level, prefix string, open bool) {
 // call a method of a trait wherever they can reach the type, and one of
 // the type's own when it is pub as well.
 func (r *reading) impl(it item, lv *level, prefix string, open bool) {
-	trait, end := r.implHeader(it.at+1, it.body)
+	trait, written, end := r.implHeader(it.at+1, it.body)
 	if len(trait) > 0 {
 		lv.uses = append(lv.uses, use{path: trait, kind: facts.Implements})
 	}
-	name := r.typeName(end, it.body)
-	reachable := open && !r.private[name]
+	name, first := r.typeName(end, it.body), len(r.funcs)
+	reachable := open && !lv.private[name]
 	r.methods(it, prefix+name+"::", func(m item) bool { return reachable && (len(trait) > 0 || m.pub) })
+	for i := first; i < len(r.funcs) && len(trait) > 0; i++ {
+		method := strings.TrimPrefix(r.funcs[i].Name, prefix+name)
+		r.full[i] = prefix + "<" + name + " as " + written + ">" + method
+	}
 }
 
 // mod reads a module: one written out here becomes a level of its own, and
 // one in another file is noted for the scanner to find.
 func (r *reading) mod(it item, lv *level, prefix string, open bool) {
 	if it.body < 0 {
-		lv.mods = append(lv.mods, modDecl{it.name, it.path})
+		places := it.paths
+		if len(places) == 0 || it.sometimes {
+			places = append(places, "")
+		}
+		lv.mods = append(lv.mods, modDecl{it.name, places})
 		return
 	}
-	inner := &level{name: it.name}
+	inner := &level{name: it.name, private: map[string]bool{}}
 	lv.inline = append(lv.inline, inner)
 	r.module(it.body+1, r.group(it.body), inner, prefix+it.name+"::", open && it.pub)
 }
 
 // implHeader reads what stands between `impl` and its body: the trait being
-// implemented, if any, and where the type it is implemented for starts.
-func (s *source) implHeader(lo, hi int) (trait []string, typeAt int) {
+// implemented, if any, as a path and as it is written, and where the type
+// it is implemented for starts.
+func (s *source) implHeader(lo, hi int) (trait []string, written string, typeAt int) {
 	lo = s.generics(lo, hi)
 	split := s.outside(lo, hi, func(i int) bool { return s.word(i) == "for" && !s.is(i+1, "<") })
 	if split < 0 {
-		return nil, lo
+		return nil, "", lo
 	}
 	trait, _ = s.path(lo, split)
-	return trait, split + 1
+	return trait, s.text(lo, split), split + 1
 }
 
 // supertraits reads the traits a trait is built on: `trait A: B + c::D`.

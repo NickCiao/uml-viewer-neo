@@ -65,18 +65,35 @@ func cargo(root string) (metadata, error) {
 	if _, err := exec.LookPath("cargo"); err != nil {
 		return metadata{}, &facts.MissingToolError{Tool: "cargo"}
 	}
-	cmd := exec.Command("cargo", "metadata", "--no-deps", "--format-version", "1")
-	cmd.Dir = root
+	cmd := metadataCommand(root)
 	var out, errOut bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errOut
 	if err := cmd.Run(); err != nil {
-		return metadata{}, fmt.Errorf("cargo metadata failed (%v): %s", err, strings.TrimSpace(errOut.String()))
+		return metadata{}, fmt.Errorf("cargo metadata failed (%v): %s", err, said(errOut.String()))
 	}
 	var meta metadata
 	if err := json.Unmarshal(out.Bytes(), &meta); err != nil {
 		return metadata{}, fmt.Errorf("cargo metadata printed unreadable JSON: %w", err)
 	}
 	return meta, nil
+}
+
+// said is what Cargo printed about a failure, without the backtrace rustup
+// adds to it when the environment asks for one.
+func said(errOut string) string {
+	msg, _, _ := strings.Cut(errOut, "\nStack backtrace:")
+	return strings.TrimSpace(msg)
+}
+
+// metadataCommand is the Cargo run that lists the packages. A project can
+// ask for a toolchain that is not installed, and rustup would then fetch
+// it: a scan installs nothing, so it is told not to, and Cargo's own word
+// on what is missing is the error.
+func metadataCommand(root string) *exec.Cmd {
+	cmd := exec.Command("cargo", "metadata", "--no-deps", "--format-version", "1")
+	cmd.Dir = root
+	cmd.Env = append(os.Environ(), "RUSTUP_AUTO_INSTALL=0")
+	return cmd
 }
 
 // real is the path with its symbolic links followed, so that a path Cargo
@@ -101,6 +118,10 @@ func Scan(root string) (facts.Scan, error) {
 	}
 	p := &project{root: real(root), files: map[string]*reading{}, pkgOf: map[string]*pkg{}, libs: map[string]*crate{}}
 	p.crates(meta)
+	if len(p.all) == 0 && len(meta.Packages) > 0 {
+		above := filepath.Dir(meta.Packages[0].ManifestPath)
+		p.notes = append(p.notes, fmt.Sprintf("No package starts in this folder: the nearest is %s, in %s. Scan that folder.", meta.Packages[0].Name, above))
+	}
 	for _, c := range p.all {
 		p.grow(c.root, map[*reading]bool{})
 	}
@@ -110,9 +131,8 @@ func Scan(root string) (facts.Scan, error) {
 }
 
 // crates makes a crate for each library and program of the packages under
-// the scanned folder, in a steady order.
+// the scanned folder, in the order Cargo lists them, which is a steady one.
 func (p *project) crates(meta metadata) {
-	sort.Slice(meta.Packages, func(i, j int) bool { return meta.Packages[i].ManifestPath < meta.Packages[j].ManifestPath })
 	libName := libNames(meta)
 	for _, mp := range meta.Packages {
 		dir, ok := p.rel(filepath.Dir(mp.ManifestPath))
@@ -212,14 +232,22 @@ func (p *project) load(abs string, pk *pkg) *reading {
 	return r
 }
 
-// modules is the scan's modules: one for each file read, in path order.
+// modules is the scan's modules: one for each file read that is not all
+// tests, in path order. A file whose place in the tree another has, the
+// package's own under its name included, keeps its whole path.
 func (p *project) modules() []facts.Module {
+	taken := map[string]bool{}
 	files := make([]string, 0, len(p.files))
-	for f := range p.files {
+	for f, r := range p.files {
+		if r.top.tests {
+			continue
+		}
 		files = append(files, f)
+		if pk := p.pkgOf[f]; treePlace(f, pk) == "" {
+			taken[pk.name] = true
+		}
 	}
 	sort.Strings(files)
-	taken := map[string]bool{}
 	out := make([]facts.Module, 0, len(files))
 	for _, f := range files {
 		pk := p.pkgOf[f]

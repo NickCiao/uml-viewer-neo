@@ -73,4 +73,8 @@ func TestLexPairsBracketsAndLeavesStrayOnesAlone(t *testing.T) {
 	if toks := lex("{ ( }"); toks[0].to != 2 || toks[1].to != -1 {
 		t.Fatalf("got %d and %d", toks[0].to, toks[1].to)
 	}
+	// and the openers it passed are no longer waiting for theirs
+	if toks := lex("{ ( [ } ) ] { ( ) }"); toks[1].to != -1 || toks[2].to != -1 || toks[4].to != -1 || toks[5].to != -1 || toks[6].to != 9 || toks[7].to != 8 {
+		t.Fatalf("tokens = %+v", toks)
+	}
 }

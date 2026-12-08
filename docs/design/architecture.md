@@ -358,7 +358,13 @@ makes a language pluggable. The facts must carry:
   or `object.method`. Everything inside a TypeScript namespace is named
   behind it: `N.f`, and `A.B.f` for `namespace A.B`. Rust names them as
   Rust does: `Type::method`, a trait's own `Trait::method`, and `inner::f`
-  for a function in a `mod inner { }` written inside a file.
+  for a function in a `mod inner { }` written inside a file. Two methods a
+  type has by one name from two traits are told apart by the trait:
+  `<Id as Display>::fmt` and `<Id as Debug>::fmt`.
+- **A name of its own for every function of a module.** A function's scores
+  are kept under its name, so two that still share one (Go's `init`, a Rust
+  function written once for each system) each get where they start added:
+  `init (a.go:3)`.
 - **Whether each function is exported**, so other modules can call it: in Go
   an exported name outside a main package, and for a method an exported type
   too; in TypeScript an `export`, a name in `export { }`, `export default`,
@@ -386,16 +392,25 @@ lifetimes, and a reader of declarations that matches brackets and looks no
 deeper than it must. It does not expand macros and does not check types.
 
 - `cargo metadata` names the packages and their targets, without looking at
-  dependencies, so it needs no network. Each library and program is read
-  from its root file, following `mod name;` to `name.rs` or `name/mod.rs`
-  as Rust does, and `#[path]` where one is given. Tests, benchmarks,
-  examples and build scripts are not targets it reads. A file no `mod`
-  reaches is not part of the build and is left out; a `mod` whose file is
-  missing gets a note.
+  dependencies, so it needs no network. A scan installs nothing: rustup is
+  told not to fetch a toolchain the project asks for and the machine lacks,
+  and Cargo's word on what is missing stops the scan. Each library and
+  program is read from its root file, following `mod name;` to `name.rs` or
+  `name/mod.rs` as Rust does, and `#[path]` where one is given. Tests,
+  benchmarks, examples and build scripts are not targets it reads. A file
+  no `mod` reaches is not part of the build and is left out; a `mod` whose
+  file is missing, or outside the folder scanned, gets a note.
+- A `cfg` is not worked out: the scanner does not know which system or
+  features the code is built for, so it reads every side. Two `mod`s of
+  one name, each under its own `cfg`, are both read, and a path by that
+  name leads to the first. A `#[cfg_attr(unix, path = "unix.rs")]` names a
+  file that is read, as is each other one and the usual place besides.
+  Only a `cfg` that holds in a test build alone is acted on (below).
 - A module is a file. `lib.rs` stands for its package and `mod.rs` for its
   folder, and the folder the first target's root is in (usually `src`) is
-  dropped from the tree. A `mod name { }` inside a file is part of that
-  file.
+  dropped from the tree. A file that would then sit where another does,
+  like `src/shop.rs` in the package `shop`, keeps its whole path. A
+  `mod name { }` inside a file is part of that file.
 - An import is a path that leads to another file: in a `use`, or written
   out in code (`crate::db::open()`, `#[derive(serde::Serialize)]`). A path
   is followed from `crate`, `self`, `super`, a child module, a name a `use`
@@ -408,11 +423,22 @@ deeper than it must. It does not expand macros and does not check types.
   that is another package of the workspace is an arrow to its files; any
   other is a library, under the name `Cargo.toml` gives it. What only
   tests or the build script depend on is no library of a module's.
-- Anything under `#[cfg(test)]`, and any `#[test]` or `#[bench]` function,
-  is left out, with its imports.
-- Code inside a macro call is read only as far as paths and branches go:
-  a function a macro defines is not seen. A function declared inside
-  another's body is counted as part of it.
+- Anything under a `cfg` that only holds when tests are built
+  (`#[cfg(test)]`, `#[cfg(all(test, not(miri)))]`, but not
+  `#[cfg(any(test, feature = "testing"))]`), a file or `mod { }` that opens
+  with `#![cfg(test)]`, and any `#[test]` or `#[bench]` function, is left
+  out, with its imports.
+- What a macro is given where an item stands is read as the items it
+  nearly always is: `cfg_unix! { mod sys; pub fn open() {} }`, and the
+  branches of a `cfg_if!`. That is how many crates declare most of their
+  modules. Inside a function, a macro call is read only as far as paths and
+  branches go, and a `macro_rules!` is not read at all: a function a macro
+  defines is not seen. A function declared inside another's body is counted
+  as part of it.
+- A crate under the scanned folder that its workspace leaves out (an
+  `exclude`, or a `[workspace]` of its own, as `fuzz/` has) is not one of
+  Cargo's packages and is not read. To see it too, list its folder under
+  `sources` in the policy.
 
 ### Coverage units: report reader to CRAP
 

@@ -116,7 +116,15 @@ func TestScanFindsEachModulesFileTheWayRustDoes(t *testing.T) {
 	root := write(t, map[string]string{
 		"Cargo.toml": manifest("app"),
 		"src/lib.rs": "mod a;\nmod gone;\n#[path = \"sys/unix.rs\"]\nmod sys;\nmod outer { mod inner; }\n" +
-			"#[cfg(test)]\nmod only_tests;\n#[path = \"lib.rs\"]\nmod again;\nmod r#type;\nmod foo;\n#[path = \"foo/mod.rs\"]\nmod other;\n",
+			"#[cfg(test)]\nmod only_tests;\n#[path = \"lib.rs\"]\nmod again;\nmod r#type;\nmod foo;\n#[path = \"foo/mod.rs\"]\nmod other;\n" +
+			"#[cfg_attr(unix, path = \"os/a.rs\")]\n#[cfg_attr(windows, path = \"os/b.rs\")]\nmod os;\n#[cfg_attr(unix, path = \"no/such.rs\")]\nmod usual;\n" +
+			"mod all_tests;\nmod app;\ncfg_unix! { mod in_macro; }\n",
+		"src/os/a.rs":        "",
+		"src/os/b.rs":        "",
+		"src/usual.rs":       "",
+		"src/all_tests.rs":   "#![cfg(test)]\nmod no_file_for_this;\nfn check() {}\n",
+		"src/app.rs":         "",
+		"src/in_macro.rs":    "",
 		"src/a.rs":           "mod b;\nmod x { #[path = \"odd.rs\"] mod y; mod z; }\n",
 		"src/a/b.rs":         "mod c;\n#[path = \"side/e.rs\"]\nmod e;\n",
 		"src/a/side/e.rs":    "",
@@ -143,6 +151,11 @@ func TestScanFindsEachModulesFileTheWayRustDoes(t *testing.T) {
 		"src/a/side/e.rs": "a/side/e (e)", "src/type.rs": "type (type)", "src/type/lib.rs": "type/lib (lib)",
 		// two files that would sit in one place: the second keeps its whole path
 		"src/foo.rs": "foo (foo)", "src/foo/mod.rs": "src/foo/mod (mod)",
+		// and so does one named like the package, whose place the package's own file has
+		"src/app.rs": "src/app (app)",
+		// a file for each cfg is each read, and the usual place is looked in when none is sure; a file that is
+		// all tests is no module; a module a macro is given is one
+		"src/os/a.rs": "os/a (a)", "src/os/b.rs": "os/b (b)", "src/usual.rs": "usual (usual)", "src/in_macro.rs": "in_macro (in_macro)",
 	}
 	if got := places(s); !reflect.DeepEqual(got, want) {
 		t.Fatalf("places = %v", got)
@@ -152,12 +165,83 @@ func TestScanFindsEachModulesFileTheWayRustDoes(t *testing.T) {
 	}
 }
 
+func TestScanSaysWhyItLeftAModuleOut(t *testing.T) {
+	root := write(t, map[string]string{
+		"shared.rs":      "",
+		"app/Cargo.toml": manifest("app"),
+		"app/src/lib.rs": "#[path = \"../../shared.rs\"]\nmod shared;\nmod gone;\n#[cfg_attr(unix, path = \"../../shared.rs\")]\nmod either;\n" +
+			"#[cfg_attr(unix, path = \"inner.rs\")]\n#[cfg_attr(windows, path = \"../../shared.rs\")]\nmod both;\n",
+		"app/src/inner.rs": "",
+	})
+	_, s := scanDir(t, filepath.Join(root, "app"))
+	// a module found in one of its places is not left out, wherever the others are
+	want := []string{"Left out mod shared of src/lib.rs: its file is outside the folder scanned.", "Left out mod gone of src/lib.rs: no file for it was found.",
+		"Left out mod either of src/lib.rs: its file is outside the folder scanned."}
+	if !reflect.DeepEqual(s.Notes, want) || len(s.Modules) != 2 {
+		t.Fatalf("notes = %q, modules = %+v", s.Notes, s.Modules)
+	}
+	// a workspace of no packages is nothing to scan, and nothing to say
+	if _, s := scanDir(t, write(t, map[string]string{"Cargo.toml": "[workspace]\nmembers = []\n"})); len(s.Modules) != 0 || len(s.Notes) != 0 {
+		t.Fatalf("scan = %+v", s)
+	}
+}
+
+func TestScanFromInsideAPackageSaysWhereThePackageStarts(t *testing.T) {
+	shop, _ := filepath.Abs("testdata/shop")
+	_, s := scanDir(t, filepath.Join(shop, "src"))
+	if want := []string{"No package starts in this folder: the nearest is shop, in " + shop + ". Scan that folder."}; len(s.Modules) != 0 || !reflect.DeepEqual(s.Notes, want) {
+		t.Fatalf("notes = %q, modules = %+v", s.Notes, s.Modules)
+	}
+}
+
+func TestScanReadsAFolderReachedThroughALink(t *testing.T) {
+	shop, _ := filepath.Abs("testdata/shop")
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(shop, link); err != nil {
+		t.Skip(err)
+	}
+	if _, s := scanDir(t, link); len(s.Modules) != 8 || len(s.Notes) != 0 {
+		t.Fatalf("scan = %+v", s)
+	}
+}
+
+func TestALibraryIsATargetOtherCodeCanBeBuiltOn(t *testing.T) {
+	for kind, want := range map[string]bool{"lib": true, "rlib": true, "dylib": true, "cdylib": true, "staticlib": true, "proc-macro": true,
+		"bin": false, "test": false, "bench": false, "example": false, "custom-build": false} {
+		if got := (cargoTarget{Kind: []string{kind}}).library(); got != want {
+			t.Errorf("%s: library = %v", kind, got)
+		}
+	}
+	if (cargoTarget{}).library() || (cargoTarget{}).program() || !(cargoTarget{Kind: []string{"bin"}}).program() {
+		t.Error("a target of no kind is neither")
+	}
+}
+
+func TestAScanTellsRustupNotToInstallAToolchain(t *testing.T) {
+	cmd := metadataCommand("some/where")
+	if got := strings.Join(cmd.Args, " "); got != "cargo metadata --no-deps --format-version 1" || cmd.Dir != "some/where" {
+		t.Fatalf("command = %q in %q", got, cmd.Dir)
+	}
+	if last := cmd.Env[len(cmd.Env)-1]; last != "RUSTUP_AUTO_INSTALL=0" || len(cmd.Env) != len(os.Environ())+1 {
+		t.Fatalf("environment ends with %q", last)
+	}
+}
+
 func TestScanFollowsPathsToTheModuleTheyLeadTo(t *testing.T) {
 	root := write(t, map[string]string{
 		"Cargo.toml": manifest("app", `serde = "1"`, `tokio-util = "0.7"`, `js = { package = "serde_json", version = "1" }`) +
 			"\n[dev-dependencies]\nproptest = \"1\"\n\n[build-dependencies]\ncc = \"1\"\n",
 		"src/lib.rs": "pub mod db;\npub mod shapes;\npub mod old;\npub mod deep;\nmod user;\nmod chain;\npub enum Direction { Up }\n" +
-			"#[path = \"shared.rs\"]\nmod one;\n#[path = \"shared.rs\"]\nmod two;\n",
+			"#[path = \"shared.rs\"]\nmod one;\n#[path = \"shared.rs\"]\nmod two;\nmod fmt;\nmod writer;\nmod heap;\n" +
+			"#[cfg(unix)]\n#[path = \"imp/one.rs\"]\nmod imp;\n#[cfg(windows)]\n#[path = \"imp/two.rs\"]\nmod imp;\n" +
+			"#[cfg(unix)]\nmod twin { fn f() { crate::deep::nest::far(); } }\n#[cfg(windows)]\nmod twin { fn f() { crate::shapes::dot::x(); } }\n",
+		// a name a use brings in from outside the project is not a module of the project by that name
+		"src/fmt.rs":    "",
+		"src/writer.rs": "use std::fmt;\nuse fmt::Write;\nuse serde::de;\nfn f() { de::fmt::x(); }\n",
+		"src/heap.rs":   "extern crate alloc;\nuse alloc::vec::Vec;\n",
+		// two modules by one name, each under its own cfg: both are read, and the name leads to the first
+		"src/imp/one.rs":      "pub fn f() { crate::db::open(); }\n",
+		"src/imp/two.rs":      "pub fn f() { crate::db::open(); crate::imp::f(); }\n",
 		"src/db.rs":           "pub mod query;\npub fn open() {}\n",
 		"src/db/query/sub.rs": "pub fn f() {}\n",
 		"src/shapes/dot.rs":   "",
@@ -181,7 +265,11 @@ func TestScanFollowsPathsToTheModuleTheyLeadTo(t *testing.T) {
 	})
 	mods, _ := scanDir(t, root)
 	want := map[string][]string{
-		"src/lib.rs":      {},
+		"src/lib.rs":      {"src/deep.rs", "src/shapes/dot.rs"},
+		"src/writer.rs":   {"lib:serde", "std"},
+		"src/heap.rs":     {"std"},
+		"src/imp/one.rs":  {"src/db.rs"},
+		"src/imp/two.rs":  {"src/db.rs", "src/imp/one.rs"},
 		"src/db.rs":       {},
 		"src/db/query.rs": {"src/db.rs", "src/deep.rs", "src/lib.rs", "src/shapes.rs"},
 		"src/user.rs":     {"lib:serde", "lib:serde_json", "src/db.rs", "src/db/query.rs", "src/shapes.rs implements", "std", "lib:tokio-util"},
@@ -246,6 +334,9 @@ func TestScanSaysWhenCargoIsMissingOrCannotReadTheProject(t *testing.T) {
 	root := write(t, map[string]string{"Cargo.toml": "[package\n"})
 	if _, err := Scan(root); err == nil || !strings.Contains(err.Error(), "cargo metadata failed") {
 		t.Fatalf("err = %v", err)
+	}
+	if got := said("error: toolchain 'x' is not installed\nhelp: install it\n\nStack backtrace:\n   0: main\n"); got != "error: toolchain 'x' is not installed\nhelp: install it" {
+		t.Fatalf("said %q", got)
 	}
 	t.Setenv("PATH", "")
 	var missing *facts.MissingToolError

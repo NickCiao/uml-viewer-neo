@@ -3,9 +3,8 @@ package rust
 // The words that cannot end an expression, so that a && or || after one is
 // not joining two: `return || x` is a closure, `in &&xs` two references.
 var notOperands = map[string]bool{
-	"as": true, "break": true, "const": true, "continue": true, "else": true, "for": true, "if": true, "in": true,
-	"let": true, "loop": true, "match": true, "move": true, "mut": true, "ref": true, "return": true, "static": true,
-	"unsafe": true, "where": true, "while": true, "async": true, "dyn": true, "yield": true,
+	"for": true, "if": true, "in": true, "match": true, "move": true, "mut": true,
+	"return": true, "while": true, "async": true,
 }
 
 // operand is whether an expression can end with t.
@@ -16,7 +15,7 @@ func operand(t token) bool {
 	case word:
 		return !notOperands[t.text]
 	}
-	return t.kind == punct && (t.text == ")" || t.text == "]" || t.text == "?")
+	return t.kind == punct && t.text == "?"
 }
 
 // counter counts the decision points in one run of tokens between brackets.

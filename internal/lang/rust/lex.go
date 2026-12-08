@@ -248,24 +248,24 @@ var closes = map[string]string{")": "(", "]": "[", "}": "{"}
 // code that does not compile should still scan.
 func pair(toks []token) {
 	var open []int
+	waiting := map[string]int{}
 	for i, t := range toks {
 		if t.kind != punct {
 			continue
 		}
 		if t.text == "(" || t.text == "[" || t.text == "{" {
-			open = append(open, i)
+			open, waiting[t.text] = append(open, i), waiting[t.text]+1
 			continue
 		}
-		opener, closing := closes[t.text]
-		if !closing {
+		opener := closes[t.text]
+		if waiting[opener] == 0 {
 			continue
 		}
-		for j := len(open) - 1; j >= 0; j-- {
-			if toks[open[j]].text == opener {
-				toks[open[j]].to, toks[i].to = i, open[j]
-				open = open[:j]
-				break
-			}
+		j := len(open) - 1
+		for ; toks[open[j]].text != opener; j-- {
+			waiting[toks[open[j]].text]--
 		}
+		toks[open[j]].to, toks[i].to = i, open[j]
+		open, waiting[opener] = open[:j], waiting[opener]-1
 	}
 }
