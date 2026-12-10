@@ -455,14 +455,20 @@ whether or not `double` was ever called. So does the line a function closes
 on, and each line of an arrow function's parameters. An lcov report also
 says how often each function was called. For a TypeScript or JavaScript
 source the reader takes that count, not the line's, on any line where a
-function starts; and a function the report says was never called, with
-nothing inside it called either, is not covered at all, whatever the report
-says of its lines.
+function starts; and a function the report says was never called is not
+covered at all, whatever the report says of its lines. What the report
+says of a function is looked for on the lines from where the function
+starts to where its body does. When it says nothing there, as when the
+line is left out of the report, the function's lines decide; what the
+report says of the functions inside it is never taken for its own.
 
-Two limits remain. Functions that start on the same line share what ran of
-them: of two on a line, one called and one not, each reads half covered.
-And Node counts comment lines and blank lines as run, so a function that
-ran in part reads a little higher than it would by statements.
+Three limits remain. Functions that start on the same line share what ran
+of them: of two on a line, one called and one not, each reads half covered.
+A line where a function starts reads as that function does, so a called
+function whose whole body is the start of one that never is, as in
+`(a) =>` with `(b) => a + b` on the next line, reads as not covered. And
+Node counts comment lines and blank lines as run, so a function that ran in
+part reads a little higher than it would by statements.
 
 ### Page data: CLI to page
 
@@ -556,16 +562,20 @@ own runner runs the tests written for it: the `.js`, `.mjs` and `.cjs`
 files that `node --test` would take for tests by their names, and that
 import or require `node:test`. umlv hands the runner those files and no
 others, so a test written for another runner is not run, and nor is a
-script that only sits in a `test` folder. Folders that hold no test of the
-project's own are not searched: the ones the scanner leaves out, such as
-`dist`, `fixtures` and `testdata`, but for `test`, `tests` and `__tests__`.
-A file name Node would read as a pattern (one with `*`, `?`, `[` or `{`)
-cannot be handed over, and nor can a list too long for one command line;
-`node --test` is then left to find the tests itself. All this needs Node
-20.11 or later and nothing installed. A project tested any other way names
-its own `command` and `report` in the policy, and the report may be
-istanbul's JSON or lcov: one whose tests are written in TypeScript, or need
-flags of their own, or do not import `node:test` themselves.
+script that only sits in a `test` folder. That also leaves out a test
+written in TypeScript, and one that reaches `node:test` through a helper,
+so when Node would have run more files by their names, umlv says how many
+were left out and names the first few: code that only they test reads as
+not covered. Folders that hold no test of the project's own are not
+searched: the ones the scanner leaves out, such as `dist`, `fixtures` and
+`testdata`, but for `test`, `tests` and `__tests__`. A file name Node
+would read as a pattern (one with `*`, `?`, `[` or `{`) cannot be handed
+over, and nor can a list too long for one command line; `node --test` is
+then left to find the tests itself. All this needs Node 20.11 or later and
+nothing installed. A project tested any other way names its own `command`
+and `report` in the policy, and the report may be istanbul's JSON or lcov:
+one whose tests are written in TypeScript, or need flags of their own, or
+do not import `node:test` themselves.
 
 ## Look
 

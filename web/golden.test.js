@@ -83,6 +83,23 @@ function inUTC(draw) {
   }
 }
 
+test('the zone the pages are drawn in is put back as it was', () => {
+  const before = process.env.TZ;
+  try {
+    for (const zone of ['Asia/Tokyo', undefined]) {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+      assert.equal(inUTC(() => process.env.TZ), 'UTC');
+      assert.equal(process.env.TZ, zone);
+      assert.throws(() => inUTC(() => { throw new Error('a draw that fails'); }));
+      assert.equal(process.env.TZ, zone, 'after a draw that failed');
+    }
+  } finally {
+    if (before === undefined) delete process.env.TZ;
+    else process.env.TZ = before;
+  }
+});
+
 test('the sample pages draw exactly what they drew before', () => {
   const drawn = inUTC(() => text(everything()));
   if (process.env.UPDATE_GOLDEN) writeFileSync(FILE, drawn);

@@ -388,7 +388,7 @@ func coverageCommand(p part, root, dir string) metrics.Command {
 		c.Report = filepath.Join(root, ".umlv", "raw", filepath.FromSlash(p.src.Root), filepath.FromSlash(strings.TrimPrefix(c.Report, raw)))
 	}
 	if len(p.command) > 0 {
-		c.Args = p.command
+		c.Args, c.Note = p.command, "" // the note was about the language's own command
 	}
 	if p.report != "" {
 		c.Report = p.report
@@ -413,6 +413,9 @@ func runTests(dir string, src lang.Source, first bool, c metrics.Command, stderr
 		where = " in " + src.Root
 	}
 	fmt.Fprintf(stderr, "umlv: running %s%s\n", strings.Join(c.Args, " "), where)
+	if c.Note != "" {
+		fmt.Fprintln(stderr, "umlv:", c.Note)
+	}
 	err := metrics.Run(dir, c, stderr)
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {

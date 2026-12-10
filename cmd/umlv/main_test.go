@@ -640,6 +640,36 @@ func TestASourcesOwnCommandAndReportMeasureIt(t *testing.T) {
 	}
 }
 
+func TestATestRunSaysWhichFilesNodeWasNotHandedUnlessThePolicyNamesTheCommand(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs Node's own test runner")
+	}
+	dir := t.TempDir()
+	const test = "import test from 'node:test';\nimport assert from 'node:assert';\n"
+	files(t, dir, map[string]string{
+		"package.json":    `{"type": "module"}`,
+		"lib/calc.js":     "export const add = (a, b) => a + b;\nexport const sub = (a, b) => a - b;\n",
+		"lib/add.test.js": test + "import { add } from './calc.js';\ntest('add', () => { assert.equal(add(1, 2), 3); });\n",
+		"lib/sub.test.ts": test + "import { sub } from './calc.js';\ntest('sub', () => { assert.equal(sub(3, 2), 1); });\n",
+	})
+	code, _, errOut, _ := umlv(t, "--metrics", "--no-open", dir)
+	ran := "--test-reporter-destination=stdout lib/add.test.js\n" +
+		"umlv: left out 1 file that node --test would also run by name (TypeScript, or not importing node:test): lib/sub.test.ts."
+	if code != 0 || !strings.Contains(errOut, ran) {
+		t.Fatalf("exit %d; want the one test handed to Node and the other said, in:\n%s", code, errOut)
+	}
+	calc := byID(readPage(t, dir))["lib/calc.js"]
+	if len(calc.Functions) != 2 || *calc.Functions[0].Coverage != 1 || *calc.Functions[1].Coverage != 0 {
+		t.Fatalf("calc = %+v; want add covered and sub, which only the test left out calls, not", calc)
+	}
+
+	// a command of the policy's own is not Node's list, and nothing is left out of it
+	os.WriteFile(filepath.Join(dir, ".umlv/policy.toml"), []byte("[coverage]\ncommand = [\"true\"]\n"), 0o644)
+	if _, _, errOut, _ := umlv(t, "--metrics", "--no-open", dir); !strings.Contains(errOut, "umlv: running true\n") || strings.Contains(errOut, "left out") {
+		t.Fatalf("with the policy's own command umlv said:\n%s", errOut)
+	}
+}
+
 func TestStopsWhenNoLanguageIsRecognised(t *testing.T) {
 	code, _, errOut, _ := umlv(t, "--no-open", t.TempDir())
 	if code != 1 || !strings.Contains(errOut, "--lang") {
