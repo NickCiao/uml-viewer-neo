@@ -1,9 +1,11 @@
 // Command umlv scans a Go, TypeScript, Python or Rust repo and writes one HTML
 // page of its modules, imports and grades to <repo>/.umlv/index.html, with
-// the same data in .umlv/data.json.
+// the same data in .umlv/data.json. With --serve it stays, and scans again
+// whenever a file changes.
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -11,6 +13,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -30,11 +33,15 @@ import (
 // languages, in the order detection tries them.
 var languages = []lang.Language{golang.Lang, python.Lang, typescript.Lang, rust.Lang}
 
-const usage = "usage: umlv [--metrics] [--lang go|typescript|python|rust] [--no-open] [repo]"
+const usage = "usage: umlv [--metrics] [--serve [--port n]] [--lang go|typescript|python|rust] [--no-open] [repo]"
+
+// The port --serve listens on unless --port names another: UMLV on a phone's keys.
+const defaultPort = 8658
 
 type options struct {
-	root, lang      string
-	metrics, noOpen bool
+	root, lang             string
+	metrics, noOpen, serve bool
+	port                   int
 }
 
 // usageError is a mistake on the command line, exit code 2. msg is empty
@@ -52,16 +59,34 @@ func run(args []string, stdout, stderr io.Writer, open func(string) error, now f
 	if err != nil {
 		return fail(err, stderr)
 	}
-	r, err := generate(o, stderr, now)
+	if o.serve {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+		defer stop()
+		err = serve(ctx, o, stdout, stderr, open, now)
+	} else {
+		var r result
+		r, err = scanned(o, stdout, stderr, now)
+		if err == nil {
+			openPage(o, r.out, open, stderr)
+		}
+	}
 	if err != nil {
 		return fail(err, stderr)
+	}
+	return 0
+}
+
+// scanned makes the page and says what the scan found.
+func scanned(o options, stdout, stderr io.Writer, now func() time.Time) (result, error) {
+	r, err := generate(o, stderr, now)
+	if err != nil {
+		return r, err
 	}
 	if broken := ruleBreaks(r.page); broken != "" {
 		fmt.Fprintln(stderr, broken)
 	}
 	fmt.Fprintln(stdout, summary(r, o.metrics))
-	openPage(o, r.out, open, stderr)
-	return 0
+	return r, nil
 }
 
 func parseArgs(args []string, stderr io.Writer) (options, error) {
@@ -72,11 +97,16 @@ func parseArgs(args []string, stderr io.Writer) (options, error) {
 	flags.BoolVar(&o.metrics, "metrics", false, "run the repo's tests with coverage first")
 	flags.StringVar(&o.lang, "lang", "", "go, typescript, python or rust; overrides detection")
 	flags.BoolVar(&o.noOpen, "no-open", false, "write the page without opening a browser")
+	flags.BoolVar(&o.serve, "serve", false, "serve the page on this machine, and scan again when a file changes")
+	flags.IntVar(&o.port, "port", defaultPort, "the port for --serve; 0 picks a free one")
 	if err := flags.Parse(args); err != nil {
 		return o, usageError{}
 	}
 	if flags.NArg() > 1 {
 		return o, usageError{usage}
+	}
+	if o.port < 0 || o.port > 65535 || (o.port != defaultPort && !o.serve) {
+		return o, usageError{"--port is a port for --serve, from 0 to 65535"}
 	}
 	root, err := filepath.Abs(flags.Arg(0)) // "" means the current directory
 	if err != nil {
@@ -101,12 +131,14 @@ func fail(err error, stderr io.Writer) int {
 	return 1
 }
 
-// result is what a run made: the page, where it was written, and how many
-// modules the policy's omit list left out of it.
+// result is what a run made: the page, where it was written, how many
+// modules the policy's omit list left out of it, and the files it read
+// beside the sources: the policy and the coverage reports.
 type result struct {
 	page    facts.Page
 	out     string
 	omitted int
+	read    []string
 }
 
 // part is one source and what its scanner found, placed in the repo.
@@ -156,7 +188,18 @@ func generate(o options, stderr io.Writer, now func() time.Time) (result, error)
 		Levels: rules.levels, Ranks: rules.ranks, Proposals: rules.proposals,
 	})
 	out, err := write(o.root, p)
-	return result{page: p, out: out, omitted: found - len(scan.Modules)}, err
+	read := append(reports(o.root, parts), filepath.Join(o.root, filepath.FromSlash(policy.File)))
+	return result{page: p, out: out, omitted: found - len(scan.Modules), read: read}, err
+}
+
+// reports is where each source's coverage report is looked for.
+func reports(root string, parts []part) []string {
+	var out []string
+	for _, p := range parts {
+		dir := filepath.Join(root, filepath.FromSlash(p.src.Root))
+		out = append(out, coverageCommand(p, root, dir).ReportIn(dir))
+	}
+	return out
 }
 
 // firstPolicy is the policy for a repo that has none, written to it for the

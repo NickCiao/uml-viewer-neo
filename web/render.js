@@ -222,7 +222,7 @@ export function renderHeader(page, view, notice, ui) {
     (view.isa ? `<span>${ISA_MARK} inherits or implements</span>` : '') + ruleCount(view) +
     `<span><b>3+2</b> partners: used by above, uses below; +n outside this ${place}</span>` +
     `<button data-toggle-arrows>arrows ${ui.arrows ? 'on' : 'off'}</button></div>` +
-    `<div class="times">${times(page)}</div>` + diagrams(page) + proposalMark(page) +
+    `<div class="times">${times(page)}${ui.live ? ' · <span class="label">live</span>' : ''}</div>` + diagrams(page) + proposalMark(page) +
     (notice ? `<p class="notice">${esc(notice)}</p>` : '');
 }
 

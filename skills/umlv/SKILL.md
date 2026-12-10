@@ -26,6 +26,9 @@ umlv --metrics --no-open <repo>   # also runs the repo's tests with coverage: ca
   TypeScript). `--lang` scans just that one from the top. `--metrics` runs each language's tests.
   With several, `tree` follows the real folders (`web/src/app`), with no `src` level dropped.
 - Exit 1 means it stopped (read stderr: a missing tool, an unreadable policy); exit 2 means bad flags.
+- Never pass `--serve` yourself: it is for a human who keeps the page open, and it does not exit. It
+  scans again each time a file changes and rewrites `data.json` with every scan. If the human has
+  one running, read `data.json` as usual and skip your own run.
 
 ## data.json
 
