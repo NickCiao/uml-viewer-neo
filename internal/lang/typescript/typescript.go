@@ -34,7 +34,7 @@ const (
 var Lang = lang.Language{
 	Name: "typescript", Markers: []string{"tsconfig.json", "package.json"}, Scan: Scan,
 	Coverage: coverageCommand, Read: readCoverage, FileIDs: true,
-	CoverageHint: "vitest needs @vitest/coverage-v8 installed (npm install -D @vitest/coverage-v8); jest has coverage built in.",
+	CoverageHint: "vitest needs @vitest/coverage-v8 installed (npm install -D @vitest/coverage-v8); jest has coverage built in; Node's own test runner needs Node 20.11 or later.",
 }
 
 // Scan reports the modules, imports and functions of the project at root.
