@@ -37,6 +37,7 @@ test('a link into a folder that a re-scan removed opens the top with a notice', 
 test('zooming keeps the point under the pointer still, and panning moves the view', () => {
   assert.deepEqual(zoomAt([0, 0, 100, 100], 2, 50, 50), [25, 25, 50, 50]);
   assert.deepEqual(zoomAt([0, 0, 100, 100], 2, 0, 0), [0, 0, 50, 50]);
+  assert.deepEqual(zoomAt([10, 20, 100, 100], 2, 50, 50), [30, 35, 50, 50]); // a view that does not start at the origin
   assert.deepEqual(panBy([0, 0, 100, 100], 10, -5), [10, -5, 100, 100]);
 });
 
@@ -87,4 +88,5 @@ test('without a card, fitting is what it always was', () => {
 
 test('a card as wide as the stage is ignored, not divided by', () => {
   assert.deepEqual(fitted([-24, -24, 500, 300], 300, 958, 380), fitted([-24, -24, 500, 300], 300, 958));
+  assert.deepEqual(fitted([-24, -24, 500, 300], 380, 958, 380), fitted([-24, -24, 500, 300], 380, 958));
 });

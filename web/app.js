@@ -64,116 +64,167 @@ export function fitted([x, y, w, h], stageW, stageH, covered = 0) {
   return [x - (room - w * s) / (2 * s), y, stageW / s, stageH / s];
 }
 
+// What the page is showing. `state` is what the URL fragment holds; the rest
+// is worked out from it, or lasts only while the page is open.
 export function start(doc, win) {
   const page = JSON.parse(doc.getElementById('data').textContent);
-  const header = doc.getElementById('header');
-  const diagram = doc.getElementById('diagram');
-  const card = doc.getElementById('card');
-  let { state, notice } = restore(page, parseHash(win.location.hash));
-  let view = null;
-  let pos = null;
-  let zoomed = null; // a viewBox while zoomed or panned; null means fitted
-
-  const svg = () => diagram.querySelector('svg');
-  let content = null; // the diagram's own viewBox, before it is fitted to the stage
-  const fit = () => fitted(content, svg().clientWidth, svg().clientHeight, card.hidden ? 0 : card.offsetWidth);
-  const current = () => zoomed || fit();
-  const setView = (vb) => { zoomed = vb; svg().setAttribute('viewBox', vb.join(' ')); };
-
-  async function draw() {
-    view = state.types ? typesAt(page, state.folder) : viewAt(page, state.folder);
-    const keys = [...view.boxes, ...view.libraries].map((n) => n.key);
-    if (state.selected && !keys.includes(state.selected)) state = { ...state, selected: null };
-    pos = await layout(view);
-    zoomed = null; // fit to view on load and after every drill-down
-    paint();
-  }
-
-  function paint() {
-    header.innerHTML = renderHeader(page, view, notice, state);
-    // The card first: a fitted view is centred in the width it leaves.
-    card.hidden = !state.selected;
-    card.innerHTML = state.selected ? renderCard(page, view, state.selected) : '';
-    diagram.innerHTML = renderDiagram(view, pos, state);
-    if (svg()) {
-      content = svg().getAttribute('viewBox').split(' ').map(Number);
-      svg().setAttribute('viewBox', current().join(' '));
-    }
-    win.history.replaceState(null, '', formatHash(state) || win.location.pathname);
-  }
-
-  const open = (folder, types = false) => { state = { ...state, folder, types, selected: null }; notice = null; return draw(); };
-  const set = (changes) => { state = { ...state, ...changes }; paint(); };
-  // A folder opens into its modules, and a module that declares types into those.
-  const openSelected = () => {
-    const box = view.boxes.find((b) => b.key === state.selected);
-    if (box && (box.kind === 'folder' || box.kind === 'both')) open(box.key.split('/'));
-    else if (box && box.types) open(box.key.split('/'), true);
+  const app = {
+    win, page,
+    header: doc.getElementById('header'), diagram: doc.getElementById('diagram'), card: doc.getElementById('card'),
+    ...restore(page, parseHash(win.location.hash)), // state and notice
+    view: null, pos: null,
+    content: null, // the diagram's own viewBox, before it is fitted to the stage
+    zoomed: null, // a viewBox while zoomed or panned; null means fitted
+    drag: null, dragged: false,
   };
+  listen(app, doc);
+  return draw(app);
+}
 
-  let drag = null;
-  let dragged = false;
-  // The first click of a double-click selects the box; the second is ignored,
-  // and the double-click then opens whatever the first one selected.
-  diagram.addEventListener('click', (e) => {
-    if (dragged || e.detail > 1) return;
-    const node = e.target.closest('[data-key]');
-    set({ selected: node ? node.dataset.key : null });
-  });
-  diagram.addEventListener('dblclick', openSelected);
-  header.addEventListener('click', (e) => {
-    const crumb = e.target.closest('[data-folder]');
-    if (crumb) open(crumb.dataset.folder ? crumb.dataset.folder.split('/') : []);
-    else if (e.target.closest('[data-toggle-arrows]')) set({ arrows: !state.arrows });
-  });
-  card.addEventListener('click', (e) => {
-    const button = e.target.closest('[data-open]');
-    const types = e.target.closest('[data-types]');
-    if (button) open(button.dataset.open.split('/'));
-    else if (types) open(types.dataset.types.split('/'), true);
-  });
-  doc.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      const next = onEscape(state, page);
-      if (next.folder.length !== state.folder.length || next.types !== state.types) open(next.folder, next.types);
-      else set(next);
-    } else if (e.key === 'Enter') {
-      openSelected();
-    } else if (e.key === '0' && svg()) {
-      zoomed = null;
-      paint();
-    }
-  });
-  diagram.addEventListener('wheel', (e) => {
-    if (!svg()) return;
-    e.preventDefault();
-    const perPixel = current()[2] / svg().clientWidth;
-    if (e.ctrlKey || e.metaKey) {
-      const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg().getScreenCTM().inverse());
-      setView(zoomAt(current(), Math.exp(-e.deltaY * 0.002), pt.x, pt.y));
-    } else {
-      setView(panBy(current(), e.deltaX * perPixel, e.deltaY * perPixel));
-    }
-  }, { passive: false });
-  diagram.addEventListener('pointerdown', (e) => {
-    if (svg()) drag = { x: e.clientX, y: e.clientY, vb: current() };
-    dragged = false;
-  });
-  win.addEventListener('pointermove', (e) => {
-    if (!drag) return;
-    const dx = e.clientX - drag.x;
-    const dy = e.clientY - drag.y;
-    if (Math.abs(dx) + Math.abs(dy) > 3) dragged = true;
-    if (dragged) {
-      const perPixel = drag.vb[2] / svg().clientWidth;
-      setView(panBy(drag.vb, -dx * perPixel, -dy * perPixel));
-    }
-  });
-  win.addEventListener('pointerup', () => { drag = null; });
-  win.addEventListener('resize', () => { if (svg() && !zoomed) svg().setAttribute('viewBox', fit().join(' ')); });
-  win.addEventListener('hashchange', () => {
-    ({ state, notice } = restore(page, parseHash(win.location.hash)));
-    draw();
-  });
-  draw();
+const svgOf = (app) => app.diagram.querySelector('svg');
+const fit = (app) => fitted(app.content, svgOf(app).clientWidth, svgOf(app).clientHeight, app.card.hidden ? 0 : app.card.offsetWidth);
+const current = (app) => app.zoomed || fit(app);
+
+function setView(app, vb) {
+  app.zoomed = vb;
+  svgOf(app).setAttribute('viewBox', vb.join(' '));
+}
+
+async function draw(app) {
+  const { page, state } = app;
+  app.view = state.types ? typesAt(page, state.folder) : viewAt(page, state.folder);
+  const keys = [...app.view.boxes, ...app.view.libraries].map((n) => n.key);
+  if (state.selected && !keys.includes(state.selected)) app.state = { ...state, selected: null };
+  app.pos = await layout(app.view);
+  app.zoomed = null; // fit to view on load and after every drill-down
+  paint(app);
+}
+
+function paint(app) {
+  const { page, view, state } = app;
+  app.header.innerHTML = renderHeader(page, view, app.notice, state);
+  // The card first: a fitted view is centred in the width it leaves.
+  app.card.hidden = !state.selected;
+  app.card.innerHTML = state.selected ? renderCard(page, view, state.selected) : '';
+  app.diagram.innerHTML = renderDiagram(view, app.pos, state);
+  const svg = svgOf(app);
+  if (svg) {
+    app.content = svg.getAttribute('viewBox').split(' ').map(Number);
+    svg.setAttribute('viewBox', current(app).join(' '));
+  }
+  app.win.history.replaceState(null, '', formatHash(state) || app.win.location.pathname);
+}
+
+function open(app, folder, types = false) {
+  app.state = { ...app.state, folder, types, selected: null };
+  app.notice = null;
+  return draw(app);
+}
+
+function set(app, changes) {
+  app.state = { ...app.state, ...changes };
+  paint(app);
+}
+
+// A folder opens into its modules, and a module that declares types into those.
+function openSelected(app) {
+  const box = app.view.boxes.find((b) => b.key === app.state.selected);
+  if (!box) return;
+  if (box.kind === 'folder' || box.kind === 'both') open(app, box.key.split('/'));
+  else if (box.types) open(app, box.key.split('/'), true);
+}
+
+// The first click of a double-click selects the box; the second is ignored,
+// and the double-click then opens whatever the first one selected.
+function onDiagramClick(app, e) {
+  if (app.dragged || e.detail > 1) return;
+  const node = e.target.closest('[data-key]');
+  set(app, { selected: node ? node.dataset.key : null });
+}
+
+function onHeaderClick(app, e) {
+  const crumb = e.target.closest('[data-folder]');
+  if (crumb) open(app, crumb.dataset.folder ? crumb.dataset.folder.split('/') : []);
+  else if (e.target.closest('[data-toggle-arrows]')) set(app, { arrows: !app.state.arrows });
+}
+
+function onCardClick(app, e) {
+  const button = e.target.closest('[data-open]');
+  const types = e.target.closest('[data-types]');
+  if (button) open(app, button.dataset.open.split('/'));
+  else if (types) open(app, types.dataset.types.split('/'), true);
+}
+
+// Esc that changes the level draws the view again; one that only closes the card repaints.
+function onEscapeKey(app) {
+  const next = onEscape(app.state, app.page);
+  if (next.folder.length !== app.state.folder.length || next.types !== app.state.types) open(app, next.folder, next.types);
+  else set(app, next);
+}
+
+function onKey(app, e) {
+  if (e.key === 'Escape') onEscapeKey(app);
+  else if (e.key === 'Enter') openSelected(app);
+  else if (e.key === '0' && svgOf(app)) {
+    app.zoomed = null;
+    paint(app);
+  }
+}
+
+// The wheel pans; with Ctrl or ⌘ held, as a pinch sends it, it zooms about the pointer.
+function onWheel(app, e) {
+  const svg = svgOf(app);
+  if (!svg) return;
+  e.preventDefault();
+  if (e.ctrlKey || e.metaKey) {
+    const pt = new app.win.DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    setView(app, zoomAt(current(app), Math.exp(-e.deltaY * 0.002), pt.x, pt.y));
+  } else {
+    const perPixel = current(app)[2] / svg.clientWidth;
+    setView(app, panBy(current(app), e.deltaX * perPixel, e.deltaY * perPixel));
+  }
+}
+
+function onPointerDown(app, e) {
+  if (svgOf(app)) app.drag = { x: e.clientX, y: e.clientY, vb: current(app) };
+  app.dragged = false;
+}
+
+// A press that moves more than a few pixels is a drag, and the click that ends it selects nothing.
+function onPointerMove(app, e) {
+  if (!app.drag) return;
+  const dx = e.clientX - app.drag.x;
+  const dy = e.clientY - app.drag.y;
+  if (Math.abs(dx) + Math.abs(dy) > 3) app.dragged = true;
+  if (!app.dragged) return;
+  const perPixel = app.drag.vb[2] / svgOf(app).clientWidth;
+  setView(app, panBy(app.drag.vb, -dx * perPixel, -dy * perPixel));
+}
+
+function onPointerUp(app) {
+  app.drag = null;
+}
+
+function onResize(app) {
+  if (svgOf(app) && !app.zoomed) svgOf(app).setAttribute('viewBox', fit(app).join(' '));
+}
+
+function onHashChange(app) {
+  Object.assign(app, restore(app.page, parseHash(app.win.location.hash)));
+  return draw(app);
+}
+
+function listen(app, doc) {
+  const on = (target, type, handler, options) => target.addEventListener(type, (e) => handler(app, e), options);
+  on(app.diagram, 'click', onDiagramClick);
+  on(app.diagram, 'dblclick', openSelected);
+  on(app.header, 'click', onHeaderClick);
+  on(app.card, 'click', onCardClick);
+  on(doc, 'keydown', onKey);
+  on(app.diagram, 'wheel', onWheel, { passive: false });
+  on(app.diagram, 'pointerdown', onPointerDown);
+  on(app.win, 'pointermove', onPointerMove);
+  on(app.win, 'pointerup', onPointerUp);
+  on(app.win, 'resize', onResize);
+  on(app.win, 'hashchange', onHashChange);
 }

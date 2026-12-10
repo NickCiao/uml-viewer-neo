@@ -627,7 +627,12 @@ files written by hand until real ones are captured. Both live in the
 package's own `testdata/`. CRAP, stats and grading are table-driven,
 including both coverage edge cases. The page's `model.js` and `render.js`
 run under `node --test web/*.test.js` against the page data a Go test writes;
-the glob, because Node 22 does not take a folder there.
+the glob, because Node 22 does not take a folder there. `app.js` runs there
+too, against a stand-in for the few parts of the browser it touches, so
+every click, key and drag is tested without one. One test pins every drawing
+of the two sample pages to a file of the text they give, so any change to
+what the page draws shows up as a diff;
+`UPDATE_GOLDEN=1 node --test web/golden.test.js` writes the file again.
 An end-to-end test scans each sample repo and checks that the HTML carries
 its data. The tutorial's example, `examples/bakery`, is a Go module of its
 own, so the self-check skips it, and a test pins its lamps so the tutorial's

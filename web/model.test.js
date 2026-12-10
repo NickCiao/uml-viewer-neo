@@ -12,6 +12,14 @@ test('the top level shows one box per top-level name, plus used libraries', () =
   assert.deepEqual(view.libraries.map((l) => l.key), ['lib:zod']);
 });
 
+test('only the libraries in use are shown, in alphabetical order whatever order the page has them in', () => {
+  const libraries = [{ id: 'lib:zod', name: 'zod' }, { id: 'lib:unused', name: 'unused' }, { id: 'lib:axios', name: 'axios' }];
+  const modules = page.modules.map((m) => (m.id === 'src/pricing.ts' ? { ...m, uses: [...m.uses, 'lib:axios'] } : m));
+  const view = viewAt({ ...page, libraries, modules }, []);
+  assert.deepEqual(view.libraries.map((l) => l.name), ['axios', 'zod']);
+  assert.deepEqual(box(view, 'pricing').uses.on, ['cart', 'lib:axios']);
+});
+
 test("a folder that is also a module is one box with its folder's pooled lamp", () => {
   const cart = box(viewAt(page, []), 'cart');
   assert.equal(cart.kind, 'both');
@@ -52,12 +60,24 @@ test('a folder holding one module says so in the singular', () => {
   const one = { ...page, libraries: [], modules: [
     { id: 'cmd/app', tree: ['cmd', 'app'], name: 'app', source: 'cmd/app', grade: 'green', functions: [], uses: [] },
   ] };
-  assert.equal(box(viewAt(one, []), 'cmd').detail, '1 module · 1 measured');
+  const cmd = box(viewAt(one, []), 'cmd');
+  assert.equal(cmd.detail, '1 module · 1 measured');
+  // with no module of its own it is a folder and nothing else
+  assert.equal(cmd.kind, 'folder');
+  assert.equal(cmd.moduleId, null);
+});
+
+test('of two modules that score the same, a folder names the first as its worst', () => {
+  const module = (name) => ({ id: `lib/${name}`, tree: ['lib', name], name, source: `lib/${name}`, grade: 'amber',
+    stats: { mu: 6, sigma: 3, max: 9 }, functions: [], uses: [] });
+  const tied = { ...page, libraries: [], modules: [module('early'), module('late')] };
+  assert.equal(box(viewAt(tied, []), 'lib').worst.label, 'early');
 });
 
 test('a plain module box carries its stats', () => {
   const checkout = box(viewAt(page, []), 'checkout');
   assert.equal(checkout.kind, 'module');
+  assert.deepEqual([checkout.pool, checkout.worst], [null, null]); // those are a folder's
   assert.equal(checkout.grade, 'red');
   assert.equal(checkout.stats.mu, 16);
 });
