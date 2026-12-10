@@ -11,8 +11,6 @@ import { viewAt, typesAt } from './model.js';
 import { renderDiagram, renderHeader, renderCard } from './render.js';
 import { zoo } from './testdata/zoo.js';
 
-process.env.TZ = 'UTC'; // the header shows times in the viewer's zone
-
 const shop = JSON.parse(readFileSync(new URL('./testdata/shop.page.json', import.meta.url)));
 const FILE = new URL('./testdata/rendered.golden.txt', import.meta.url);
 
@@ -71,10 +69,24 @@ function text(all) {
   return all.map(([name, html]) => `## ${name}\n${html.replace(/<defs>.*<\/defs>/, once).replaceAll('><', '>\n<')}\n`).join('\n');
 }
 
+// The header shows times in the viewer's zone. The zone is set for as long as
+// the pages are drawn and no longer, so that the file reads the same when
+// every test file is run in one process, where another pins a zone of its own.
+function inUTC(draw) {
+  const zone = process.env.TZ;
+  process.env.TZ = 'UTC';
+  try {
+    return draw();
+  } finally {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  }
+}
+
 test('the sample pages draw exactly what they drew before', () => {
-  const drawn = text(everything());
+  const drawn = inUTC(() => text(everything()));
   if (process.env.UPDATE_GOLDEN) writeFileSync(FILE, drawn);
-  const want = readFileSync(FILE, 'utf8');
+  const want = readFileSync(FILE, 'utf8').replaceAll('\r\n', '\n'); // as Git may check the file out on Windows
   if (drawn === want) return;
   const now = drawn.split('\n');
   const then = want.split('\n');

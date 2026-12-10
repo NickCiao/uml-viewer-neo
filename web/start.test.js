@@ -12,6 +12,12 @@ const typed = {
   ],
 };
 
+// Folders two deep with no module of their own: a/ holds only a/b/, which holds the two modules.
+const deep = {
+  repo: 'deep', editorPrefix: '', libraries: [], folders: {}, modules: ['c', 'd'].map((name) => (
+    { id: `a/b/${name}`, tree: ['a', 'b', name], name, source: `a/b/${name}.js`, grade: 'unlit', functions: [], uses: [] })),
+};
+
 // A stand-in for the few parts of the DOM that start() touches. The stage is
 // 1000 by 600 pixels and an open card covers 380 of its width.
 function fakeDom(page, hash = '') {
@@ -169,6 +175,22 @@ test('Enter opens the selected box; Esc closes the card, then goes up', async ()
   assert.equal(dom.win.history.url, '/index.html');
 });
 
+test('a folder with no module of its own opens too, and Esc goes up one level at a time', async () => {
+  const dom = await opened(deep);
+  dom.diagram.on.click(at({ key: 'a' }));
+  await dom.after(() => key(dom, 'Enter'));
+  assert.deepEqual(crumbs(dom), ['', 'a']);
+  dom.diagram.on.click(at({ key: 'a/b' }));
+  await dom.after(() => dom.diagram.on.dblclick(at()));
+  assert.deepEqual(crumbs(dom), ['', 'a', 'a/b']);
+  assert.equal(dom.win.history.url, '#f=a%2Fb');
+
+  await dom.after(() => key(dom, 'Escape'));
+  assert.deepEqual(crumbs(dom), ['', 'a']);
+  await dom.after(() => key(dom, 'Escape'));
+  assert.deepEqual(crumbs(dom), ['']);
+});
+
 test('a module that declares types opens into them, by Enter or by its card', async () => {
   const dom = await opened(typed);
   dom.diagram.on.click(at({ key: 'sql' }));
@@ -248,6 +270,12 @@ test('the wheel pans, and with Ctrl or ⌘ zooms about the pointer; 0 fits the v
 
   key(dom, '0');
   assert.deepEqual(dom.box(), fit);
+
+  // another view is fitted when it opens, however the one before it was left
+  dom.diagram.on.wheel(wheel({ ctrlKey: true, deltaY: -100 }));
+  dom.diagram.on.click(at({ key: 'cart' }));
+  await dom.after(() => key(dom, 'Enter'));
+  assert.deepEqual(dom.box(), fitted(drawn(dom), 1000, 600));
 });
 
 test('dragging pans, and the click that ends a drag selects nothing', async () => {
@@ -261,6 +289,8 @@ test('dragging pans, and the click that ends a drag selects nothing', async () =
   dom.diagram.on.pointerdown({ clientX: 100, clientY: 100 });
   dom.win.on.pointermove({ clientX: 102, clientY: 101 }); // a shaky press is still a click
   assert.deepEqual(dom.box(), from);
+  dom.win.on.pointermove({ clientX: 102, clientY: 102 }); // four pixels in all, across and down, is a drag
+  assert.deepEqual(dom.box(), panBy(from, -2 * perPixel, -2 * perPixel));
   dom.win.on.pointermove({ clientX: 130, clientY: 80 });
   assert.deepEqual(dom.box(), panBy(from, -30 * perPixel, 20 * perPixel));
   dom.win.on.pointermove({ clientX: 101, clientY: 100 }); // back near the start, the drag goes on
