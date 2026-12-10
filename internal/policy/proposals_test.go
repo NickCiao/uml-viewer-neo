@@ -111,7 +111,7 @@ func TestRegroupedPutsWhatAGroupNamesUnderItAndLeavesTheRestWhereItIs(t *testing
 		{Name: "Shop as one", Omit: []string{"cmd"}, Groups: map[string][]string{
 			"shop":          {"orders", "./menu/"},
 			"shop/pricing/": {"money"},
-			"tools":         {"orders/store"}, // the closest name wins: this module leaves the folder that shop takes
+			"tools":         {"orders/store", "cmd/shop"}, // the closest name wins: this module leaves the folder that shop takes
 		}},
 		{Name: "As it is"},
 	}}
@@ -144,6 +144,7 @@ func TestRegroupedNotesNamesThatMatchNothing(t *testing.T) {
 	p := Policy{Proposals: []Proposal{{Name: "P", Omit: []string{"reprot", "report"}, Groups: map[string][]string{
 		"b": {"ordres", "menu"},
 		"a": {"shop/money"}, // a path in the repo is not what the page calls it
+		"c": {"report"},     // a name whose module the proposal leaves out is still a name that matches
 	}}}}
 	got, _, err := p.Regrouped(scan)
 	if err != nil {
@@ -175,9 +176,10 @@ func TestRegroupedRefusesToPutTwoModulesInOnePlace(t *testing.T) {
 		"one moved onto one that stayed":  {map[string][]string{"shared": {"b/core"}, "b": {"a/util"}}, nil, `a/util and b/util would both be at b/util`},
 		"one moved onto one further down": {map[string][]string{"shared": {"x/core"}, "a": {"b/util"}}, nil, `a/util and b/util would both be at a/util`},
 		// one of the two left out, or moved elsewhere, and there is room
-		"one of them left out":   {map[string][]string{"shared": {"a/util", "b/util"}}, []string{"b"}, ""},
-		"each in its own group":  {map[string][]string{"shared": {"a/util"}, "shared/b": {"b/util"}}, nil, ""},
-		"a move to where it was": {map[string][]string{"a": {"a/util"}, "shared": {"shared/core"}}, nil, ""},
+		"one of them left out":                {map[string][]string{"shared": {"a/util", "b/util"}}, []string{"b"}, ""},
+		"one moved to where one left out was": {map[string][]string{"b": {"a/util"}}, []string{"b/util"}, ""},
+		"each in its own group":               {map[string][]string{"shared": {"a/util"}, "shared/b": {"b/util"}}, nil, ""},
+		"a move to where it was":              {map[string][]string{"a": {"a/util"}, "shared": {"shared/core"}}, nil, ""},
 		// two the scan itself has in one place are not the proposal's doing
 		"nothing moved": {nil, nil, ""},
 	} {
