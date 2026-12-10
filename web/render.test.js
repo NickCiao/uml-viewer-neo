@@ -23,6 +23,8 @@ const on = { selected: null, arrows: true };
 
 test('esc makes markup inert', () => {
   assert.equal(esc(`<a href="x">&'`), '&lt;a href=&quot;x&quot;&gt;&amp;&#39;');
+  // nothing to say is no text at all, and a number is its digits, zero too
+  assert.deepEqual([esc(null), esc(undefined), esc(0)], ['', '', '0']);
 });
 
 test('badges show on-screen partners, then outside ones, and hide zero', () => {
@@ -65,6 +67,8 @@ test('an arrow lists at most ten imports and counts the rest', () => {
   assert.equal(text.length, 12);
   assert.equal(text[11], '… and 2 more');
   assert.equal(arrowText('a', 'b', [{ from: 'a', to: 'b' }], false), 'a → b');
+  // exactly ten are all listed, with nothing left to count
+  assert.equal(arrowText('a/', 'b/', imports.slice(0, 10), true).split('\n').pop(), 'a/m9 → b');
 });
 
 test('an arrow that breaks the dependency rule is red and dashed, with its own head, and says which imports', () => {
@@ -212,6 +216,15 @@ test('with arrows off only the selected box keeps its arrows', () => {
   assert.equal((renderDiagram(top, fakePos(top), { selected: null, arrows: false }).match(/class="arrow/g) || []).length, 0);
 });
 
+test('libraries are drawn one after another, with nothing between them', () => {
+  const two = { ...page, libraries: [...page.libraries, { id: 'lib:axios', name: 'axios' }],
+    modules: page.modules.map((m) => (m.id === 'src/pricing.ts' ? { ...m, uses: [...m.uses, 'lib:axios'] } : m)) };
+  const view = viewAt(two, []);
+  const svg = renderDiagram(view, fakePos(view), on);
+  assert.match(svg, /<g class="lib" data-key="lib:axios"[^>]*><ellipse[^>]*\/><text[^>]*>axios<\/text><\/g><g class="lib" data-key="lib:zod"/);
+  assert.ok(svg.endsWith('>zod</text></g></svg>'));
+});
+
 test('names are escaped in the diagram and the card', () => {
   const evil = structuredClone(page);
   evil.modules.find((m) => m.id === 'src/pricing.ts').tree = ['<img src=x onerror=alert(1)>'];
@@ -266,6 +279,15 @@ test('a module card spells out its grade and lists functions worst first', () =>
   assert.ok(html.includes('href="vscode://file/repo/src/checkout.ts:9"'));
 });
 
+test('a function that was not measured shows dashes, and is not marked as the worst', () => {
+  const unscored = structuredClone(page);
+  const checkout = unscored.modules.find((m) => m.id === 'src/checkout.ts');
+  checkout.functions = [{ name: 'later', file: 'src/checkout.ts', line: 30, exported: false, cc: 3 }];
+  const html = renderCard(unscored, viewAt(unscored, []), 'checkout');
+  assert.ok(html.includes('<tbody><tr><td><span class="vis" title="not exported">−</span> ' +
+    '<a href="vscode://file/repo/src/checkout.ts:30">later</a></td><td>–</td><td>3</td><td>–</td></tr></tbody>'));
+});
+
 test('a module card marks each function + when other modules can call it, − when not, and says so', () => {
   const html = renderCard(page, top, 'checkout');
   assert.ok(html.includes('<td><span class="vis" title="exported">+</span> <a href="vscode://file/repo/src/checkout.ts:9">run</a></td>'));
@@ -291,6 +313,19 @@ test('a fully measured folder just counts, and an unmeasured one says so', () =>
   assert.ok(renderCard(all, viewAt(all, []), 'cart').includes('<p>2 of 2 measured</p>'));
   const none = { ...page, folders: {} };
   assert.ok(renderCard(none, viewAt(none, []), 'cart').includes('Grade: not measured'));
+});
+
+test('a folder with nothing measured inside names no worst module, and lists what it holds', () => {
+  const module = (name) => ({ id: `tools/${name}.ts`, tree: ['tools', name], name, source: `tools/${name}.ts`, grade: 'unlit', functions: [], uses: [] });
+  const more = { ...page, modules: [...page.modules, module('saw'), module('vice')] };
+  const html = renderCard(more, viewAt(more, []), 'tools');
+  assert.equal(html, '<h2><span class="lamp-dot lamp-unlit"></span>tools/</h2><p>Grade: not measured</p>' +
+    '<p>0 of 2 modules measured; the grade covers only those</p><button data-open="tools">Open</button>' +
+    '<h3>Contents</h3><ul><li><span class="lamp-dot lamp-unlit"></span>saw</li><li><span class="lamp-dot lamp-unlit"></span>vice</li></ul>');
+});
+
+test('a card for something the view does not hold is empty', () => {
+  assert.equal(renderCard(page, top, 'cart/basket'), '');
 });
 
 test('a folder lamp says it pools every function inside', () => {

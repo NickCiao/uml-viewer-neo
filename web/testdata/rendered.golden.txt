@@ -1,0 +1,2939 @@
+## shop: header
+<nav class="crumbs">
+<a data-folder="">shop</a>
+</nav>
+<div class="legend">
+<span>
+<span class="lamp-dot lamp-red">
+</span>1 high</span> · <span>
+<span class="lamp-dot lamp-amber">
+</span>1 medium</span> · <span>
+<span class="lamp-dot lamp-green">
+</span>1 low</span> · <span>
+<span class="lamp-dot lamp-unlit">
+</span>1 not measured</span>
+<span>→ imports</span>
+<span>
+<svg class="isa-mark" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+<path class="arrow" d="M0,6 H15"/>
+<path class="isa" d="M15,1 L25,6 L15,11 z"/>
+</svg> inherits or implements</span>
+<span>
+<svg class="bad-mark" width="24" height="8" viewBox="0 0 24 8" aria-hidden="true">
+<path class="arrow bad" d="M0,4 H17"/>
+<path class="head-bad" d="M16,0 L24,4 L16,8 z"/>
+</svg> 1 import breaks the dependency rule</span>
+<span>
+<b>3+2</b> partners: used by above, uses below; +n outside this folder</span>
+<button data-toggle-arrows>arrows on</button>
+</div>
+<div class="times">
+<span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time>
+</div>
+
+## shop: header, arrows off, with a notice
+<nav class="crumbs">
+<a data-folder="">shop</a>
+</nav>
+<div class="legend">
+<span>
+<span class="lamp-dot lamp-red">
+</span>1 high</span> · <span>
+<span class="lamp-dot lamp-amber">
+</span>1 medium</span> · <span>
+<span class="lamp-dot lamp-green">
+</span>1 low</span> · <span>
+<span class="lamp-dot lamp-unlit">
+</span>1 not measured</span>
+<span>→ imports</span>
+<span>
+<svg class="isa-mark" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+<path class="arrow" d="M0,6 H15"/>
+<path class="isa" d="M15,1 L25,6 L15,11 z"/>
+</svg> inherits or implements</span>
+<span>
+<svg class="bad-mark" width="24" height="8" viewBox="0 0 24 8" aria-hidden="true">
+<path class="arrow bad" d="M0,4 H17"/>
+<path class="head-bad" d="M16,0 L24,4 L16,8 z"/>
+</svg> 1 import breaks the dependency rule</span>
+<span>
+<b>3+2</b> partners: used by above, uses below; +n outside this folder</span>
+<button data-toggle-arrows>arrows off</button>
+</div>
+<div class="times">
+<span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time>
+</div>
+<p class="notice">gone/ no longer &lt;exists&gt;</p>
+
+## shop: diagram
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 498" preserveAspectRatio="xMidYMin meet">
+<defs>
+<marker id="head" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto">
+<path class="head" d="M0,0 L8,4 L0,8 z"/>
+</marker>
+<marker id="head-hi" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto">
+<path class="head-hi" d="M0,0 L8,4 L0,8 z"/>
+</marker>
+<marker id="head-bad" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto">
+<path class="head-bad" d="M0,0 L8,4 L0,8 z"/>
+</marker>
+<marker id="isa" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto">
+<path class="isa isa" d="M1,1 L11,6 L1,11 z"/>
+</marker>
+<marker id="isa-hi" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto">
+<path class="isa isa-hi" d="M1,1 L11,6 L1,11 z"/>
+</marker>
+<marker id="isa-bad" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto">
+<path class="isa isa-bad" d="M1,1 L11,6 L1,11 z"/>
+</marker>
+</defs>
+<g class="edges">
+<g class="edge">
+<title>checkout → zod</title>
+<path class="hit" d="M40,128 L160,360"/>
+<path class="arrow" d="M40,128 L160,360" marker-end="url(#head)"/>
+</g>
+<g class="edge">
+<title>checkout → cart/ (1 import)
+checkout → cart/basket</title>
+<path class="hit" d="M40,128 L0,0"/>
+<path class="arrow" d="M40,128 L0,0" marker-end="url(#head)"/>
+</g>
+<g class="edge">
+<title>checkout → pricing (inherits)</title>
+<path class="hit" d="M40,128 L80,180"/>
+<path class="arrow" d="M40,128 L80,180" marker-end="url(#isa)"/>
+</g>
+<g class="edge">
+<title>shop → checkout</title>
+<path class="hit" d="M120,308 L40,90"/>
+<path class="arrow" d="M120,308 L40,90" marker-end="url(#head)"/>
+</g>
+<g class="edge">
+<title>pricing → cart/ (1 import, ✗ 1 breaks the dependency rule)
+✗ pricing → cart/basket (implements)</title>
+<path class="hit" d="M80,218 L0,0"/>
+<path class="arrow bad" d="M80,218 L0,0" marker-end="url(#isa-bad)"/>
+</g>
+</g>
+<g class="box folder" data-key="cart" transform="translate(0,0)">
+<rect width="201" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 9.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>cart</title>cart/ ›</text>
+<text class="detail" x="30" y="41">2 modules · 1 measured</text>
+<text class="badge bad" x="197" y="-9" text-anchor="end">
+<title>used by: checkout, pricing ✗</title>✗ 2</text>
+</g>
+<g class="box" data-key="checkout" transform="translate(40,90)">
+<rect width="105" height="38" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 30.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>checkout</title>checkout</text>
+<text class="badge" x="101" y="-9" text-anchor="end">
+<title>used by: shop</title>1</text>
+<text class="badge" x="101" y="52" text-anchor="end">
+<title>uses: cart, zod, pricing</title>3</text>
+</g>
+<g class="box" data-key="pricing" transform="translate(80,180)">
+<rect width="97" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 1.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>pricing</title>pricing</text>
+<text class="badge" x="93" y="-9" text-anchor="end">
+<title>used by: checkout</title>1</text>
+<text class="badge bad" x="93" y="52" text-anchor="end">
+<title>uses: cart ✗</title>✗ 1</text>
+</g>
+<g class="box" data-key="shop" transform="translate(120,270)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>shop</title>shop</text>
+<text class="badge" x="70" y="52" text-anchor="end">
+<title>uses: checkout</title>1</text>
+</g>
+<g class="lib" data-key="lib:zod" transform="translate(160,360)">
+<ellipse cx="27" cy="14" rx="27" ry="14"/>
+<text x="27" y="18" text-anchor="middle">zod</text>
+</g>
+</svg>
+
+## shop: diagram, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 498" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+</g>
+<g class="box folder" data-key="cart" transform="translate(0,0)">
+<rect width="201" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 9.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>cart</title>cart/ ›</text>
+<text class="detail" x="30" y="41">2 modules · 1 measured</text>
+<text class="badge bad" x="197" y="-9" text-anchor="end">
+<title>used by: checkout, pricing ✗</title>✗ 2</text>
+</g>
+<g class="box" data-key="checkout" transform="translate(40,90)">
+<rect width="105" height="38" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 30.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>checkout</title>checkout</text>
+<text class="badge" x="101" y="-9" text-anchor="end">
+<title>used by: shop</title>1</text>
+<text class="badge" x="101" y="52" text-anchor="end">
+<title>uses: cart, zod, pricing</title>3</text>
+</g>
+<g class="box" data-key="pricing" transform="translate(80,180)">
+<rect width="97" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 1.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>pricing</title>pricing</text>
+<text class="badge" x="93" y="-9" text-anchor="end">
+<title>used by: checkout</title>1</text>
+<text class="badge bad" x="93" y="52" text-anchor="end">
+<title>uses: cart ✗</title>✗ 1</text>
+</g>
+<g class="box" data-key="shop" transform="translate(120,270)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>shop</title>shop</text>
+<text class="badge" x="70" y="52" text-anchor="end">
+<title>uses: checkout</title>1</text>
+</g>
+<g class="lib" data-key="lib:zod" transform="translate(160,360)">
+<ellipse cx="27" cy="14" rx="27" ry="14"/>
+<text x="27" y="18" text-anchor="middle">zod</text>
+</g>
+</svg>
+
+## shop: diagram, cart selected
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 498" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>checkout → zod</title>
+<path class="hit" d="M40,128 L160,360"/>
+<path class="arrow faded" d="M40,128 L160,360" marker-end="url(#head)"/>
+</g>
+<g class="edge">
+<title>checkout → cart/ (1 import)
+checkout → cart/basket</title>
+<path class="hit" d="M40,128 L0,0"/>
+<path class="arrow hi" d="M40,128 L0,0" marker-end="url(#head-hi)"/>
+</g>
+<g class="edge">
+<title>checkout → pricing (inherits)</title>
+<path class="hit" d="M40,128 L80,180"/>
+<path class="arrow faded" d="M40,128 L80,180" marker-end="url(#isa)"/>
+</g>
+<g class="edge">
+<title>shop → checkout</title>
+<path class="hit" d="M120,308 L40,90"/>
+<path class="arrow faded" d="M120,308 L40,90" marker-end="url(#head)"/>
+</g>
+<g class="edge">
+<title>pricing → cart/ (1 import, ✗ 1 breaks the dependency rule)
+✗ pricing → cart/basket (implements)</title>
+<path class="hit" d="M80,218 L0,0"/>
+<path class="arrow hi bad" d="M80,218 L0,0" marker-end="url(#isa-bad)"/>
+</g>
+</g>
+<g class="box folder selected" data-key="cart" transform="translate(0,0)">
+<rect width="201" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 9.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>cart</title>cart/ ›</text>
+<text class="detail" x="30" y="41">2 modules · 1 measured</text>
+<text class="badge bad" x="197" y="-9" text-anchor="end">
+<title>used by: checkout, pricing ✗</title>✗ 2</text>
+</g>
+<g class="box" data-key="checkout" transform="translate(40,90)">
+<rect width="105" height="38" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 30.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>checkout</title>checkout</text>
+<text class="badge" x="101" y="-9" text-anchor="end">
+<title>used by: shop</title>1</text>
+<text class="badge" x="101" y="52" text-anchor="end">
+<title>uses: cart, zod, pricing</title>3</text>
+</g>
+<g class="box" data-key="pricing" transform="translate(80,180)">
+<rect width="97" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 1.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>pricing</title>pricing</text>
+<text class="badge" x="93" y="-9" text-anchor="end">
+<title>used by: checkout</title>1</text>
+<text class="badge bad" x="93" y="52" text-anchor="end">
+<title>uses: cart ✗</title>✗ 1</text>
+</g>
+<g class="box dim" data-key="shop" transform="translate(120,270)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>shop</title>shop</text>
+<text class="badge" x="70" y="52" text-anchor="end">
+<title>uses: checkout</title>1</text>
+</g>
+<g class="lib dim" data-key="lib:zod" transform="translate(160,360)">
+<ellipse cx="27" cy="14" rx="27" ry="14"/>
+<text x="27" y="18" text-anchor="middle">zod</text>
+</g>
+</svg>
+
+## shop: diagram, cart selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 498" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>checkout → cart/ (1 import)
+checkout → cart/basket</title>
+<path class="hit" d="M40,128 L0,0"/>
+<path class="arrow hi" d="M40,128 L0,0" marker-end="url(#head-hi)"/>
+</g>
+<g class="edge">
+<title>pricing → cart/ (1 import, ✗ 1 breaks the dependency rule)
+✗ pricing → cart/basket (implements)</title>
+<path class="hit" d="M80,218 L0,0"/>
+<path class="arrow hi bad" d="M80,218 L0,0" marker-end="url(#isa-bad)"/>
+</g>
+</g>
+<g class="box folder selected" data-key="cart" transform="translate(0,0)">
+<rect width="201" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 9.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>cart</title>cart/ ›</text>
+<text class="detail" x="30" y="41">2 modules · 1 measured</text>
+<text class="badge bad" x="197" y="-9" text-anchor="end">
+<title>used by: checkout, pricing ✗</title>✗ 2</text>
+</g>
+<g class="box" data-key="checkout" transform="translate(40,90)">
+<rect width="105" height="38" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 30.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>checkout</title>checkout</text>
+<text class="badge" x="101" y="-9" text-anchor="end">
+<title>used by: shop</title>1</text>
+<text class="badge" x="101" y="52" text-anchor="end">
+<title>uses: cart, zod, pricing</title>3</text>
+</g>
+<g class="box" data-key="pricing" transform="translate(80,180)">
+<rect width="97" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 1.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>pricing</title>pricing</text>
+<text class="badge" x="93" y="-9" text-anchor="end">
+<title>used by: checkout</title>1</text>
+<text class="badge bad" x="93" y="52" text-anchor="end">
+<title>uses: cart ✗</title>✗ 1</text>
+</g>
+<g class="box dim" data-key="shop" transform="translate(120,270)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>shop</title>shop</text>
+<text class="badge" x="70" y="52" text-anchor="end">
+<title>uses: checkout</title>1</text>
+</g>
+<g class="lib dim" data-key="lib:zod" transform="translate(160,360)">
+<ellipse cx="27" cy="14" rx="27" ry="14"/>
+<text x="27" y="18" text-anchor="middle">zod</text>
+</g>
+</svg>
+
+## shop: card of cart
+<h2>
+<span class="lamp-dot lamp-amber">
+</span>cart/</h2>
+<a class="path" href="vscode://file/repo/src/cart/index.ts">src/cart/index.ts</a>
+<p class="stats">This module's level: 2 of 3, counted from the outside in</p>
+<p>This module: not measured</p>
+<p>Grade: amber (μ + σ = 9.0 over all 2 measured functions inside; amber is over 8, up to 12)</p>
+<p class="stats">CRAP mean 6.6 · spread 2.4 · worst 9.0</p>
+<p>Worst module: basket, amber (μ + σ = 9.0)</p>
+<p>1 of 2 modules measured; the grade covers only those</p>
+<button data-open="cart">Open</button>
+<h3>Contents</h3>
+<ul>
+<li>
+<span class="lamp-dot lamp-amber">
+</span>basket</li>
+</ul>
+<h3>Used by</h3>
+<ul>
+<li>checkout</li>
+<li>pricing <span class="kind">implements</span> · <span class="bad">
+<span class="x">✗</span> breaks the dependency rule</span>
+</li>
+</ul>
+
+## shop: diagram, checkout selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 498" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>checkout → zod</title>
+<path class="hit" d="M40,128 L160,360"/>
+<path class="arrow hi" d="M40,128 L160,360" marker-end="url(#head-hi)"/>
+</g>
+<g class="edge">
+<title>checkout → cart/ (1 import)
+checkout → cart/basket</title>
+<path class="hit" d="M40,128 L0,0"/>
+<path class="arrow hi" d="M40,128 L0,0" marker-end="url(#head-hi)"/>
+</g>
+<g class="edge">
+<title>checkout → pricing (inherits)</title>
+<path class="hit" d="M40,128 L80,180"/>
+<path class="arrow hi" d="M40,128 L80,180" marker-end="url(#isa-hi)"/>
+</g>
+<g class="edge">
+<title>shop → checkout</title>
+<path class="hit" d="M120,308 L40,90"/>
+<path class="arrow hi" d="M120,308 L40,90" marker-end="url(#head-hi)"/>
+</g>
+</g>
+<g class="box folder" data-key="cart" transform="translate(0,0)">
+<rect width="201" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 9.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>cart</title>cart/ ›</text>
+<text class="detail" x="30" y="41">2 modules · 1 measured</text>
+<text class="badge bad" x="197" y="-9" text-anchor="end">
+<title>used by: checkout, pricing ✗</title>✗ 2</text>
+</g>
+<g class="box selected" data-key="checkout" transform="translate(40,90)">
+<rect width="105" height="38" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 30.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>checkout</title>checkout</text>
+<text class="badge" x="101" y="-9" text-anchor="end">
+<title>used by: shop</title>1</text>
+<text class="badge" x="101" y="52" text-anchor="end">
+<title>uses: cart, zod, pricing</title>3</text>
+</g>
+<g class="box" data-key="pricing" transform="translate(80,180)">
+<rect width="97" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 1.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>pricing</title>pricing</text>
+<text class="badge" x="93" y="-9" text-anchor="end">
+<title>used by: checkout</title>1</text>
+<text class="badge bad" x="93" y="52" text-anchor="end">
+<title>uses: cart ✗</title>✗ 1</text>
+</g>
+<g class="box" data-key="shop" transform="translate(120,270)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>shop</title>shop</text>
+<text class="badge" x="70" y="52" text-anchor="end">
+<title>uses: checkout</title>1</text>
+</g>
+<g class="lib" data-key="lib:zod" transform="translate(160,360)">
+<ellipse cx="27" cy="14" rx="27" ry="14"/>
+<text x="27" y="18" text-anchor="middle">zod</text>
+</g>
+</svg>
+
+## shop: card of checkout
+<h2>
+<span class="lamp-dot lamp-red">
+</span>checkout</h2>
+<a class="path" href="vscode://file/repo/src/checkout.ts">src/checkout.ts</a>
+<p class="stats">Level 1 of 3, counted from the outside in</p>
+<p>Grade: red (μ + σ = 30.0; red is over 12)</p>
+<p class="stats">CRAP mean 16.0 · spread 14.0 · worst 30.0</p>
+<h3>Functions</h3>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>crap</th>
+<th>cc</th>
+<th>cov</th>
+</tr>
+</thead>
+<tbody>
+<tr class="worst">
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/repo/src/checkout.ts:9">run</a>
+</td>
+<td>30.0</td>
+<td>5</td>
+<td>0%</td>
+</tr>
+<tr>
+<td>
+<span class="vis" title="not exported">−</span> <a href="vscode://file/repo/src/checkout.ts:19">neverCalled</a>
+</td>
+<td>2.0</td>
+<td>1</td>
+<td>0%</td>
+</tr>
+</tbody>
+</table>
+<p class="hint">+ callable from other modules · − not</p>
+<h3>Uses</h3>
+<ul>
+<li>cart</li>
+<li>zod</li>
+<li>pricing <span class="kind">inherits</span>
+</li>
+</ul>
+<h3>Used by</h3>
+<ul>
+<li>shop</li>
+</ul>
+
+## shop: diagram, pricing selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 498" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>checkout → pricing (inherits)</title>
+<path class="hit" d="M40,128 L80,180"/>
+<path class="arrow hi" d="M40,128 L80,180" marker-end="url(#isa-hi)"/>
+</g>
+<g class="edge">
+<title>pricing → cart/ (1 import, ✗ 1 breaks the dependency rule)
+✗ pricing → cart/basket (implements)</title>
+<path class="hit" d="M80,218 L0,0"/>
+<path class="arrow hi bad" d="M80,218 L0,0" marker-end="url(#isa-bad)"/>
+</g>
+</g>
+<g class="box folder" data-key="cart" transform="translate(0,0)">
+<rect width="201" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 9.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>cart</title>cart/ ›</text>
+<text class="detail" x="30" y="41">2 modules · 1 measured</text>
+<text class="badge bad" x="197" y="-9" text-anchor="end">
+<title>used by: checkout, pricing ✗</title>✗ 2</text>
+</g>
+<g class="box" data-key="checkout" transform="translate(40,90)">
+<rect width="105" height="38" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 30.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>checkout</title>checkout</text>
+<text class="badge" x="101" y="-9" text-anchor="end">
+<title>used by: shop</title>1</text>
+<text class="badge" x="101" y="52" text-anchor="end">
+<title>uses: cart, zod, pricing</title>3</text>
+</g>
+<g class="box selected" data-key="pricing" transform="translate(80,180)">
+<rect width="97" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 1.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>pricing</title>pricing</text>
+<text class="badge" x="93" y="-9" text-anchor="end">
+<title>used by: checkout</title>1</text>
+<text class="badge bad" x="93" y="52" text-anchor="end">
+<title>uses: cart ✗</title>✗ 1</text>
+</g>
+<g class="box dim" data-key="shop" transform="translate(120,270)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>shop</title>shop</text>
+<text class="badge" x="70" y="52" text-anchor="end">
+<title>uses: checkout</title>1</text>
+</g>
+<g class="lib dim" data-key="lib:zod" transform="translate(160,360)">
+<ellipse cx="27" cy="14" rx="27" ry="14"/>
+<text x="27" y="18" text-anchor="middle">zod</text>
+</g>
+</svg>
+
+## shop: card of pricing
+<h2>
+<span class="lamp-dot lamp-green">
+</span>pricing</h2>
+<a class="path" href="vscode://file/repo/src/pricing.ts">src/pricing.ts</a>
+<p class="stats">Level 3 of 3, counted from the outside in</p>
+<p>Grade: green (μ + σ = 1.0; green is 8 or less)</p>
+<p class="stats">CRAP mean 1.0 · spread 0.0 · worst 1.0</p>
+<h3>Functions</h3>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>crap</th>
+<th>cc</th>
+<th>cov</th>
+</tr>
+</thead>
+<tbody>
+<tr class="worst">
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/repo/src/pricing.ts:3">total</a>
+</td>
+<td>1.0</td>
+<td>1</td>
+<td>100%</td>
+</tr>
+</tbody>
+</table>
+<p class="hint">+ callable from other modules · − not</p>
+<h3>Uses</h3>
+<ul>
+<li>cart <span class="kind">implements</span> · <span class="bad">
+<span class="x">✗</span> breaks the dependency rule</span>
+</li>
+</ul>
+<h3>Used by</h3>
+<ul>
+<li>checkout <span class="kind">inherits</span>
+</li>
+</ul>
+
+## shop: diagram, shop selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 498" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>shop → checkout</title>
+<path class="hit" d="M120,308 L40,90"/>
+<path class="arrow hi" d="M120,308 L40,90" marker-end="url(#head-hi)"/>
+</g>
+</g>
+<g class="box folder dim" data-key="cart" transform="translate(0,0)">
+<rect width="201" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 9.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>cart</title>cart/ ›</text>
+<text class="detail" x="30" y="41">2 modules · 1 measured</text>
+<text class="badge bad" x="197" y="-9" text-anchor="end">
+<title>used by: checkout, pricing ✗</title>✗ 2</text>
+</g>
+<g class="box" data-key="checkout" transform="translate(40,90)">
+<rect width="105" height="38" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 30.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>checkout</title>checkout</text>
+<text class="badge" x="101" y="-9" text-anchor="end">
+<title>used by: shop</title>1</text>
+<text class="badge" x="101" y="52" text-anchor="end">
+<title>uses: cart, zod, pricing</title>3</text>
+</g>
+<g class="box dim" data-key="pricing" transform="translate(80,180)">
+<rect width="97" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 1.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>pricing</title>pricing</text>
+<text class="badge" x="93" y="-9" text-anchor="end">
+<title>used by: checkout</title>1</text>
+<text class="badge bad" x="93" y="52" text-anchor="end">
+<title>uses: cart ✗</title>✗ 1</text>
+</g>
+<g class="box selected" data-key="shop" transform="translate(120,270)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>shop</title>shop</text>
+<text class="badge" x="70" y="52" text-anchor="end">
+<title>uses: checkout</title>1</text>
+</g>
+<g class="lib dim" data-key="lib:zod" transform="translate(160,360)">
+<ellipse cx="27" cy="14" rx="27" ry="14"/>
+<text x="27" y="18" text-anchor="middle">zod</text>
+</g>
+</svg>
+
+## shop: card of shop
+<h2>
+<span class="lamp-dot lamp-unlit">
+</span>shop</h2>
+<a class="path" href="vscode://file/repo/src/index.ts">src/index.ts</a>
+<p class="stats">Level 1 of 3, counted from the outside in</p>
+<p>Grade: not measured</p>
+<h3>Uses</h3>
+<ul>
+<li>checkout</li>
+</ul>
+
+## shop: diagram, lib:zod selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 498" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>checkout → zod</title>
+<path class="hit" d="M40,128 L160,360"/>
+<path class="arrow hi" d="M40,128 L160,360" marker-end="url(#head-hi)"/>
+</g>
+</g>
+<g class="box folder dim" data-key="cart" transform="translate(0,0)">
+<rect width="201" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 9.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>cart</title>cart/ ›</text>
+<text class="detail" x="30" y="41">2 modules · 1 measured</text>
+<text class="badge bad" x="197" y="-9" text-anchor="end">
+<title>used by: checkout, pricing ✗</title>✗ 2</text>
+</g>
+<g class="box" data-key="checkout" transform="translate(40,90)">
+<rect width="105" height="38" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 30.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>checkout</title>checkout</text>
+<text class="badge" x="101" y="-9" text-anchor="end">
+<title>used by: shop</title>1</text>
+<text class="badge" x="101" y="52" text-anchor="end">
+<title>uses: cart, zod, pricing</title>3</text>
+</g>
+<g class="box dim" data-key="pricing" transform="translate(80,180)">
+<rect width="97" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 1.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>pricing</title>pricing</text>
+<text class="badge" x="93" y="-9" text-anchor="end">
+<title>used by: checkout</title>1</text>
+<text class="badge bad" x="93" y="52" text-anchor="end">
+<title>uses: cart ✗</title>✗ 1</text>
+</g>
+<g class="box dim" data-key="shop" transform="translate(120,270)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>shop</title>shop</text>
+<text class="badge" x="70" y="52" text-anchor="end">
+<title>uses: checkout</title>1</text>
+</g>
+<g class="lib selected" data-key="lib:zod" transform="translate(160,360)">
+<ellipse cx="27" cy="14" rx="27" ry="14"/>
+<text x="27" y="18" text-anchor="middle">zod</text>
+</g>
+</svg>
+
+## shop: card of lib:zod
+<h2>zod</h2>
+<p class="path">outside library</p>
+<h3>Used by</h3>
+<ul>
+<li>checkout</li>
+</ul>
+
+## shop, cart/: header
+<nav class="crumbs">
+<a data-folder="">shop</a> <a data-folder="cart">cart/</a>
+</nav>
+<div class="legend">
+<span>
+<span class="lamp-dot lamp-red">
+</span>0 high</span> · <span>
+<span class="lamp-dot lamp-amber">
+</span>1 medium</span> · <span>
+<span class="lamp-dot lamp-green">
+</span>0 low</span> · <span>
+<span class="lamp-dot lamp-unlit">
+</span>1 not measured</span>
+<span>→ imports</span>
+<span>
+<svg class="isa-mark" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+<path class="arrow" d="M0,6 H15"/>
+<path class="isa" d="M15,1 L25,6 L15,11 z"/>
+</svg> inherits or implements</span>
+<span>
+<svg class="bad-mark" width="24" height="8" viewBox="0 0 24 8" aria-hidden="true">
+<path class="arrow bad" d="M0,4 H17"/>
+<path class="head-bad" d="M16,0 L24,4 L16,8 z"/>
+</svg> 1 import breaks the dependency rule</span>
+<span>
+<b>3+2</b> partners: used by above, uses below; +n outside this folder</span>
+<button data-toggle-arrows>arrows on</button>
+</div>
+<div class="times">
+<span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time>
+</div>
+
+## shop, cart/: header, arrows off, with a notice
+<nav class="crumbs">
+<a data-folder="">shop</a> <a data-folder="cart">cart/</a>
+</nav>
+<div class="legend">
+<span>
+<span class="lamp-dot lamp-red">
+</span>0 high</span> · <span>
+<span class="lamp-dot lamp-amber">
+</span>1 medium</span> · <span>
+<span class="lamp-dot lamp-green">
+</span>0 low</span> · <span>
+<span class="lamp-dot lamp-unlit">
+</span>1 not measured</span>
+<span>→ imports</span>
+<span>
+<svg class="isa-mark" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+<path class="arrow" d="M0,6 H15"/>
+<path class="isa" d="M15,1 L25,6 L15,11 z"/>
+</svg> inherits or implements</span>
+<span>
+<svg class="bad-mark" width="24" height="8" viewBox="0 0 24 8" aria-hidden="true">
+<path class="arrow bad" d="M0,4 H17"/>
+<path class="head-bad" d="M16,0 L24,4 L16,8 z"/>
+</svg> 1 import breaks the dependency rule</span>
+<span>
+<b>3+2</b> partners: used by above, uses below; +n outside this folder</span>
+<button data-toggle-arrows>arrows off</button>
+</div>
+<div class="times">
+<span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time>
+</div>
+<p class="notice">gone/ no longer &lt;exists&gt;</p>
+
+## shop, cart/: diagram
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 228" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>cart → basket</title>
+<path class="hit" d="M0,38 L40,90"/>
+<path class="arrow" d="M0,38 L40,90" marker-end="url(#head)"/>
+</g>
+</g>
+<g class="box" data-key="cart" transform="translate(0,0)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>cart</title>cart</text>
+<text class="badge" x="70" y="52" text-anchor="end">
+<title>uses: cart/basket</title>1</text>
+</g>
+<g class="box" data-key="cart/basket" transform="translate(40,90)">
+<rect width="89" height="38" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>Grade: amber (μ + σ = 9.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>basket</title>basket</text>
+<text class="badge bad" x="85" y="-9" text-anchor="end">
+<title>used by: cart, checkout (outside), pricing (outside) ✗</title>✗ 1+2</text>
+</g>
+</svg>
+
+## shop, cart/: diagram, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 228" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+</g>
+<g class="box" data-key="cart" transform="translate(0,0)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>cart</title>cart</text>
+<text class="badge" x="70" y="52" text-anchor="end">
+<title>uses: cart/basket</title>1</text>
+</g>
+<g class="box" data-key="cart/basket" transform="translate(40,90)">
+<rect width="89" height="38" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>Grade: amber (μ + σ = 9.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>basket</title>basket</text>
+<text class="badge bad" x="85" y="-9" text-anchor="end">
+<title>used by: cart, checkout (outside), pricing (outside) ✗</title>✗ 1+2</text>
+</g>
+</svg>
+
+## shop, cart/: diagram, cart selected
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 228" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>cart → basket</title>
+<path class="hit" d="M0,38 L40,90"/>
+<path class="arrow hi" d="M0,38 L40,90" marker-end="url(#head-hi)"/>
+</g>
+</g>
+<g class="box selected" data-key="cart" transform="translate(0,0)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>cart</title>cart</text>
+<text class="badge" x="70" y="52" text-anchor="end">
+<title>uses: cart/basket</title>1</text>
+</g>
+<g class="box" data-key="cart/basket" transform="translate(40,90)">
+<rect width="89" height="38" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>Grade: amber (μ + σ = 9.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>basket</title>basket</text>
+<text class="badge bad" x="85" y="-9" text-anchor="end">
+<title>used by: cart, checkout (outside), pricing (outside) ✗</title>✗ 1+2</text>
+</g>
+</svg>
+
+## shop, cart/: diagram, cart selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 228" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>cart → basket</title>
+<path class="hit" d="M0,38 L40,90"/>
+<path class="arrow hi" d="M0,38 L40,90" marker-end="url(#head-hi)"/>
+</g>
+</g>
+<g class="box selected" data-key="cart" transform="translate(0,0)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>cart</title>cart</text>
+<text class="badge" x="70" y="52" text-anchor="end">
+<title>uses: cart/basket</title>1</text>
+</g>
+<g class="box" data-key="cart/basket" transform="translate(40,90)">
+<rect width="89" height="38" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>Grade: amber (μ + σ = 9.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>basket</title>basket</text>
+<text class="badge bad" x="85" y="-9" text-anchor="end">
+<title>used by: cart, checkout (outside), pricing (outside) ✗</title>✗ 1+2</text>
+</g>
+</svg>
+
+## shop, cart/: card of cart
+<h2>
+<span class="lamp-dot lamp-unlit">
+</span>cart</h2>
+<a class="path" href="vscode://file/repo/src/cart/index.ts">src/cart/index.ts</a>
+<p class="stats">Level 2 of 3, counted from the outside in</p>
+<p>Grade: not measured</p>
+<h3>Uses</h3>
+<ul>
+<li>cart/basket</li>
+</ul>
+
+## shop, cart/: diagram, cart/basket selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 228" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>cart → basket</title>
+<path class="hit" d="M0,38 L40,90"/>
+<path class="arrow hi" d="M0,38 L40,90" marker-end="url(#head-hi)"/>
+</g>
+</g>
+<g class="box" data-key="cart" transform="translate(0,0)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>cart</title>cart</text>
+<text class="badge" x="70" y="52" text-anchor="end">
+<title>uses: cart/basket</title>1</text>
+</g>
+<g class="box selected" data-key="cart/basket" transform="translate(40,90)">
+<rect width="89" height="38" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>Grade: amber (μ + σ = 9.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>basket</title>basket</text>
+<text class="badge bad" x="85" y="-9" text-anchor="end">
+<title>used by: cart, checkout (outside), pricing (outside) ✗</title>✗ 1+2</text>
+</g>
+</svg>
+
+## shop, cart/: card of cart/basket
+<h2>
+<span class="lamp-dot lamp-amber">
+</span>basket</h2>
+<a class="path" href="vscode://file/repo/src/cart/basket.ts">src/cart/basket.ts</a>
+<p class="stats">Level 2 of 3, counted from the outside in</p>
+<p>Grade: amber (μ + σ = 9.0; amber is over 8, up to 12)</p>
+<p class="stats">CRAP mean 6.6 · spread 2.4 · worst 9.0</p>
+<h3>Functions</h3>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>crap</th>
+<th>cc</th>
+<th>cov</th>
+</tr>
+</thead>
+<tbody>
+<tr class="worst">
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/repo/src/cart/basket.ts:8">Basket.full</a>
+</td>
+<td>9.0</td>
+<td>9</td>
+<td>100%</td>
+</tr>
+<tr>
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/repo/src/cart/basket.ts:4">Basket.add</a>
+</td>
+<td>4.1</td>
+<td>3</td>
+<td>50%</td>
+</tr>
+</tbody>
+</table>
+<p class="hint">+ callable from other modules · − not</p>
+<h3>Used by</h3>
+<ul>
+<li>cart</li>
+<li class="off">checkout (outside)</li>
+<li class="off">pricing (outside) <span class="kind">implements</span> · <span class="bad">
+<span class="x">✗</span> breaks the dependency rule</span>
+</li>
+</ul>
+
+## bare shop: header
+<nav class="crumbs">
+<a data-folder="">shop</a>
+</nav>
+<div class="legend">
+<span>
+<span class="lamp-dot lamp-unlit">
+</span>not measured: run <code>umlv --metrics</code>
+</span>
+<span>→ imports</span>
+<span>
+<b>3+2</b> partners: used by above, uses below; +n outside this folder</span>
+<button data-toggle-arrows>arrows on</button>
+</div>
+<div class="times">
+<span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> none yet</div>
+
+## bare shop: card of checkout
+<h2>
+<span class="lamp-dot lamp-red">
+</span>checkout</h2>
+<a class="path" href="vscode://file/repo/src/checkout.ts">src/checkout.ts</a>
+<p class="stats">Level 1 of 0, counted from the outside in</p>
+<p>Grade: red (μ + σ = 30.0; red is )</p>
+<p class="stats">CRAP mean 16.0 · spread 14.0 · worst 30.0</p>
+<h3>Functions</h3>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>crap</th>
+<th>cc</th>
+<th>cov</th>
+</tr>
+</thead>
+<tbody>
+<tr class="worst">
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/repo/src/checkout.ts:9">run</a>
+</td>
+<td>30.0</td>
+<td>5</td>
+<td>0%</td>
+</tr>
+<tr>
+<td>
+<span class="vis" title="not exported">−</span> <a href="vscode://file/repo/src/checkout.ts:19">neverCalled</a>
+</td>
+<td>2.0</td>
+<td>1</td>
+<td>0%</td>
+</tr>
+</tbody>
+</table>
+<p class="hint">+ callable from other modules · − not</p>
+<h3>Uses</h3>
+<ul>
+<li>cart</li>
+<li>zod</li>
+<li>pricing</li>
+</ul>
+<h3>Used by</h3>
+<ul>
+<li>shop</li>
+</ul>
+
+## zoo: header
+<nav class="crumbs">
+<a data-folder="">zoo</a>
+</nav>
+<div class="legend">
+<span>
+<span class="lamp-dot lamp-red">
+</span>0 high</span> · <span>
+<span class="lamp-dot lamp-amber">
+</span>0 medium</span> · <span>
+<span class="lamp-dot lamp-green">
+</span>3 low</span> · <span>
+<span class="lamp-dot lamp-unlit">
+</span>0 not measured</span>
+<span>→ imports</span>
+<span>
+<svg class="isa-mark" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+<path class="arrow" d="M0,6 H15"/>
+<path class="isa" d="M15,1 L25,6 L15,11 z"/>
+</svg> inherits or implements</span>
+<span>
+<b>3+2</b> partners: used by above, uses below; +n outside this folder</span>
+<button data-toggle-arrows>arrows on</button>
+</div>
+<div class="times">
+<span class="label">scanned</span>  · <span class="label">coverage</span> <time title="2026-01-01T00:00:00Z">2026-01-01 00:00</time>
+</div>
+
+## zoo: header, arrows off, with a notice
+<nav class="crumbs">
+<a data-folder="">zoo</a>
+</nav>
+<div class="legend">
+<span>
+<span class="lamp-dot lamp-red">
+</span>0 high</span> · <span>
+<span class="lamp-dot lamp-amber">
+</span>0 medium</span> · <span>
+<span class="lamp-dot lamp-green">
+</span>3 low</span> · <span>
+<span class="lamp-dot lamp-unlit">
+</span>0 not measured</span>
+<span>→ imports</span>
+<span>
+<svg class="isa-mark" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+<path class="arrow" d="M0,6 H15"/>
+<path class="isa" d="M15,1 L25,6 L15,11 z"/>
+</svg> inherits or implements</span>
+<span>
+<b>3+2</b> partners: used by above, uses below; +n outside this folder</span>
+<button data-toggle-arrows>arrows off</button>
+</div>
+<div class="times">
+<span class="label">scanned</span>  · <span class="label">coverage</span> <time title="2026-01-01T00:00:00Z">2026-01-01 00:00</time>
+</div>
+<p class="notice">gone/ no longer &lt;exists&gt;</p>
+
+## zoo: diagram
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 318" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>sql/ → ports (1 import)
+sql → ports (implements)</title>
+<path class="hit" d="M80,236 L40,90"/>
+<path class="arrow" d="M80,236 L40,90" marker-end="url(#isa)"/>
+</g>
+</g>
+<g class="box" data-key="plain" transform="translate(0,0)">
+<rect width="81" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>plain</title>plain</text>
+</g>
+<g class="box" data-key="ports" transform="translate(40,90)">
+<rect width="97" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>ports</title>ports ›</text>
+<text class="badge" x="93" y="-9" text-anchor="end">
+<title>used by: sql</title>1</text>
+</g>
+<g class="box folder" data-key="sql" transform="translate(80,180)">
+<rect width="201" height="56" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: green (μ + σ = 4.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>sql</title>sql/ ›</text>
+<text class="detail" x="30" y="41">2 modules · 1 measured</text>
+<text class="badge" x="197" y="70" text-anchor="end">
+<title>uses: ports</title>1</text>
+</g>
+</svg>
+
+## zoo: diagram, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 318" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+</g>
+<g class="box" data-key="plain" transform="translate(0,0)">
+<rect width="81" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>plain</title>plain</text>
+</g>
+<g class="box" data-key="ports" transform="translate(40,90)">
+<rect width="97" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>ports</title>ports ›</text>
+<text class="badge" x="93" y="-9" text-anchor="end">
+<title>used by: sql</title>1</text>
+</g>
+<g class="box folder" data-key="sql" transform="translate(80,180)">
+<rect width="201" height="56" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: green (μ + σ = 4.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>sql</title>sql/ ›</text>
+<text class="detail" x="30" y="41">2 modules · 1 measured</text>
+<text class="badge" x="197" y="70" text-anchor="end">
+<title>uses: ports</title>1</text>
+</g>
+</svg>
+
+## zoo: diagram, plain selected
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 318" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>sql/ → ports (1 import)
+sql → ports (implements)</title>
+<path class="hit" d="M80,236 L40,90"/>
+<path class="arrow faded" d="M80,236 L40,90" marker-end="url(#isa)"/>
+</g>
+</g>
+<g class="box selected" data-key="plain" transform="translate(0,0)">
+<rect width="81" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>plain</title>plain</text>
+</g>
+<g class="box dim" data-key="ports" transform="translate(40,90)">
+<rect width="97" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>ports</title>ports ›</text>
+<text class="badge" x="93" y="-9" text-anchor="end">
+<title>used by: sql</title>1</text>
+</g>
+<g class="box folder dim" data-key="sql" transform="translate(80,180)">
+<rect width="201" height="56" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: green (μ + σ = 4.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>sql</title>sql/ ›</text>
+<text class="detail" x="30" y="41">2 modules · 1 measured</text>
+<text class="badge" x="197" y="70" text-anchor="end">
+<title>uses: ports</title>1</text>
+</g>
+</svg>
+
+## zoo: diagram, plain selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 318" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+</g>
+<g class="box selected" data-key="plain" transform="translate(0,0)">
+<rect width="81" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>plain</title>plain</text>
+</g>
+<g class="box dim" data-key="ports" transform="translate(40,90)">
+<rect width="97" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>ports</title>ports ›</text>
+<text class="badge" x="93" y="-9" text-anchor="end">
+<title>used by: sql</title>1</text>
+</g>
+<g class="box folder dim" data-key="sql" transform="translate(80,180)">
+<rect width="201" height="56" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: green (μ + σ = 4.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>sql</title>sql/ ›</text>
+<text class="detail" x="30" y="41">2 modules · 1 measured</text>
+<text class="badge" x="197" y="70" text-anchor="end">
+<title>uses: ports</title>1</text>
+</g>
+</svg>
+
+## zoo: card of plain
+<h2>
+<span class="lamp-dot lamp-green">
+</span>plain</h2>
+<a class="path" href="vscode://file/r/plain">plain</a>
+<p>Grade: green (no functions to score)</p>
+
+## zoo: diagram, ports selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 318" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>sql/ → ports (1 import)
+sql → ports (implements)</title>
+<path class="hit" d="M80,236 L40,90"/>
+<path class="arrow hi" d="M80,236 L40,90" marker-end="url(#isa-hi)"/>
+</g>
+</g>
+<g class="box dim" data-key="plain" transform="translate(0,0)">
+<rect width="81" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>plain</title>plain</text>
+</g>
+<g class="box selected" data-key="ports" transform="translate(40,90)">
+<rect width="97" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>ports</title>ports ›</text>
+<text class="badge" x="93" y="-9" text-anchor="end">
+<title>used by: sql</title>1</text>
+</g>
+<g class="box folder" data-key="sql" transform="translate(80,180)">
+<rect width="201" height="56" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: green (μ + σ = 4.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>sql</title>sql/ ›</text>
+<text class="detail" x="30" y="41">2 modules · 1 measured</text>
+<text class="badge" x="197" y="70" text-anchor="end">
+<title>uses: ports</title>1</text>
+</g>
+</svg>
+
+## zoo: card of ports
+<h2>
+<span class="lamp-dot lamp-green">
+</span>ports</h2>
+<a class="path" href="vscode://file/r/ports">ports</a>
+<p>Grade: green (no functions to score)</p>
+<p>3 types</p>
+<button data-types="ports">Open</button>
+<h3>Used by</h3>
+<ul>
+<li>sql <span class="kind">implements</span>
+</li>
+</ul>
+
+## zoo: diagram, sql selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 318" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>sql/ → ports (1 import)
+sql → ports (implements)</title>
+<path class="hit" d="M80,236 L40,90"/>
+<path class="arrow hi" d="M80,236 L40,90" marker-end="url(#isa-hi)"/>
+</g>
+</g>
+<g class="box dim" data-key="plain" transform="translate(0,0)">
+<rect width="81" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>plain</title>plain</text>
+</g>
+<g class="box" data-key="ports" transform="translate(40,90)">
+<rect width="97" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>ports</title>ports ›</text>
+<text class="badge" x="93" y="-9" text-anchor="end">
+<title>used by: sql</title>1</text>
+</g>
+<g class="box folder selected" data-key="sql" transform="translate(80,180)">
+<rect width="201" height="56" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: green (μ + σ = 4.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>sql</title>sql/ ›</text>
+<text class="detail" x="30" y="41">2 modules · 1 measured</text>
+<text class="badge" x="197" y="70" text-anchor="end">
+<title>uses: ports</title>1</text>
+</g>
+</svg>
+
+## zoo: card of sql
+<h2>
+<span class="lamp-dot lamp-green">
+</span>sql/</h2>
+<a class="path" href="vscode://file/r/sql">sql</a>
+<p>This module: green (μ + σ = 4.0; green is at most 8)</p>
+<p class="stats">CRAP mean 3.0 · spread 1.0 · worst 14.0</p>
+<h3>Functions</h3>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>crap</th>
+<th>cc</th>
+<th>cov</th>
+</tr>
+</thead>
+<tbody>
+<tr class="worst">
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/r/sql/sql.go:10">Open</a>
+</td>
+<td>14.0</td>
+<td>2</td>
+<td>100%</td>
+</tr>
+<tr>
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/r/sql/sql.go:10">Store.Put</a>
+</td>
+<td>4.0</td>
+<td>2</td>
+<td>100%</td>
+</tr>
+<tr>
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/r/sql/sql.go:10">Store.Get</a>
+</td>
+<td>2.0</td>
+<td>2</td>
+<td>100%</td>
+</tr>
+<tr>
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/r/sql/sql.go:10">missing.Lost</a>
+</td>
+<td>2.0</td>
+<td>2</td>
+<td>100%</td>
+</tr>
+<tr>
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/r/sql/sql.go:10">base.Name</a>
+</td>
+<td>2.0</td>
+<td>2</td>
+<td>100%</td>
+</tr>
+</tbody>
+</table>
+<p class="hint">+ callable from other modules · − not</p>
+<p>Grade: green (μ + σ = 4.0 over all 5 measured functions inside; green is at most 8)</p>
+<p class="stats">CRAP mean 3.0 · spread 1.0 · worst 14.0</p>
+<p>Worst module: sql, green (μ + σ = 4.0)</p>
+<p>1 of 2 modules measured; the grade covers only those</p>
+<button data-open="sql">Open</button>
+<h3>Contents</h3>
+<ul>
+<li>
+<span class="lamp-dot lamp-unlit">
+</span>driver ›</li>
+</ul>
+<h3>Uses</h3>
+<ul>
+<li>ports <span class="kind">implements</span>
+</li>
+</ul>
+
+## zoo, sql/: header
+<nav class="crumbs">
+<a data-folder="">zoo</a> <a data-folder="sql">sql/</a>
+</nav>
+<div class="legend">
+<span>
+<span class="lamp-dot lamp-red">
+</span>0 high</span> · <span>
+<span class="lamp-dot lamp-amber">
+</span>0 medium</span> · <span>
+<span class="lamp-dot lamp-green">
+</span>1 low</span> · <span>
+<span class="lamp-dot lamp-unlit">
+</span>1 not measured</span>
+<span>→ imports</span>
+<span>
+<svg class="isa-mark" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+<path class="arrow" d="M0,6 H15"/>
+<path class="isa" d="M15,1 L25,6 L15,11 z"/>
+</svg> inherits or implements</span>
+<span>
+<b>3+2</b> partners: used by above, uses below; +n outside this folder</span>
+<button data-toggle-arrows>arrows on</button>
+</div>
+<div class="times">
+<span class="label">scanned</span>  · <span class="label">coverage</span> <time title="2026-01-01T00:00:00Z">2026-01-01 00:00</time>
+</div>
+
+## zoo, sql/: header, arrows off, with a notice
+<nav class="crumbs">
+<a data-folder="">zoo</a> <a data-folder="sql">sql/</a>
+</nav>
+<div class="legend">
+<span>
+<span class="lamp-dot lamp-red">
+</span>0 high</span> · <span>
+<span class="lamp-dot lamp-amber">
+</span>0 medium</span> · <span>
+<span class="lamp-dot lamp-green">
+</span>1 low</span> · <span>
+<span class="lamp-dot lamp-unlit">
+</span>1 not measured</span>
+<span>→ imports</span>
+<span>
+<svg class="isa-mark" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+<path class="arrow" d="M0,6 H15"/>
+<path class="isa" d="M15,1 L25,6 L15,11 z"/>
+</svg> inherits or implements</span>
+<span>
+<b>3+2</b> partners: used by above, uses below; +n outside this folder</span>
+<button data-toggle-arrows>arrows off</button>
+</div>
+<div class="times">
+<span class="label">scanned</span>  · <span class="label">coverage</span> <time title="2026-01-01T00:00:00Z">2026-01-01 00:00</time>
+</div>
+<p class="notice">gone/ no longer &lt;exists&gt;</p>
+
+## zoo, sql/: diagram
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 228" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>driver → sql</title>
+<path class="hit" d="M40,128 L0,0"/>
+<path class="arrow" d="M40,128 L0,0" marker-end="url(#head)"/>
+</g>
+</g>
+<g class="box" data-key="sql" transform="translate(0,0)">
+<rect width="81" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 4.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>sql</title>sql ›</text>
+<text class="badge" x="77" y="-9" text-anchor="end">
+<title>used by: sql/driver</title>1</text>
+<text class="badge" x="77" y="52" text-anchor="end">
+<title>uses: ports (outside)</title>+1</text>
+</g>
+<g class="box" data-key="sql/driver" transform="translate(40,90)">
+<rect width="105" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>driver</title>driver ›</text>
+<text class="badge" x="101" y="52" text-anchor="end">
+<title>uses: sql</title>1</text>
+</g>
+</svg>
+
+## zoo, sql/: diagram, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 228" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+</g>
+<g class="box" data-key="sql" transform="translate(0,0)">
+<rect width="81" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 4.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>sql</title>sql ›</text>
+<text class="badge" x="77" y="-9" text-anchor="end">
+<title>used by: sql/driver</title>1</text>
+<text class="badge" x="77" y="52" text-anchor="end">
+<title>uses: ports (outside)</title>+1</text>
+</g>
+<g class="box" data-key="sql/driver" transform="translate(40,90)">
+<rect width="105" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>driver</title>driver ›</text>
+<text class="badge" x="101" y="52" text-anchor="end">
+<title>uses: sql</title>1</text>
+</g>
+</svg>
+
+## zoo, sql/: diagram, sql selected
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 228" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>driver → sql</title>
+<path class="hit" d="M40,128 L0,0"/>
+<path class="arrow hi" d="M40,128 L0,0" marker-end="url(#head-hi)"/>
+</g>
+</g>
+<g class="box selected" data-key="sql" transform="translate(0,0)">
+<rect width="81" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 4.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>sql</title>sql ›</text>
+<text class="badge" x="77" y="-9" text-anchor="end">
+<title>used by: sql/driver</title>1</text>
+<text class="badge" x="77" y="52" text-anchor="end">
+<title>uses: ports (outside)</title>+1</text>
+</g>
+<g class="box" data-key="sql/driver" transform="translate(40,90)">
+<rect width="105" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>driver</title>driver ›</text>
+<text class="badge" x="101" y="52" text-anchor="end">
+<title>uses: sql</title>1</text>
+</g>
+</svg>
+
+## zoo, sql/: diagram, sql selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 228" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>driver → sql</title>
+<path class="hit" d="M40,128 L0,0"/>
+<path class="arrow hi" d="M40,128 L0,0" marker-end="url(#head-hi)"/>
+</g>
+</g>
+<g class="box selected" data-key="sql" transform="translate(0,0)">
+<rect width="81" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 4.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>sql</title>sql ›</text>
+<text class="badge" x="77" y="-9" text-anchor="end">
+<title>used by: sql/driver</title>1</text>
+<text class="badge" x="77" y="52" text-anchor="end">
+<title>uses: ports (outside)</title>+1</text>
+</g>
+<g class="box" data-key="sql/driver" transform="translate(40,90)">
+<rect width="105" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>driver</title>driver ›</text>
+<text class="badge" x="101" y="52" text-anchor="end">
+<title>uses: sql</title>1</text>
+</g>
+</svg>
+
+## zoo, sql/: card of sql
+<h2>
+<span class="lamp-dot lamp-green">
+</span>sql</h2>
+<a class="path" href="vscode://file/r/sql">sql</a>
+<p>Grade: green (μ + σ = 4.0; green is at most 8)</p>
+<p class="stats">CRAP mean 3.0 · spread 1.0 · worst 14.0</p>
+<h3>Functions</h3>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>crap</th>
+<th>cc</th>
+<th>cov</th>
+</tr>
+</thead>
+<tbody>
+<tr class="worst">
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/r/sql/sql.go:10">Open</a>
+</td>
+<td>14.0</td>
+<td>2</td>
+<td>100%</td>
+</tr>
+<tr>
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/r/sql/sql.go:10">Store.Put</a>
+</td>
+<td>4.0</td>
+<td>2</td>
+<td>100%</td>
+</tr>
+<tr>
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/r/sql/sql.go:10">Store.Get</a>
+</td>
+<td>2.0</td>
+<td>2</td>
+<td>100%</td>
+</tr>
+<tr>
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/r/sql/sql.go:10">missing.Lost</a>
+</td>
+<td>2.0</td>
+<td>2</td>
+<td>100%</td>
+</tr>
+<tr>
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/r/sql/sql.go:10">base.Name</a>
+</td>
+<td>2.0</td>
+<td>2</td>
+<td>100%</td>
+</tr>
+</tbody>
+</table>
+<p class="hint">+ callable from other modules · − not</p>
+<p>3 types</p>
+<button data-types="sql">Open</button>
+<h3>Uses</h3>
+<ul>
+<li class="off">ports (outside) <span class="kind">implements</span>
+</li>
+</ul>
+<h3>Used by</h3>
+<ul>
+<li>sql/driver</li>
+</ul>
+
+## zoo, sql/: diagram, sql/driver selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 228" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>driver → sql</title>
+<path class="hit" d="M40,128 L0,0"/>
+<path class="arrow hi" d="M40,128 L0,0" marker-end="url(#head-hi)"/>
+</g>
+</g>
+<g class="box" data-key="sql" transform="translate(0,0)">
+<rect width="81" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 4.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>sql</title>sql ›</text>
+<text class="badge" x="77" y="-9" text-anchor="end">
+<title>used by: sql/driver</title>1</text>
+<text class="badge" x="77" y="52" text-anchor="end">
+<title>uses: ports (outside)</title>+1</text>
+</g>
+<g class="box selected" data-key="sql/driver" transform="translate(40,90)">
+<rect width="105" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>driver</title>driver ›</text>
+<text class="badge" x="101" y="52" text-anchor="end">
+<title>uses: sql</title>1</text>
+</g>
+</svg>
+
+## zoo, sql/: card of sql/driver
+<h2>
+<span class="lamp-dot lamp-unlit">
+</span>driver</h2>
+<a class="path" href="vscode://file/r/sql/driver">sql/driver</a>
+<p>Grade: not measured</p>
+<p>1 type</p>
+<button data-types="sql/driver">Open</button>
+<h3>Uses</h3>
+<ul>
+<li>sql</li>
+</ul>
+
+## zoo, types of ports: header
+<nav class="crumbs">
+<a data-folder="">zoo</a> <span class="here">ports types</span>
+</nav>
+<div class="legend">
+<span>
+<span class="lamp-dot lamp-red">
+</span>0 high</span> · <span>
+<span class="lamp-dot lamp-amber">
+</span>0 medium</span> · <span>
+<span class="lamp-dot lamp-green">
+</span>3 low</span> · <span>
+<span class="lamp-dot lamp-unlit">
+</span>0 not measured</span>
+<span>→ uses</span>
+<span>
+<svg class="isa-mark" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+<path class="arrow" d="M0,6 H15"/>
+<path class="isa" d="M15,1 L25,6 L15,11 z"/>
+</svg> inherits or implements</span>
+<span>
+<b>3+2</b> partners: used by above, uses below; +n outside this module</span>
+<button data-toggle-arrows>arrows on</button>
+</div>
+<div class="times">
+<span class="label">scanned</span>  · <span class="label">coverage</span> <time title="2026-01-01T00:00:00Z">2026-01-01 00:00</time>
+</div>
+
+## zoo, types of ports: header, arrows off, with a notice
+<nav class="crumbs">
+<a data-folder="">zoo</a> <span class="here">ports types</span>
+</nav>
+<div class="legend">
+<span>
+<span class="lamp-dot lamp-red">
+</span>0 high</span> · <span>
+<span class="lamp-dot lamp-amber">
+</span>0 medium</span> · <span>
+<span class="lamp-dot lamp-green">
+</span>3 low</span> · <span>
+<span class="lamp-dot lamp-unlit">
+</span>0 not measured</span>
+<span>→ uses</span>
+<span>
+<svg class="isa-mark" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+<path class="arrow" d="M0,6 H15"/>
+<path class="isa" d="M15,1 L25,6 L15,11 z"/>
+</svg> inherits or implements</span>
+<span>
+<b>3+2</b> partners: used by above, uses below; +n outside this module</span>
+<button data-toggle-arrows>arrows off</button>
+</div>
+<div class="times">
+<span class="label">scanned</span>  · <span class="label">coverage</span> <time title="2026-01-01T00:00:00Z">2026-01-01 00:00</time>
+</div>
+<p class="notice">gone/ no longer &lt;exists&gt;</p>
+
+## zoo, types of ports: diagram
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 318" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>Both → Named (inherits)</title>
+<path class="hit" d="M0,56 L40,90"/>
+<path class="arrow" d="M0,56 L40,90" marker-end="url(#isa)"/>
+</g>
+<g class="edge">
+<title>Both → Repo (inherits)</title>
+<path class="hit" d="M0,56 L80,180"/>
+<path class="arrow" d="M0,56 L80,180" marker-end="url(#isa)"/>
+</g>
+</g>
+<g class="box" data-key="Both" transform="translate(0,0)">
+<rect width="122" height="56" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Both</title>Both</text>
+<text class="detail" x="30" y="41">«interface»</text>
+<text class="badge" x="118" y="70" text-anchor="end">
+<title>uses: Named, Repo</title>2</text>
+</g>
+<g class="box" data-key="Named" transform="translate(40,90)">
+<rect width="122" height="56" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Named</title>Named</text>
+<text class="detail" x="30" y="41">«interface»</text>
+<text class="badge" x="118" y="-9" text-anchor="end">
+<title>used by: Both, sql (functions) (outside), sql.base (outside)</title>1+2</text>
+</g>
+<g class="box" data-key="Repo" transform="translate(80,180)">
+<rect width="122" height="56" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Repo</title>Repo</text>
+<text class="detail" x="30" y="41">«interface»</text>
+<text class="badge" x="118" y="-9" text-anchor="end">
+<title>used by: Both, sql.Store (outside)</title>1+1</text>
+</g>
+</svg>
+
+## zoo, types of ports: diagram, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 318" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+</g>
+<g class="box" data-key="Both" transform="translate(0,0)">
+<rect width="122" height="56" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Both</title>Both</text>
+<text class="detail" x="30" y="41">«interface»</text>
+<text class="badge" x="118" y="70" text-anchor="end">
+<title>uses: Named, Repo</title>2</text>
+</g>
+<g class="box" data-key="Named" transform="translate(40,90)">
+<rect width="122" height="56" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Named</title>Named</text>
+<text class="detail" x="30" y="41">«interface»</text>
+<text class="badge" x="118" y="-9" text-anchor="end">
+<title>used by: Both, sql (functions) (outside), sql.base (outside)</title>1+2</text>
+</g>
+<g class="box" data-key="Repo" transform="translate(80,180)">
+<rect width="122" height="56" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Repo</title>Repo</text>
+<text class="detail" x="30" y="41">«interface»</text>
+<text class="badge" x="118" y="-9" text-anchor="end">
+<title>used by: Both, sql.Store (outside)</title>1+1</text>
+</g>
+</svg>
+
+## zoo, types of ports: diagram, Both selected
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 318" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>Both → Named (inherits)</title>
+<path class="hit" d="M0,56 L40,90"/>
+<path class="arrow hi" d="M0,56 L40,90" marker-end="url(#isa-hi)"/>
+</g>
+<g class="edge">
+<title>Both → Repo (inherits)</title>
+<path class="hit" d="M0,56 L80,180"/>
+<path class="arrow hi" d="M0,56 L80,180" marker-end="url(#isa-hi)"/>
+</g>
+</g>
+<g class="box selected" data-key="Both" transform="translate(0,0)">
+<rect width="122" height="56" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Both</title>Both</text>
+<text class="detail" x="30" y="41">«interface»</text>
+<text class="badge" x="118" y="70" text-anchor="end">
+<title>uses: Named, Repo</title>2</text>
+</g>
+<g class="box" data-key="Named" transform="translate(40,90)">
+<rect width="122" height="56" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Named</title>Named</text>
+<text class="detail" x="30" y="41">«interface»</text>
+<text class="badge" x="118" y="-9" text-anchor="end">
+<title>used by: Both, sql (functions) (outside), sql.base (outside)</title>1+2</text>
+</g>
+<g class="box" data-key="Repo" transform="translate(80,180)">
+<rect width="122" height="56" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Repo</title>Repo</text>
+<text class="detail" x="30" y="41">«interface»</text>
+<text class="badge" x="118" y="-9" text-anchor="end">
+<title>used by: Both, sql.Store (outside)</title>1+1</text>
+</g>
+</svg>
+
+## zoo, types of ports: diagram, Both selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 318" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>Both → Named (inherits)</title>
+<path class="hit" d="M0,56 L40,90"/>
+<path class="arrow hi" d="M0,56 L40,90" marker-end="url(#isa-hi)"/>
+</g>
+<g class="edge">
+<title>Both → Repo (inherits)</title>
+<path class="hit" d="M0,56 L80,180"/>
+<path class="arrow hi" d="M0,56 L80,180" marker-end="url(#isa-hi)"/>
+</g>
+</g>
+<g class="box selected" data-key="Both" transform="translate(0,0)">
+<rect width="122" height="56" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Both</title>Both</text>
+<text class="detail" x="30" y="41">«interface»</text>
+<text class="badge" x="118" y="70" text-anchor="end">
+<title>uses: Named, Repo</title>2</text>
+</g>
+<g class="box" data-key="Named" transform="translate(40,90)">
+<rect width="122" height="56" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Named</title>Named</text>
+<text class="detail" x="30" y="41">«interface»</text>
+<text class="badge" x="118" y="-9" text-anchor="end">
+<title>used by: Both, sql (functions) (outside), sql.base (outside)</title>1+2</text>
+</g>
+<g class="box" data-key="Repo" transform="translate(80,180)">
+<rect width="122" height="56" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Repo</title>Repo</text>
+<text class="detail" x="30" y="41">«interface»</text>
+<text class="badge" x="118" y="-9" text-anchor="end">
+<title>used by: Both, sql.Store (outside)</title>1+1</text>
+</g>
+</svg>
+
+## zoo, types of ports: card of Both
+<h2>
+<span class="lamp-dot lamp-green">
+</span>Both</h2>
+<a class="path" href="vscode://file/r/ports/ports.go:16">ports/ports.go:16</a>
+<p class="stats">Interface in ports</p>
+<p>Grade: green (no functions to score)</p>
+<h3>Uses</h3>
+<ul>
+<li>Named <span class="kind">inherits</span>
+</li>
+<li>Repo <span class="kind">inherits</span>
+</li>
+</ul>
+
+## zoo, types of ports: diagram, Named selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 318" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>Both → Named (inherits)</title>
+<path class="hit" d="M0,56 L40,90"/>
+<path class="arrow hi" d="M0,56 L40,90" marker-end="url(#isa-hi)"/>
+</g>
+</g>
+<g class="box" data-key="Both" transform="translate(0,0)">
+<rect width="122" height="56" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Both</title>Both</text>
+<text class="detail" x="30" y="41">«interface»</text>
+<text class="badge" x="118" y="70" text-anchor="end">
+<title>uses: Named, Repo</title>2</text>
+</g>
+<g class="box selected" data-key="Named" transform="translate(40,90)">
+<rect width="122" height="56" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Named</title>Named</text>
+<text class="detail" x="30" y="41">«interface»</text>
+<text class="badge" x="118" y="-9" text-anchor="end">
+<title>used by: Both, sql (functions) (outside), sql.base (outside)</title>1+2</text>
+</g>
+<g class="box dim" data-key="Repo" transform="translate(80,180)">
+<rect width="122" height="56" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Repo</title>Repo</text>
+<text class="detail" x="30" y="41">«interface»</text>
+<text class="badge" x="118" y="-9" text-anchor="end">
+<title>used by: Both, sql.Store (outside)</title>1+1</text>
+</g>
+</svg>
+
+## zoo, types of ports: card of Named
+<h2>
+<span class="lamp-dot lamp-green">
+</span>Named</h2>
+<a class="path" href="vscode://file/r/ports/ports.go:14">ports/ports.go:14</a>
+<p class="stats">Interface in ports</p>
+<p>Grade: green (no functions to score)</p>
+<h3>Used by</h3>
+<ul>
+<li>Both <span class="kind">inherits</span>
+</li>
+<li class="off">sql (functions) (outside)</li>
+<li class="off">sql.base (outside) <span class="kind">implements</span>
+</li>
+</ul>
+
+## zoo, types of ports: diagram, Repo selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 318" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>Both → Repo (inherits)</title>
+<path class="hit" d="M0,56 L80,180"/>
+<path class="arrow hi" d="M0,56 L80,180" marker-end="url(#isa-hi)"/>
+</g>
+</g>
+<g class="box" data-key="Both" transform="translate(0,0)">
+<rect width="122" height="56" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Both</title>Both</text>
+<text class="detail" x="30" y="41">«interface»</text>
+<text class="badge" x="118" y="70" text-anchor="end">
+<title>uses: Named, Repo</title>2</text>
+</g>
+<g class="box dim" data-key="Named" transform="translate(40,90)">
+<rect width="122" height="56" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Named</title>Named</text>
+<text class="detail" x="30" y="41">«interface»</text>
+<text class="badge" x="118" y="-9" text-anchor="end">
+<title>used by: Both, sql (functions) (outside), sql.base (outside)</title>1+2</text>
+</g>
+<g class="box selected" data-key="Repo" transform="translate(80,180)">
+<rect width="122" height="56" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Repo</title>Repo</text>
+<text class="detail" x="30" y="41">«interface»</text>
+<text class="badge" x="118" y="-9" text-anchor="end">
+<title>used by: Both, sql.Store (outside)</title>1+1</text>
+</g>
+</svg>
+
+## zoo, types of ports: card of Repo
+<h2>
+<span class="lamp-dot lamp-green">
+</span>Repo</h2>
+<a class="path" href="vscode://file/r/ports/ports.go:9">ports/ports.go:9</a>
+<p class="stats">Interface in ports</p>
+<p>Grade: green (no functions to score)</p>
+<h3>Used by</h3>
+<ul>
+<li>Both <span class="kind">inherits</span>
+</li>
+<li class="off">sql.Store (outside) <span class="kind">implements</span>
+</li>
+</ul>
+
+## zoo, types of sql: header
+<nav class="crumbs">
+<a data-folder="">zoo</a> <a data-folder="sql">sql/</a> <span class="here">sql types</span>
+</nav>
+<div class="legend">
+<span>
+<span class="lamp-dot lamp-red">
+</span>1 high</span> · <span>
+<span class="lamp-dot lamp-amber">
+</span>0 medium</span> · <span>
+<span class="lamp-dot lamp-green">
+</span>3 low</span> · <span>
+<span class="lamp-dot lamp-unlit">
+</span>0 not measured</span>
+<span>→ uses</span>
+<span>
+<svg class="isa-mark" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+<path class="arrow" d="M0,6 H15"/>
+<path class="isa" d="M15,1 L25,6 L15,11 z"/>
+</svg> inherits or implements</span>
+<span>
+<b>3+2</b> partners: used by above, uses below; +n outside this module</span>
+<button data-toggle-arrows>arrows on</button>
+</div>
+<div class="times">
+<span class="label">scanned</span>  · <span class="label">coverage</span> <time title="2026-01-01T00:00:00Z">2026-01-01 00:00</time>
+</div>
+
+## zoo, types of sql: header, arrows off, with a notice
+<nav class="crumbs">
+<a data-folder="">zoo</a> <a data-folder="sql">sql/</a> <span class="here">sql types</span>
+</nav>
+<div class="legend">
+<span>
+<span class="lamp-dot lamp-red">
+</span>1 high</span> · <span>
+<span class="lamp-dot lamp-amber">
+</span>0 medium</span> · <span>
+<span class="lamp-dot lamp-green">
+</span>3 low</span> · <span>
+<span class="lamp-dot lamp-unlit">
+</span>0 not measured</span>
+<span>→ uses</span>
+<span>
+<svg class="isa-mark" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+<path class="arrow" d="M0,6 H15"/>
+<path class="isa" d="M15,1 L25,6 L15,11 z"/>
+</svg> inherits or implements</span>
+<span>
+<b>3+2</b> partners: used by above, uses below; +n outside this module</span>
+<button data-toggle-arrows>arrows off</button>
+</div>
+<div class="times">
+<span class="label">scanned</span>  · <span class="label">coverage</span> <time title="2026-01-01T00:00:00Z">2026-01-01 00:00</time>
+</div>
+<p class="notice">gone/ no longer &lt;exists&gt;</p>
+
+## zoo, types of sql: diagram
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 408" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>Store → base</title>
+<path class="hit" d="M120,308 L80,180"/>
+<path class="arrow" d="M120,308 L80,180" marker-end="url(#head)"/>
+</g>
+<g class="edge">
+<title>(functions) → Store</title>
+<path class="hit" d="M0,56 L120,270"/>
+<path class="arrow" d="M0,56 L120,270" marker-end="url(#head)"/>
+</g>
+</g>
+<g class="box" data-key="(functions)" transform="translate(0,0)">
+<rect width="128" height="56" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 14.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>(functions)</title>(functions)</text>
+<text class="detail" x="30" y="41">2 functions</text>
+<text class="badge" x="124" y="70" text-anchor="end">
+<title>uses: Store, ports.Named (outside)</title>1+1</text>
+</g>
+<g class="box" data-key="Bare" transform="translate(40,90)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Bare</title>Bare</text>
+</g>
+<g class="box" data-key="base" transform="translate(80,180)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 2.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>base</title>base</text>
+<text class="badge" x="70" y="-9" text-anchor="end">
+<title>used by: Store</title>1</text>
+<text class="badge" x="70" y="52" text-anchor="end">
+<title>uses: ports.Named (outside)</title>+1</text>
+</g>
+<g class="box" data-key="Store" transform="translate(120,270)">
+<rect width="81" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 4.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Store</title>Store</text>
+<text class="badge" x="77" y="-9" text-anchor="end">
+<title>used by: (functions), sql/driver.Conn (outside)</title>1+1</text>
+<text class="badge" x="77" y="52" text-anchor="end">
+<title>uses: base, ports.Repo (outside)</title>1+1</text>
+</g>
+</svg>
+
+## zoo, types of sql: diagram, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 408" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+</g>
+<g class="box" data-key="(functions)" transform="translate(0,0)">
+<rect width="128" height="56" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 14.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>(functions)</title>(functions)</text>
+<text class="detail" x="30" y="41">2 functions</text>
+<text class="badge" x="124" y="70" text-anchor="end">
+<title>uses: Store, ports.Named (outside)</title>1+1</text>
+</g>
+<g class="box" data-key="Bare" transform="translate(40,90)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Bare</title>Bare</text>
+</g>
+<g class="box" data-key="base" transform="translate(80,180)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 2.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>base</title>base</text>
+<text class="badge" x="70" y="-9" text-anchor="end">
+<title>used by: Store</title>1</text>
+<text class="badge" x="70" y="52" text-anchor="end">
+<title>uses: ports.Named (outside)</title>+1</text>
+</g>
+<g class="box" data-key="Store" transform="translate(120,270)">
+<rect width="81" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 4.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Store</title>Store</text>
+<text class="badge" x="77" y="-9" text-anchor="end">
+<title>used by: (functions), sql/driver.Conn (outside)</title>1+1</text>
+<text class="badge" x="77" y="52" text-anchor="end">
+<title>uses: base, ports.Repo (outside)</title>1+1</text>
+</g>
+</svg>
+
+## zoo, types of sql: diagram, (functions) selected
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 408" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>Store → base</title>
+<path class="hit" d="M120,308 L80,180"/>
+<path class="arrow faded" d="M120,308 L80,180" marker-end="url(#head)"/>
+</g>
+<g class="edge">
+<title>(functions) → Store</title>
+<path class="hit" d="M0,56 L120,270"/>
+<path class="arrow hi" d="M0,56 L120,270" marker-end="url(#head-hi)"/>
+</g>
+</g>
+<g class="box selected" data-key="(functions)" transform="translate(0,0)">
+<rect width="128" height="56" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 14.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>(functions)</title>(functions)</text>
+<text class="detail" x="30" y="41">2 functions</text>
+<text class="badge" x="124" y="70" text-anchor="end">
+<title>uses: Store, ports.Named (outside)</title>1+1</text>
+</g>
+<g class="box dim" data-key="Bare" transform="translate(40,90)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Bare</title>Bare</text>
+</g>
+<g class="box dim" data-key="base" transform="translate(80,180)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 2.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>base</title>base</text>
+<text class="badge" x="70" y="-9" text-anchor="end">
+<title>used by: Store</title>1</text>
+<text class="badge" x="70" y="52" text-anchor="end">
+<title>uses: ports.Named (outside)</title>+1</text>
+</g>
+<g class="box" data-key="Store" transform="translate(120,270)">
+<rect width="81" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 4.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Store</title>Store</text>
+<text class="badge" x="77" y="-9" text-anchor="end">
+<title>used by: (functions), sql/driver.Conn (outside)</title>1+1</text>
+<text class="badge" x="77" y="52" text-anchor="end">
+<title>uses: base, ports.Repo (outside)</title>1+1</text>
+</g>
+</svg>
+
+## zoo, types of sql: diagram, (functions) selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 408" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>(functions) → Store</title>
+<path class="hit" d="M0,56 L120,270"/>
+<path class="arrow hi" d="M0,56 L120,270" marker-end="url(#head-hi)"/>
+</g>
+</g>
+<g class="box selected" data-key="(functions)" transform="translate(0,0)">
+<rect width="128" height="56" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 14.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>(functions)</title>(functions)</text>
+<text class="detail" x="30" y="41">2 functions</text>
+<text class="badge" x="124" y="70" text-anchor="end">
+<title>uses: Store, ports.Named (outside)</title>1+1</text>
+</g>
+<g class="box dim" data-key="Bare" transform="translate(40,90)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Bare</title>Bare</text>
+</g>
+<g class="box dim" data-key="base" transform="translate(80,180)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 2.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>base</title>base</text>
+<text class="badge" x="70" y="-9" text-anchor="end">
+<title>used by: Store</title>1</text>
+<text class="badge" x="70" y="52" text-anchor="end">
+<title>uses: ports.Named (outside)</title>+1</text>
+</g>
+<g class="box" data-key="Store" transform="translate(120,270)">
+<rect width="81" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 4.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Store</title>Store</text>
+<text class="badge" x="77" y="-9" text-anchor="end">
+<title>used by: (functions), sql/driver.Conn (outside)</title>1+1</text>
+<text class="badge" x="77" y="52" text-anchor="end">
+<title>uses: base, ports.Repo (outside)</title>1+1</text>
+</g>
+</svg>
+
+## zoo, types of sql: card of (functions)
+<h2>
+<span class="lamp-dot lamp-red">
+</span>(functions)</h2>
+<p class="stats">The functions of sql that are no type's methods</p>
+<p>Grade: red (μ + σ = 14.0; red is over 12)</p>
+<p class="stats">CRAP mean 8.0 · spread 6.0 · worst 14.0</p>
+<h3>Functions</h3>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>crap</th>
+<th>cc</th>
+<th>cov</th>
+</tr>
+</thead>
+<tbody>
+<tr class="worst">
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/r/sql/sql.go:10">Open</a>
+</td>
+<td>14.0</td>
+<td>2</td>
+<td>100%</td>
+</tr>
+<tr>
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/r/sql/sql.go:10">missing.Lost</a>
+</td>
+<td>2.0</td>
+<td>2</td>
+<td>100%</td>
+</tr>
+</tbody>
+</table>
+<p class="hint">+ callable from other modules · − not</p>
+<h3>Uses</h3>
+<ul>
+<li>Store</li>
+<li class="off">ports.Named (outside)</li>
+</ul>
+
+## zoo, types of sql: diagram, Bare selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 408" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+</g>
+<g class="box dim" data-key="(functions)" transform="translate(0,0)">
+<rect width="128" height="56" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 14.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>(functions)</title>(functions)</text>
+<text class="detail" x="30" y="41">2 functions</text>
+<text class="badge" x="124" y="70" text-anchor="end">
+<title>uses: Store, ports.Named (outside)</title>1+1</text>
+</g>
+<g class="box selected" data-key="Bare" transform="translate(40,90)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Bare</title>Bare</text>
+</g>
+<g class="box dim" data-key="base" transform="translate(80,180)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 2.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>base</title>base</text>
+<text class="badge" x="70" y="-9" text-anchor="end">
+<title>used by: Store</title>1</text>
+<text class="badge" x="70" y="52" text-anchor="end">
+<title>uses: ports.Named (outside)</title>+1</text>
+</g>
+<g class="box dim" data-key="Store" transform="translate(120,270)">
+<rect width="81" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 4.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Store</title>Store</text>
+<text class="badge" x="77" y="-9" text-anchor="end">
+<title>used by: (functions), sql/driver.Conn (outside)</title>1+1</text>
+<text class="badge" x="77" y="52" text-anchor="end">
+<title>uses: base, ports.Repo (outside)</title>1+1</text>
+</g>
+</svg>
+
+## zoo, types of sql: card of Bare
+<h2>
+<span class="lamp-dot lamp-green">
+</span>Bare</h2>
+<a class="path" href="vscode://file/r/sql/bare.go:3">sql/bare.go:3</a>
+<p class="stats">Type in sql</p>
+<p>Grade: green (no functions to score)</p>
+
+## zoo, types of sql: diagram, base selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 408" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>Store → base</title>
+<path class="hit" d="M120,308 L80,180"/>
+<path class="arrow hi" d="M120,308 L80,180" marker-end="url(#head-hi)"/>
+</g>
+</g>
+<g class="box dim" data-key="(functions)" transform="translate(0,0)">
+<rect width="128" height="56" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 14.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>(functions)</title>(functions)</text>
+<text class="detail" x="30" y="41">2 functions</text>
+<text class="badge" x="124" y="70" text-anchor="end">
+<title>uses: Store, ports.Named (outside)</title>1+1</text>
+</g>
+<g class="box dim" data-key="Bare" transform="translate(40,90)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Bare</title>Bare</text>
+</g>
+<g class="box selected" data-key="base" transform="translate(80,180)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 2.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>base</title>base</text>
+<text class="badge" x="70" y="-9" text-anchor="end">
+<title>used by: Store</title>1</text>
+<text class="badge" x="70" y="52" text-anchor="end">
+<title>uses: ports.Named (outside)</title>+1</text>
+</g>
+<g class="box" data-key="Store" transform="translate(120,270)">
+<rect width="81" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 4.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Store</title>Store</text>
+<text class="badge" x="77" y="-9" text-anchor="end">
+<title>used by: (functions), sql/driver.Conn (outside)</title>1+1</text>
+<text class="badge" x="77" y="52" text-anchor="end">
+<title>uses: base, ports.Repo (outside)</title>1+1</text>
+</g>
+</svg>
+
+## zoo, types of sql: card of base
+<h2>
+<span class="lamp-dot lamp-green">
+</span>base</h2>
+<a class="path" href="vscode://file/r/sql/sql.go:8">sql/sql.go:8</a>
+<p class="stats">Type in sql</p>
+<p>Grade: green (μ + σ = 2.0; green is at most 8)</p>
+<p class="stats">CRAP mean 2.0 · spread 0.0 · worst 2.0</p>
+<h3>Functions</h3>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>crap</th>
+<th>cc</th>
+<th>cov</th>
+</tr>
+</thead>
+<tbody>
+<tr class="worst">
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/r/sql/sql.go:10">base.Name</a>
+</td>
+<td>2.0</td>
+<td>2</td>
+<td>100%</td>
+</tr>
+</tbody>
+</table>
+<p class="hint">+ callable from other modules · − not</p>
+<h3>Uses</h3>
+<ul>
+<li class="off">ports.Named (outside) <span class="kind">implements</span>
+</li>
+</ul>
+<h3>Used by</h3>
+<ul>
+<li>Store</li>
+</ul>
+
+## zoo, types of sql: diagram, Store selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 408" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>Store → base</title>
+<path class="hit" d="M120,308 L80,180"/>
+<path class="arrow hi" d="M120,308 L80,180" marker-end="url(#head-hi)"/>
+</g>
+<g class="edge">
+<title>(functions) → Store</title>
+<path class="hit" d="M0,56 L120,270"/>
+<path class="arrow hi" d="M0,56 L120,270" marker-end="url(#head-hi)"/>
+</g>
+</g>
+<g class="box" data-key="(functions)" transform="translate(0,0)">
+<rect width="128" height="56" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 14.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>(functions)</title>(functions)</text>
+<text class="detail" x="30" y="41">2 functions</text>
+<text class="badge" x="124" y="70" text-anchor="end">
+<title>uses: Store, ports.Named (outside)</title>1+1</text>
+</g>
+<g class="box dim" data-key="Bare" transform="translate(40,90)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (no functions to score)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Bare</title>Bare</text>
+</g>
+<g class="box" data-key="base" transform="translate(80,180)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 2.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>base</title>base</text>
+<text class="badge" x="70" y="-9" text-anchor="end">
+<title>used by: Store</title>1</text>
+<text class="badge" x="70" y="52" text-anchor="end">
+<title>uses: ports.Named (outside)</title>+1</text>
+</g>
+<g class="box selected" data-key="Store" transform="translate(120,270)">
+<rect width="81" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 4.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Store</title>Store</text>
+<text class="badge" x="77" y="-9" text-anchor="end">
+<title>used by: (functions), sql/driver.Conn (outside)</title>1+1</text>
+<text class="badge" x="77" y="52" text-anchor="end">
+<title>uses: base, ports.Repo (outside)</title>1+1</text>
+</g>
+</svg>
+
+## zoo, types of sql: card of Store
+<h2>
+<span class="lamp-dot lamp-green">
+</span>Store</h2>
+<a class="path" href="vscode://file/r/sql/sql.go:12">sql/sql.go:12</a>
+<p class="stats">Type in sql</p>
+<p>Grade: green (μ + σ = 4.0; green is at most 8)</p>
+<p class="stats">CRAP mean 3.0 · spread 1.0 · worst 4.0</p>
+<h3>Functions</h3>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>crap</th>
+<th>cc</th>
+<th>cov</th>
+</tr>
+</thead>
+<tbody>
+<tr class="worst">
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/r/sql/sql.go:10">Store.Put</a>
+</td>
+<td>4.0</td>
+<td>2</td>
+<td>100%</td>
+</tr>
+<tr>
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/r/sql/sql.go:10">Store.Get</a>
+</td>
+<td>2.0</td>
+<td>2</td>
+<td>100%</td>
+</tr>
+</tbody>
+</table>
+<p class="hint">+ callable from other modules · − not</p>
+<h3>Uses</h3>
+<ul>
+<li>base</li>
+<li class="off">ports.Repo (outside) <span class="kind">implements</span>
+</li>
+</ul>
+<h3>Used by</h3>
+<ul>
+<li>(functions)</li>
+<li class="off">sql/driver.Conn (outside)</li>
+</ul>
+
+## zoo, types of sql/driver: header
+<nav class="crumbs">
+<a data-folder="">zoo</a> <a data-folder="sql">sql/</a> <span class="here">driver types</span>
+</nav>
+<div class="legend">
+<span>
+<span class="lamp-dot lamp-red">
+</span>0 high</span> · <span>
+<span class="lamp-dot lamp-amber">
+</span>0 medium</span> · <span>
+<span class="lamp-dot lamp-green">
+</span>0 low</span> · <span>
+<span class="lamp-dot lamp-unlit">
+</span>1 not measured</span>
+<span>→ uses</span>
+<span>
+<svg class="isa-mark" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+<path class="arrow" d="M0,6 H15"/>
+<path class="isa" d="M15,1 L25,6 L15,11 z"/>
+</svg> inherits or implements</span>
+<span>
+<b>3+2</b> partners: used by above, uses below; +n outside this module</span>
+<button data-toggle-arrows>arrows on</button>
+</div>
+<div class="times">
+<span class="label">scanned</span>  · <span class="label">coverage</span> <time title="2026-01-01T00:00:00Z">2026-01-01 00:00</time>
+</div>
+
+## zoo, types of sql/driver: header, arrows off, with a notice
+<nav class="crumbs">
+<a data-folder="">zoo</a> <a data-folder="sql">sql/</a> <span class="here">driver types</span>
+</nav>
+<div class="legend">
+<span>
+<span class="lamp-dot lamp-red">
+</span>0 high</span> · <span>
+<span class="lamp-dot lamp-amber">
+</span>0 medium</span> · <span>
+<span class="lamp-dot lamp-green">
+</span>0 low</span> · <span>
+<span class="lamp-dot lamp-unlit">
+</span>1 not measured</span>
+<span>→ uses</span>
+<span>
+<svg class="isa-mark" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+<path class="arrow" d="M0,6 H15"/>
+<path class="isa" d="M15,1 L25,6 L15,11 z"/>
+</svg> inherits or implements</span>
+<span>
+<b>3+2</b> partners: used by above, uses below; +n outside this module</span>
+<button data-toggle-arrows>arrows off</button>
+</div>
+<div class="times">
+<span class="label">scanned</span>  · <span class="label">coverage</span> <time title="2026-01-01T00:00:00Z">2026-01-01 00:00</time>
+</div>
+<p class="notice">gone/ no longer &lt;exists&gt;</p>
+
+## zoo, types of sql/driver: diagram
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 138" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+</g>
+<g class="box" data-key="Conn" transform="translate(0,0)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Conn</title>Conn</text>
+<text class="badge" x="70" y="52" text-anchor="end">
+<title>uses: sql.Store (outside), sql.Vanished (outside)</title>+2</text>
+</g>
+</svg>
+
+## zoo, types of sql/driver: diagram, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 138" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+</g>
+<g class="box" data-key="Conn" transform="translate(0,0)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Conn</title>Conn</text>
+<text class="badge" x="70" y="52" text-anchor="end">
+<title>uses: sql.Store (outside), sql.Vanished (outside)</title>+2</text>
+</g>
+</svg>
+
+## zoo, types of sql/driver: diagram, Conn selected
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 138" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+</g>
+<g class="box selected" data-key="Conn" transform="translate(0,0)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Conn</title>Conn</text>
+<text class="badge" x="70" y="52" text-anchor="end">
+<title>uses: sql.Store (outside), sql.Vanished (outside)</title>+2</text>
+</g>
+</svg>
+
+## zoo, types of sql/driver: diagram, Conn selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 138" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+</g>
+<g class="box selected" data-key="Conn" transform="translate(0,0)">
+<rect width="74" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>Conn</title>Conn</text>
+<text class="badge" x="70" y="52" text-anchor="end">
+<title>uses: sql.Store (outside), sql.Vanished (outside)</title>+2</text>
+</g>
+</svg>
+
+## zoo, types of sql/driver: card of Conn
+<h2>
+<span class="lamp-dot lamp-unlit">
+</span>Conn</h2>
+<a class="path" href="vscode://file/r/sql/driver/conn.go:5">sql/driver/conn.go:5</a>
+<p class="stats">Type in driver</p>
+<p>Grade: not measured</p>
+<h3>Uses</h3>
+<ul>
+<li class="off">sql.Store (outside)</li>
+<li class="off">sql.Vanished (outside)</li>
+</ul>

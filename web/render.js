@@ -1,6 +1,6 @@
 // render.js: positions in; SVG for the diagram and HTML for the header and
 // card out, as strings. No DOM here, so all of it runs under node --test.
-import { GEOMETRY as G, own, viewAt } from './model.js';
+import { GEOMETRY as G, own, plural, viewAt } from './model.js';
 
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESCAPES[c]);
@@ -32,57 +32,79 @@ const MARGIN = 24;
 // of its own as well. A module and a type hold none.
 const holds = (b) => b.kind === 'folder' || b.kind === 'both';
 
+const classes = (...names) => names.filter(Boolean).join(' ');
+
+// The boxes the selected box or library is joined to. With something
+// selected, every other box is dimmed.
+function partnersOf(view, sel) {
+  const box = view.boxes.find((b) => b.key === sel);
+  if (box) return new Set([...box.uses.on, ...box.usedBy.on]);
+  const lib = view.libraries.find((l) => l.key === sel);
+  return new Set(lib ? view.boxes.filter((b) => b.uses.on.includes(sel)).map((b) => b.key) : []);
+}
+
+const selected = (s, key) => (key === s.sel ? 'selected' : '');
+const dimmed = (s, key) => (s.sel && key !== s.sel && !s.partners.has(key) ? 'dim' : '');
+
+// How an arrow's tooltip names the box at one of its ends.
+function nameOf(view, key) {
+  const b = view.boxes.find((x) => x.key === key);
+  if (!b) return displayName(key);
+  return b.name + (holds(b) ? '/' : '');
+}
+const isFolder = (view, key) => view.boxes.some((b) => b.key === key && holds(b));
+
+// An arrow that touches the selection is lit and the others fade; one that
+// breaks the dependency rule is dashed and red either way.
+function arrowClass(s, a, touches) {
+  const lit = touches ? 'arrow hi' : s.sel ? 'arrow faded' : 'arrow';
+  return lit + (a.breaks ? ' bad' : '');
+}
+
+function arrowHead(a, touches) {
+  const shape = a.isa ? 'isa' : 'head';
+  if (a.breaks) return `${shape}-bad`;
+  return shape + (touches ? '-hi' : '');
+}
+
+// With the arrows off, only those of the selected box are drawn.
+function edgeSvg(s, e) {
+  const touches = Boolean(s.sel) && (e.from === s.sel || e.to === s.sel);
+  if (!s.ui.arrows && !touches) return '';
+  const a = s.drawn.get(`${e.from}\n${e.to}`) || { imports: [] };
+  const d = 'M' + e.points.map(([x, y]) => `${x},${y}`).join(' L');
+  const text = arrowText(nameOf(s.view, e.from), nameOf(s.view, e.to), a.imports, isFolder(s.view, e.from) || isFolder(s.view, e.to));
+  return `<g class="edge"><title>${esc(text)}</title>` +
+    `<path class="hit" d="${d}"/><path class="${arrowClass(s, a, touches)}" d="${d}" marker-end="url(#${arrowHead(a, touches)})"/></g>`;
+}
+
+function boxSvg(s, b) {
+  const p = s.pos.nodes[b.key];
+  const cls = classes('box', holds(b) ? 'folder' : '', selected(s, b.key), dimmed(s, b.key));
+  const cy = G.padY + G.line / 2;
+  const tx = G.padX + G.lamp + G.gap;
+  return `<g class="${cls}" data-key="${esc(b.key)}" transform="translate(${p.x},${p.y})">` +
+    `<rect width="${p.w}" height="${p.h}" rx="2"/>` +
+    `<circle class="lamp lamp-${b.grade}" cx="${G.padX + G.lamp / 2}" cy="${cy}" r="${G.lamp / 2}"><title>${esc(lampText(b))}</title></circle>` +
+    `<text class="name" x="${tx}" y="${cy + 4.5}"><title>${esc(b.name)}</title>${esc(b.label)}</text>` +
+    (b.detail ? `<text class="detail" x="${tx}" y="${cy + G.line + 4}">${esc(b.detail)}</text>` : '') +
+    badge(b.usedBy, 'used by', p.w - 4, -9) + badge(b.uses, 'uses', p.w - 4, p.h + 14) + '</g>';
+}
+
+function libSvg(s, l) {
+  const p = s.pos.nodes[l.key];
+  return `<g class="${classes('lib', selected(s, l.key), dimmed(s, l.key))}" data-key="${esc(l.key)}" transform="translate(${p.x},${p.y})">` +
+    `<ellipse cx="${p.w / 2}" cy="${p.h / 2}" rx="${p.w / 2}" ry="${p.h / 2}"/>` +
+    `<text x="${p.w / 2}" y="${p.h / 2 + 4}" text-anchor="middle">${esc(l.name)}</text></g>`;
+}
+
 export function renderDiagram(view, pos, ui) {
   if (view.boxes.length === 0) return '<p class="empty">Nothing to show here.</p>';
-  const sel = ui.selected;
-  const selBox = view.boxes.find((b) => b.key === sel) || null;
-  const selLib = view.libraries.find((l) => l.key === sel) || null;
-  const partners = new Set(selBox ? [...selBox.uses.on, ...selBox.usedBy.on]
-    : selLib ? view.boxes.filter((b) => b.uses.on.includes(sel)).map((b) => b.key) : []);
-  const nameOf = (key) => {
-    const b = view.boxes.find((x) => x.key === key);
-    return b ? b.name + (holds(b) ? '/' : '') : displayName(key);
-  };
-  const dim = (key) => sel && key !== sel && !partners.has(key);
-  const isFolder = (key) => view.boxes.some((b) => b.key === key && holds(b));
-  const drawn = new Map(view.arrows.map((a) => [`${a.from}\n${a.to}`, a]));
-
-  const arrows = pos.edges.map((e) => {
-    const touches = sel && (e.from === sel || e.to === sel);
-    if (!ui.arrows && !touches) return '';
-    const a = drawn.get(`${e.from}\n${e.to}`) || { imports: [] };
-    const cls = (touches ? 'arrow hi' : sel ? 'arrow faded' : 'arrow') + (a.breaks ? ' bad' : '');
-    const head = (a.isa ? 'isa' : 'head') + (a.breaks ? '-bad' : touches ? '-hi' : '');
-    const d = 'M' + e.points.map(([x, y]) => `${x},${y}`).join(' L');
-    const text = arrowText(nameOf(e.from), nameOf(e.to), a.imports, isFolder(e.from) || isFolder(e.to));
-    return `<g class="edge"><title>${esc(text)}</title>` +
-      `<path class="hit" d="${d}"/><path class="${cls}" d="${d}" marker-end="url(#${head})"/></g>`;
-  }).join('');
-
-  const boxes = view.boxes.map((b) => {
-    const p = pos.nodes[b.key];
-    const cls = ['box', holds(b) ? 'folder' : '', b.key === sel ? 'selected' : '', dim(b.key) ? 'dim' : '']
-      .filter(Boolean).join(' ');
-    const cy = G.padY + G.line / 2;
-    const tx = G.padX + G.lamp + G.gap;
-    const usedBy = badge(b.usedBy, 'used by', p.w - 4, -9);
-    const uses = badge(b.uses, 'uses', p.w - 4, p.h + 14);
-    return `<g class="${cls}" data-key="${esc(b.key)}" transform="translate(${p.x},${p.y})">` +
-      `<rect width="${p.w}" height="${p.h}" rx="2"/>` +
-      `<circle class="lamp lamp-${b.grade}" cx="${G.padX + G.lamp / 2}" cy="${cy}" r="${G.lamp / 2}"><title>${esc(lampText(b))}</title></circle>` +
-      `<text class="name" x="${tx}" y="${cy + 4.5}"><title>${esc(b.name)}</title>${esc(b.label)}</text>` +
-      (b.detail ? `<text class="detail" x="${tx}" y="${cy + G.line + 4}">${esc(b.detail)}</text>` : '') +
-      usedBy + uses + '</g>';
-  }).join('');
-
-  const libs = view.libraries.map((l) => {
-    const p = pos.nodes[l.key];
-    const cls = ['lib', l.key === sel ? 'selected' : '', dim(l.key) ? 'dim' : ''].filter(Boolean).join(' ');
-    return `<g class="${cls}" data-key="${esc(l.key)}" transform="translate(${p.x},${p.y})">` +
-      `<ellipse cx="${p.w / 2}" cy="${p.h / 2}" rx="${p.w / 2}" ry="${p.h / 2}"/>` +
-      `<text x="${p.w / 2}" y="${p.h / 2 + 4}" text-anchor="middle">${esc(l.name)}</text></g>`;
-  }).join('');
-
+  const s = { view, pos, ui, sel: ui.selected, partners: partnersOf(view, ui.selected),
+    drawn: new Map(view.arrows.map((a) => [`${a.from}\n${a.to}`, a])) };
+  const arrows = pos.edges.map((e) => edgeSvg(s, e)).join('');
+  const boxes = view.boxes.map((b) => boxSvg(s, b)).join('');
+  const libs = view.libraries.map((l) => libSvg(s, l)).join('');
   const vb = `${-MARGIN} ${-MARGIN} ${pos.width + 2 * MARGIN} ${pos.height + 2 * MARGIN}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="${vb}" preserveAspectRatio="xMidYMin meet">` +
     `<defs>${MARKERS}</defs><g class="edges">${arrows}</g>${boxes}${libs}</svg>`;
@@ -94,15 +116,24 @@ export function renderDiagram(view, pos, ui) {
 // inherits or implements says so.
 const LISTED = 10;
 export function arrowText(from, to, imports, list) {
-  const kinds = [...new Set(imports.map((i) => i.kind).filter(Boolean))].sort();
-  const head = `${from} → ${to}` + (!list && kinds.length ? ` (${kinds.join(', ')})` : '');
+  const head = `${from} → ${to}`;
   const bad = imports.filter((i) => i.breaks).length;
-  if (!list) return bad ? `${head}\n✗ breaks ${RULE}` : head;
+  return list ? listedText(head, imports, bad) : plainText(head, imports, bad);
+}
+
+function plainText(head, imports, bad) {
+  const kinds = [...new Set(imports.map((i) => i.kind).filter(Boolean))].sort();
+  return head + (kinds.length ? ` (${kinds.join(', ')})` : '') + (bad ? `\n✗ breaks ${RULE}` : '');
+}
+
+const importLine = (i) => `${i.breaks ? '✗ ' : ''}${i.from} → ${i.to}${i.kind ? ` (${i.kind})` : ''}`;
+
+function listedText(head, imports, bad) {
   const n = imports.length;
-  const lines = imports.slice(0, LISTED).map((i) => `${i.breaks ? '✗ ' : ''}${i.from} → ${i.to}${i.kind ? ` (${i.kind})` : ''}`);
+  const lines = imports.slice(0, LISTED).map(importLine);
   if (n > LISTED) lines.push(`… and ${n - LISTED} more`);
   const broken = bad ? `, ✗ ${bad} break${bad === 1 ? 's' : ''} ${RULE}` : '';
-  return `${head} (${n} import${n === 1 ? '' : 's'}${broken})\n` + lines.join('\n');
+  return `${head} (${plural(n, 'import')}${broken})\n` + lines.join('\n');
 }
 
 function lampText(b) {
@@ -138,47 +169,68 @@ function stamp(iso) {
   return `<time title="${esc(iso)}">${local}</time>`;
 }
 
-export function renderHeader(page, view, notice, ui) {
-  // Below a module the trail ends at its types. The module's own place is a
-  // folder to go back to only when it has modules under it.
+// The trail of folders down to the view. Below a module the trail ends at
+// its types. The module's own place is a folder to go back to only when it
+// has modules under it.
+function crumbs(page, view) {
   const folders = view.types && !view.alsoFolder ? view.folder.slice(0, -1) : view.folder;
-  const crumbs = [`<a data-folder="">${esc(page.repo)}</a>`].concat(folders.map((seg, i) =>
-    `<a data-folder="${esc(view.folder.slice(0, i + 1).join('/'))}">${esc(seg)}/</a>`),
-  view.types ? [`<span class="here">${esc(view.name)} types</span>`] : []).join(' ');
-  const c = view.counts;
-  const legend = page.coverageAt
-    ? [['red', 'high'], ['amber', 'medium'], ['green', 'low'], ['unlit', 'not measured']]
-        .map(([g, label]) => `<span><span class="lamp-dot lamp-${g}"></span>${c[g]} ${label}</span>`).join(' · ')
-    : '<span><span class="lamp-dot lamp-unlit"></span>not measured: run <code>umlv --metrics</code></span>';
-  const times = `<span class="label">scanned</span> ${stamp(page.scannedAt)} · <span class="label">coverage</span> ` +
-    (page.coverageAt ? stamp(page.coverageAt) : 'none yet');
-  // With levels in the policy, the legend also counts the imports that break them, repo-wide.
-  const rule = view.levels
-    ? `<span>${BAD_MARK} ${view.breaks} import${view.breaks === 1 ? ' breaks' : 's break'} ${RULE}</span>` : '';
-  return `<nav class="crumbs">${crumbs}</nav>` +
-    `<div class="legend">${legend}<span>→ ${view.types ? 'uses' : 'imports'}</span>` +
-    (view.isa ? `<span>${ISA_MARK} inherits or implements</span>` : '') + rule +
-    `<span><b>3+2</b> partners: used by above, uses below; +n outside this ${view.types ? 'module' : 'folder'}</span>` +
+  const trail = folders.map((seg, i) => `<a data-folder="${esc(view.folder.slice(0, i + 1).join('/'))}">${esc(seg)}/</a>`);
+  const here = view.types ? [`<span class="here">${esc(view.name)} types</span>`] : [];
+  return [`<a data-folder="">${esc(page.repo)}</a>`, ...trail, ...here].join(' ');
+}
+
+const GRADES = [['red', 'high'], ['amber', 'medium'], ['green', 'low'], ['unlit', 'not measured']];
+function lampCounts(page, counts) {
+  if (!page.coverageAt) return '<span><span class="lamp-dot lamp-unlit"></span>not measured: run <code>umlv --metrics</code></span>';
+  return GRADES.map(([g, label]) => `<span><span class="lamp-dot lamp-${g}"></span>${counts[g]} ${label}</span>`).join(' · ');
+}
+
+// With levels in the policy, the legend also counts the imports that break them, repo-wide.
+function ruleCount(view) {
+  if (!view.levels) return '';
+  return `<span>${BAD_MARK} ${view.breaks} import${view.breaks === 1 ? ' breaks' : 's break'} ${RULE}</span>`;
+}
+
+const times = (page) => `<span class="label">scanned</span> ${stamp(page.scannedAt)} · <span class="label">coverage</span> ` +
+  (page.coverageAt ? stamp(page.coverageAt) : 'none yet');
+
+export function renderHeader(page, view, notice, ui) {
+  const [joins, place] = view.types ? ['uses', 'module'] : ['imports', 'folder'];
+  return `<nav class="crumbs">${crumbs(page, view)}</nav>` +
+    `<div class="legend">${lampCounts(page, view.counts)}<span>→ ${joins}</span>` +
+    (view.isa ? `<span>${ISA_MARK} inherits or implements</span>` : '') + ruleCount(view) +
+    `<span><b>3+2</b> partners: used by above, uses below; +n outside this ${place}</span>` +
     `<button data-toggle-arrows>arrows ${ui.arrows ? 'on' : 'off'}</button></div>` +
-    `<div class="times">${times}</div>` +
+    `<div class="times">${times(page)}</div>` +
     (notice ? `<p class="notice">${esc(notice)}</p>` : '');
 }
 
 export function renderCard(page, view, key) {
   const lib = view.libraries.find((l) => l.key === key);
-  if (lib) {
-    const users = view.boxes.filter((b) => b.uses.on.includes(key)).map((b) => b.key);
-    return `<h2>${esc(lib.name)}</h2><p class="path">outside library</p>` + partners('Used by', { on: users, off: [], bad: [], kinds: {} });
-  }
+  if (lib) return libraryCard(view, lib);
   const b = view.boxes.find((x) => x.key === key);
-  if (!b) return '';
-  const m = b.moduleId ? page.modules.find((x) => x.id === b.moduleId) : null;
-  let html = `<h2><span class="lamp-dot lamp-${b.grade}"></span>${esc(b.name)}${holds(b) ? '/' : ''}</h2>`;
-  if (b.kind === 'type') html += typeSection(page, view.name, b.part);
-  if (m) html += moduleSection(page, m, b.kind === 'both' ? 'This module' : 'Grade');
-  if (b.types) html += `<p>${b.types} type${b.types === 1 ? '' : 's'}</p><button data-types="${esc(b.key)}">Open</button>`;
-  if (holds(b)) html += folderSection(page, b);
-  return html + partners('Uses', b.uses) + partners('Used by', b.usedBy);
+  return b ? boxCard(page, view, b) : '';
+}
+
+function libraryCard(view, lib) {
+  const users = view.boxes.filter((b) => b.uses.on.includes(lib.key)).map((b) => b.key);
+  return `<h2>${esc(lib.name)}</h2><p class="path">outside library</p>` + partners('Used by', { on: users, off: [], bad: [], kinds: {} });
+}
+
+const moduleOf = (page, b) => (b.moduleId ? page.modules.find((x) => x.id === b.moduleId) : null);
+const cardTitle = (b) => `<h2><span class="lamp-dot lamp-${b.grade}"></span>${esc(b.name)}${holds(b) ? '/' : ''}</h2>`;
+const typesButton = (b) => (b.types ? `<p>${plural(b.types, 'type')}</p><button data-types="${esc(b.key)}">Open</button>` : '');
+
+// A box that is both a module and a folder has two grades, so the module's is
+// labelled "This module" to keep it apart from the folder's.
+function boxCard(page, view, b) {
+  const m = moduleOf(page, b);
+  return cardTitle(b) +
+    (b.kind === 'type' ? typeSection(page, view.name, b.part) : '') +
+    (m ? moduleSection(page, m, b.kind === 'both' ? 'This module' : 'Grade') : '') +
+    typesButton(b) +
+    (holds(b) ? folderSection(page, b) : '') +
+    partners('Uses', b.uses) + partners('Used by', b.usedBy);
 }
 
 const link = (page, path, line) => esc(page.editorPrefix + encodeURI(path) + (line ? `:${line}` : ''));
@@ -193,9 +245,9 @@ function typeSection(page, name, part) {
 }
 
 const statsLine = (s) => `<p class="stats">CRAP mean ${fmt(s.mu)} · spread ${fmt(s.sigma)} · worst ${fmt(s.max)}</p>`;
+// What a grade's lamp means, in the page's own words.
+const bandOf = (page, grade) => esc((page.bands || {})[grade] || '');
 
-// A box that is both a module and a folder has two grades, so the module's is
-// labelled "This module" to keep it apart from the folder's.
 function moduleSection(page, m, title) {
   let html = `<a class="path" href="${link(page, m.source)}">${esc(m.source || '.')}</a>`;
   // On a box that is also a folder the level is the module's own; the folder can span several.
@@ -206,20 +258,27 @@ function moduleSection(page, m, title) {
 // The grade of a module, or of a type or the other functions inside one,
 // with the functions it was read from, worst first.
 function gradeSection(page, m, title) {
-  let html = '';
-  if (m.grade === 'unlit') return html + `<p>${title}: not measured</p>`;
-  if (!m.stats) return html + `<p>${title}: ${m.grade} (no functions to score)</p>`;
-  const band = (page.bands || {})[m.grade] || '';
-  html += `<p>${title}: ${m.grade} (μ + σ = ${fmt(m.stats.mu + m.stats.sigma)}; ${m.grade} is ${esc(band)})</p>`;
-  html += statsLine(m.stats);
-  const fns = [...m.functions].sort((a, b) => (b.crap ?? -1) - (a.crap ?? -1));
-  const rows = fns.map((f, i) =>
-    `<tr${i === 0 && f.crap != null ? ' class="worst"' : ''}>` +
-    `<td>${visibility(f)} <a href="${link(page, f.file, f.line)}">${esc(f.name)}</a></td>` +
-    `<td>${f.crap != null ? fmt(f.crap) : '–'}</td><td>${f.cc}</td>` +
-    `<td>${f.coverage != null ? Math.round(f.coverage * 100) + '%' : '–'}</td></tr>`).join('');
-  return html + '<h3>Functions</h3><table><thead><tr><th>function</th><th>crap</th><th>cc</th><th>cov</th></tr></thead>' +
+  if (m.grade === 'unlit') return `<p>${title}: not measured</p>`;
+  if (!m.stats) return `<p>${title}: ${m.grade} (no functions to score)</p>`;
+  return `<p>${title}: ${m.grade} (μ + σ = ${fmt(m.stats.mu + m.stats.sigma)}; ${m.grade} is ${bandOf(page, m.grade)})</p>` +
+    statsLine(m.stats) + functionTable(page, m.functions);
+}
+
+function functionTable(page, functions) {
+  const fns = [...functions].sort((a, b) => (b.crap ?? -1) - (a.crap ?? -1));
+  const rows = fns.map((f, i) => functionRow(page, f, i === 0)).join('');
+  return '<h3>Functions</h3><table><thead><tr><th>function</th><th>crap</th><th>cc</th><th>cov</th></tr></thead>' +
     `<tbody>${rows}</tbody></table><p class="hint">+ callable from other modules · − not</p>`;
+}
+
+const orDash = (value, show) => (value != null ? show(value) : '–');
+
+// The first row is the worst function, when it has a score at all.
+function functionRow(page, f, top) {
+  return `<tr${top && f.crap != null ? ' class="worst"' : ''}>` +
+    `<td>${visibility(f)} <a href="${link(page, f.file, f.line)}">${esc(f.name)}</a></td>` +
+    `<td>${orDash(f.crap, fmt)}</td><td>${f.cc}</td>` +
+    `<td>${orDash(f.coverage, (c) => `${Math.round(c * 100)}%`)}</td></tr>`;
 }
 
 // The UML mark for whether other modules can call a function.
@@ -227,38 +286,40 @@ const visibility = (f) => f.exported
   ? '<span class="vis" title="exported">+</span>'
   : '<span class="vis" title="not exported">−</span>';
 
+function folderGrade(page, b) {
+  if (!b.pool) return '<p>Grade: not measured</p>';
+  const s = b.pool.stats;
+  return `<p>Grade: ${b.grade} (μ + σ = ${fmt(s.mu + s.sigma)} over all ${b.pool.functions} measured functions inside; ` +
+    `${b.grade} is ${bandOf(page, b.grade)})</p>` + statsLine(s);
+}
+
 function folderSection(page, b) {
   const children = viewAt(page, b.key.split('/')).boxes.filter((c) => c.key !== b.key);
   const items = children.map((c) => `<li><span class="lamp-dot lamp-${c.grade}"></span>${esc(c.label)}</li>`).join('');
-  let html = '<p>Grade: not measured</p>';
-  if (b.pool) {
-    const s = b.pool.stats;
-    const band = (page.bands || {})[b.grade] || '';
-    html = `<p>Grade: ${b.grade} (μ + σ = ${fmt(s.mu + s.sigma)} over all ${b.pool.functions} measured functions inside; ` +
-      `${b.grade} is ${esc(band)})</p>` + statsLine(s);
-  }
-  if (b.worst) html += `<p>Worst module: ${esc(b.worst.label)}, ${b.worst.grade} (μ + σ = ${fmt(b.worst.score)})</p>`;
-  html += b.measured === b.modules
+  const worst = b.worst ? `<p>Worst module: ${esc(b.worst.label)}, ${b.worst.grade} (μ + σ = ${fmt(b.worst.score)})</p>` : '';
+  const measured = b.measured === b.modules
     ? `<p>${b.measured} of ${b.modules} measured</p>`
     : `<p>${b.measured} of ${b.modules} modules measured; the grade covers only those</p>`;
-  return html + `<button data-open="${esc(b.key)}">Open</button>` +
+  return folderGrade(page, b) + worst + measured + `<button data-open="${esc(b.key)}">Open</button>` +
     `<h3>Contents</h3><ul>${items}</ul>`;
 }
 
-// A box's partners on one side; an import that breaks the dependency rule is
-// marked on both of its ends, and so is one that inherits or implements. The
-// two are separate facts about a partner, and are set apart as such.
+// What is said beside a partner: an import that breaks the dependency rule
+// is marked on both of its ends, and so is one that inherits or implements.
+// The two are separate facts about a partner, and are set apart as such.
+function partnerNotes(side, k) {
+  const kinds = own(side.kinds, k);
+  const said = [
+    kinds ? `<span class="kind">${esc(kinds.join(', '))}</span>` : '',
+    side.bad.includes(k) ? `<span class="bad"><span class="x">✗</span> breaks ${RULE}</span>` : '',
+  ].filter(Boolean);
+  return said.length ? ' ' + said.join(' · ') : '';
+}
+
+// A box's partners on one side.
 function partners(title, side) {
   if (side.on.length + side.off.length === 0) return '';
-  const notes = (k) => {
-    const kinds = own(side.kinds, k);
-    const said = [
-      kinds ? `<span class="kind">${esc(kinds.join(', '))}</span>` : '',
-      side.bad.includes(k) ? `<span class="bad"><span class="x">✗</span> breaks ${RULE}</span>` : '',
-    ].filter(Boolean);
-    return said.length ? ' ' + said.join(' · ') : '';
-  };
-  const items = side.on.map((k) => `<li>${esc(displayName(k))}${notes(k)}</li>`).join('') +
-    side.off.map((k) => `<li class="off">${esc(k)} (outside)${notes(k)}</li>`).join('');
+  const items = side.on.map((k) => `<li>${esc(displayName(k))}${partnerNotes(side, k)}</li>`).join('') +
+    side.off.map((k) => `<li class="off">${esc(k)} (outside)${partnerNotes(side, k)}</li>`).join('');
   return `<h3>${title}</h3><ul>${items}</ul>`;
 }

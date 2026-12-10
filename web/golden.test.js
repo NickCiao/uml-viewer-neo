@@ -1,0 +1,84 @@
+// The page's drawing, pinned. Every view of the two sample pages must render
+// to exactly the text in testdata/rendered.golden.txt, so a change to what
+// the page draws shows up as a diff. When the change is meant, write the
+// file again and read what moved:
+//
+//   UPDATE_GOLDEN=1 node --test web/golden.test.js
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { viewAt, typesAt } from './model.js';
+import { renderDiagram, renderHeader, renderCard } from './render.js';
+import { zoo } from './testdata/zoo.js';
+
+process.env.TZ = 'UTC'; // the header shows times in the viewer's zone
+
+const shop = JSON.parse(readFileSync(new URL('./testdata/shop.page.json', import.meta.url)));
+const FILE = new URL('./testdata/rendered.golden.txt', import.meta.url);
+
+// Positions as plain as a layout can be: one box below the other, each arrow a straight line.
+function stacked(view) {
+  const nodes = {};
+  [...view.boxes, ...view.libraries].forEach((n, i) => { nodes[n.key] = { x: i * 40, y: i * 90, w: n.width, h: n.height }; });
+  const edges = view.arrows.map((a) => ({ from: a.from, to: a.to,
+    points: [[nodes[a.from].x, nodes[a.from].y + nodes[a.from].h], [nodes[a.to].x, nodes[a.to].y]] }));
+  return { width: 600, height: 90 * Object.keys(nodes).length, nodes, edges };
+}
+
+// Every drawing of one view: its header, its diagram with nothing selected,
+// then with each box selected while the arrows are off, and each box's card.
+function drawings(name, page, view) {
+  const pos = stacked(view);
+  const keys = [...view.boxes, ...view.libraries].map((n) => n.key);
+  const out = [
+    [`${name}: header`, renderHeader(page, view, null, { arrows: true })],
+    [`${name}: header, arrows off, with a notice`, renderHeader(page, view, 'gone/ no longer <exists>', { arrows: false })],
+    [`${name}: diagram`, renderDiagram(view, pos, { selected: null, arrows: true })],
+    [`${name}: diagram, arrows off`, renderDiagram(view, pos, { selected: null, arrows: false })],
+    [`${name}: diagram, ${keys[0]} selected`, renderDiagram(view, pos, { selected: keys[0], arrows: true })],
+  ];
+  for (const key of keys) {
+    out.push([`${name}: diagram, ${key} selected, arrows off`, renderDiagram(view, pos, { selected: key, arrows: false })]);
+    out.push([`${name}: card of ${key}`, renderCard(page, view, key)]);
+  }
+  return out;
+}
+
+function everything() {
+  // the shop with nothing measured, no levels, no bands and nothing inherited
+  const bare = { ...shop, coverageAt: undefined, levels: 0, bands: undefined, modules: shop.modules.map((m) => ({ ...m, kinds: undefined })) };
+  return [
+    ...drawings('shop', shop, viewAt(shop, [])),
+    ...drawings('shop, cart/', shop, viewAt(shop, ['cart'])),
+    ...drawings('bare shop', bare, viewAt(bare, [])).filter(([name]) => /header$|card of checkout$/.test(name)),
+    ...drawings('zoo', zoo, viewAt(zoo, [])),
+    ...drawings('zoo, sql/', zoo, viewAt(zoo, ['sql'])),
+    ...drawings('zoo, types of ports', zoo, typesAt(zoo, ['ports'])),
+    ...drawings('zoo, types of sql', zoo, typesAt(zoo, ['sql'])),
+    ...drawings('zoo, types of sql/driver', zoo, typesAt(zoo, ['sql', 'driver'])),
+  ];
+}
+
+// One tag to a line, so a diff points at the tag that changed. The arrowheads
+// every diagram defines are written out once.
+function text(all) {
+  let heads = null;
+  const once = (defs) => {
+    if (defs === heads) return '<defs>the same</defs>';
+    heads = heads || defs;
+    return defs;
+  };
+  return all.map(([name, html]) => `## ${name}\n${html.replace(/<defs>.*<\/defs>/, once).replaceAll('><', '>\n<')}\n`).join('\n');
+}
+
+test('the sample pages draw exactly what they drew before', () => {
+  const drawn = text(everything());
+  if (process.env.UPDATE_GOLDEN) writeFileSync(FILE, drawn);
+  const want = readFileSync(FILE, 'utf8');
+  if (drawn === want) return;
+  const now = drawn.split('\n');
+  const then = want.split('\n');
+  const at = now.findIndex((line, i) => line !== then[i]);
+  const under = now.slice(0, at + 1).reverse().find((line) => line.startsWith('## '));
+  assert.fail(`${under}\nline ${at + 1} drew\n  ${now[at]}\nnot\n  ${then[at]}\nIf that is meant: UPDATE_GOLDEN=1 node --test web/golden.test.js`);
+});
