@@ -98,8 +98,11 @@ export function start(doc, win) {
     content: null, // the diagram's own viewBox, before it is fitted to the stage
     zoomed: null, // a viewBox while zoomed or panned; null means fitted
     drag: null, dragged: false,
+    turn: 0, // counts the draws begun, so that only the last one begun paints
+    live: false, problem: null, // under umlv --serve: whether scans are heard of, and what is wrong with them
   };
   listen(app, doc);
+  follow(app, doc);
   return draw(app);
 }
 
@@ -112,21 +115,29 @@ function setView(app, vb) {
   svgOf(app).setAttribute('viewBox', vb.join(' '));
 }
 
-async function draw(app) {
+// Draws the view the state names, fitted to the stage unless `keep` says to
+// leave the zoom and pan alone. Laying a view out takes a while, and
+// another draw may begin meanwhile: then that one paints and this one does
+// not, so the page never shows one view with another's layout.
+async function draw(app, keep = false) {
   const { state } = app;
   const page = shown(app.data, state);
-  app.page = page;
-  app.view = state.types ? typesAt(page, state.folder) : viewAt(page, state.folder);
-  const keys = [...app.view.boxes, ...app.view.libraries].map((n) => n.key);
+  const view = state.types ? typesAt(page, state.folder) : viewAt(page, state.folder);
+  const keys = [...view.boxes, ...view.libraries].map((n) => n.key);
   if (state.selected && !keys.includes(state.selected)) app.state = { ...state, selected: null };
-  app.pos = await layout(app.view);
-  app.zoomed = null; // fit to view on load and after every drill-down
+  app.turn += 1;
+  const { turn } = app;
+  const pos = await layout(view);
+  if (turn !== app.turn) return;
+  Object.assign(app, { page, view, pos });
+  if (!keep) app.zoomed = null;
   paint(app);
 }
 
 function paint(app) {
   const { page, view, state } = app;
-  app.header.innerHTML = renderHeader(page, view, app.notice, state);
+  const notices = [app.problem, app.notice].filter(Boolean).join(' ');
+  app.header.innerHTML = renderHeader(page, view, notices, { ...state, live: app.live });
   // The card first: a fitted view is centred in the width it leaves.
   app.card.hidden = !state.selected;
   app.card.innerHTML = state.selected ? renderCard(page, view, state.selected) : '';
@@ -245,6 +256,39 @@ function onResize(app) {
 function onHashChange(app) {
   Object.assign(app, restore(app.data, parseHash(app.win.location.hash)));
   return draw(app);
+}
+
+// Another scan of the repo, drawn in place: the page stays where it is, zoom
+// and pan too, when the scan still has that place.
+function update(app, data) {
+  const before = app.state;
+  app.data = data;
+  Object.assign(app, restore(data, before));
+  return draw(app, app.state === before);
+}
+
+// Says what has changed about following the code: whether scans are still
+// heard of, or what is wrong with them. Before the first draw there is
+// nothing to paint over: that draw will say it.
+function tell(app, change) {
+  Object.assign(app, change);
+  if (app.view) paint(app);
+}
+
+// A page that umlv serves says where each scan after its own is told. The
+// browser asks there again by itself when the server has been away.
+function follow(app, doc) {
+  const from = doc.body.dataset.live;
+  if (!from) return;
+  const source = new app.win.EventSource(from);
+  const away = 'umlv --serve is not answering, so this page no longer follows the code.';
+  source.addEventListener('open', () => tell(app, { live: true, problem: null }));
+  source.addEventListener('error', () => tell(app, { live: false, problem: away }));
+  source.addEventListener('page', (e) => update(app, JSON.parse(e.data)));
+  source.addEventListener('problem', (e) => {
+    const why = JSON.parse(e.data);
+    tell(app, { problem: why && `The scan after this one failed: ${why}` });
+  });
 }
 
 function listen(app, doc) {

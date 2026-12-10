@@ -151,6 +151,19 @@ the repo changes, and "as built" takes you back. A proposal can also leave modul
 `omit = ["report"]` under its `name` (above `[proposals.groups]`, because everything below that line
 is a group), and you can keep as many proposals as you like.
 
+## Keeping the page up to date
+
+Running `umlv` again after every change gets old. `umlv --serve examples/bakery` scans, opens the
+page at `http://127.0.0.1:8658/` and stays: each time you save a file it scans again, and the page
+redraws by itself, in the folder you were in, with the same box selected and the same zoom. The
+word `live` in the header says the page is following the code.
+
+The tests are the slow part, so `--serve --metrics` runs them once, at the start. After that the
+lamps change when the coverage report does: run your tests the way you usually do, with coverage,
+or `umlv --metrics` in another terminal. If a scan fails, say because of a typo in the policy, the
+page keeps the last good picture and says what went wrong until the next scan works. Ctrl-C stops
+it. The page is only served to your own machine.
+
 ## Getting around
 
 - Click a box to select it. Click empty space to clear it.

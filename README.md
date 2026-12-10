@@ -7,7 +7,7 @@ New to the page? [docs/tutorial.md](docs/tutorial.md) walks through a small exam
 
 ## Use
 
-    umlv [--metrics] [--lang go|typescript|python|rust] [--no-open] [repo]
+    umlv [--metrics] [--serve [--port n]] [--lang go|typescript|python|rust] [--no-open] [repo]
 
 `umlv ~/code/some-repo` scans the repo and opens `.umlv/index.html`. A repo with more than one
 language, say Go with a `web/` folder of TypeScript, shows them in one picture; `--lang` keeps it
@@ -17,6 +17,12 @@ is written to `.umlv/data.json` for scripts and agents. `.umlv/policy.toml` is w
 yours to edit: which libraries show as ovals, which folders to leave out, the levels of the
 dependency rule, proposals (other ways to group the folders, each drawn as a diagram of its own),
 what to scan, your editor, and a custom coverage command.
+
+`umlv --serve` keeps the page up to date while you work: it serves it at `http://127.0.0.1:8658/`
+(this machine only; `--port` picks another port), scans again whenever a file changes, and the open
+page redraws in place, keeping your folder, selection and zoom. With `--metrics` the tests run once,
+at the start; after that the lamps follow the coverage report whenever your own test runs rewrite
+it. Ctrl-C stops it.
 
 To keep `.umlv/` out of every repo's `git status`:
 
