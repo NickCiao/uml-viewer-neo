@@ -13,10 +13,13 @@ import (
 // are named by their path from root, the folder the tests ran in; those
 // outside it, a dependency's sources, are left out.
 //
-// Some reports count the line a function is declared on as run once its
-// file is loaded, whether or not the function ever ran: Node's do.
-// byFunction says this is such a report. A line where functions start then
-// counts once for each of them, run or not, in place of the line itself.
+// Some reports count a line as run unless code that never ran covers the
+// whole of it: Node's do. The line a function is declared on, and the one
+// it closes on, then read as run once the file is loaded. byFunction says
+// this is such a report. A line where functions start then counts once
+// for each of them, called or not, in place of the line itself; those
+// units are marked as calls, which tells FunctionCoverage of a function
+// that never ran.
 func ReadLCOV(data []byte, root string, byFunction bool) (Coverage, error) {
 	root, err := filepath.Abs(root)
 	if err != nil {
@@ -93,10 +96,11 @@ func numbered(value string) (n int, rest string, ok bool) {
 }
 
 // lastName is an FN record without the line its function ends on, which
-// newer reports put between the line it starts on and its name.
+// newer reports put between the line it starts on and its name. A number
+// with nothing after it is a name: a function can be called 404.
 func lastName(value string) string {
 	start, rest, _ := strings.Cut(value, ",")
-	if _, name, ok := numbered(rest); ok {
+	if _, name, ok := numbered(rest); ok && name != "" {
 		return start + "," + name
 	}
 	return value
@@ -124,7 +128,7 @@ func (r *lcov) endFile() {
 			continue
 		}
 		for _, hit := range ran {
-			u.Hit = hit
+			u.Hit, u.Call = hit, true
 			r.cov.Units = append(r.cov.Units, u)
 		}
 	}

@@ -57,6 +57,17 @@ func TestTheCoverageCommandFollowsTheTestRunner(t *testing.T) {
 			t.Errorf("%q: args = %v", runner, c.Args)
 		}
 	}
+	// a runner the code depends on counts as one the tests do; and of the two, vitest is the one run
+	for deps, want := range map[string]string{
+		`{"dependencies": {"jest": "1"}}`:                                       "jest",
+		`{"dependencies": {"jest": "1"}, "devDependencies": {"vitest": "1"}}`:   "vitest",
+		`{"dependencies": {"vitest": "1"}, "devDependencies": {"jest": "1"}}`:   "vitest",
+		`{"devDependencies": {"jest": "1", "vitest": "1"}, "name": "has both"}`: "vitest",
+	} {
+		if c := Lang.Coverage(project(t, map[string]string{"package.json": deps})); len(c.Args) < 2 || c.Args[1] != want {
+			t.Errorf("%s: args = %v", deps, c.Args)
+		}
+	}
 }
 
 // project writes the files under a new folder and returns it.
@@ -72,39 +83,61 @@ func project(t *testing.T, files map[string]string) string {
 	return root
 }
 
+const nodesCommand = "node --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination={report} --test-reporter=dot --test-reporter-destination=stdout"
+
 func TestAProjectTestedWithNodesOwnRunnerIsRunWithIt(t *testing.T) {
-	const nodes, mochas = "import test from 'node:test';\n", "describe('x', () => {});\n"
+	const nodes, mochas = "import test from 'node:test';\n", "// a test for mocha, not for node:test\ndescribe('x', () => {});\n"
+	const jest = `{"devDependencies": {"jest": "1"}}`
 	for name, c := range map[string]struct {
 		files map[string]string
-		node  bool
+		tests string
 	}{
-		"a test beside the code":            {map[string]string{"package.json": "{}", "src/a.test.js": nodes}, true},
-		"a script in a test folder":         {map[string]string{"package.json": "{}", "pkg/test/unit/a.mjs": nodes}, true},
-		"no package.json at all":            {map[string]string{"tsconfig.json": "{}", "test.cjs": "require('node:test')"}, true},
-		"a package.json that is not JSON":   {map[string]string{"package.json": "{", "a_test.js": nodes}, true},
-		"tests written for another runner":  {map[string]string{"package.json": "{}", "src/a.test.js": mochas}, false},
-		"only a dependency's tests":         {map[string]string{"package.json": "{}", "node_modules/dep/a.test.js": nodes, "vendor/b.test.js": nodes}, false},
-		"only build output and hidden ones": {map[string]string{"package.json": "{}", "dist/a.test.js": nodes, ".cache/b.test.js": nodes}, false},
-		"code that names it, but no test":   {map[string]string{"package.json": "{}", "src/runner.js": nodes, "src/contest.js": nodes}, false},
-		"vitest in package.json":            {map[string]string{"package.json": `{"devDependencies": {"vitest": "1"}}`, "src/a.test.js": nodes}, false},
+		"a test beside the code":           {map[string]string{"package.json": "{}", "src/a.test.js": nodes}, "src/a.test.js"},
+		"a script in a test folder":        {map[string]string{"package.json": "{}", "pkg/test/unit/a.mjs": nodes}, "pkg/test/unit/a.mjs"},
+		"no package.json at all":           {map[string]string{"tsconfig.json": "{}", "test.cjs": "require('node:test')"}, "test.cjs"},
+		"a package.json that is not JSON":  {map[string]string{"package.json": "{", "a_test.js": nodes}, "a_test.js"},
+		"tests written for another runner": {map[string]string{"package.json": "{}", "src/a.test.js": mochas}, ""},
+		"only a dependency's tests":        {map[string]string{"package.json": "{}", "node_modules/dep/a.test.js": nodes, "vendor/b.test.js": nodes}, ""},
+		"only build output and hidden ones": {map[string]string{"package.json": "{}", "dist/a.test.js": nodes, ".cache/b.test.js": nodes,
+			"build/c.test.js": nodes, "out/d.test.js": nodes, "coverage/e.test.js": nodes}, ""},
+		"only test data": {map[string]string{"package.json": "{}", "testdata/sample/a.test.js": nodes, "test/fixtures/b.test.js": nodes,
+			"e2e/c.test.js": nodes, "src/__fixtures__/d.test.js": nodes}, ""},
+		"code that names it, but no test": {map[string]string{"package.json": "{}", "src/runner.js": nodes, "src/contest.js": nodes,
+			"contest/a.js": nodes, "latest/b.js": nodes}, ""},
+		// only the tests written for it are run: not another runner's, and not a script that sits beside them
+		"tests for two runners": {map[string]string{"package.json": "{}", "src/a.test.js": nodes, "src/b.test.js": mochas,
+			"test/c.js": nodes, "test/helper.js": "export const port = 80;\n", "test/server.js": "setInterval(() => {}, 1000);\n"}, "src/a.test.js test/c.js"},
+		"a package inside tested with jest": {map[string]string{"package.json": "{}", "packages/a/package.json": jest,
+			"packages/a/a.test.js": "test('a', () => {});\n", "packages/b/b.test.js": nodes}, "packages/b/b.test.js"},
+		// a name Node would read as a pattern cannot be handed to it: it finds the tests itself
+		"a test in a folder named as a pattern": {map[string]string{"package.json": "{}", "app/[id]/a.test.js": nodes, "b.test.js": nodes}, "-"},
 	} {
 		got := Lang.Coverage(project(t, c.files))
-		if !c.node {
-			if slices.Contains(got.Args, "node") {
-				t.Errorf("%s: args = %v", name, got.Args)
+		want := nodesCommand
+		switch c.tests {
+		case "":
+			if got.Args != nil || got.Report != ".umlv/raw/ts-coverage/coverage-final.json" {
+				t.Errorf("%s: command = %+v", name, got)
 			}
 			continue
+		case "-":
+		default:
+			want += " " + c.tests
 		}
-		want := "node --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination={report} --test-reporter=dot --test-reporter-destination=stdout"
 		if strings.Join(got.Args, " ") != want || got.Report != ".umlv/raw/ts-coverage/lcov.info" {
 			t.Errorf("%s: command = %+v", name, got)
 		}
+	}
+	// a runner package.json names is the one run, whatever the tests take in
+	named := project(t, map[string]string{"package.json": `{"devDependencies": {"vitest": "1"}}`, "src/a.test.js": nodes})
+	if got := Lang.Coverage(named); len(got.Args) < 2 || got.Args[1] != "vitest" || slices.Contains(got.Args, "src/a.test.js") {
+		t.Errorf("vitest in package.json: command = %+v", got)
 	}
 	for file, want := range map[string]bool{
 		"a.test.js": true, "a-test.mjs": true, "a_test.cjs": true, "test-a.js": true, "test.js": true, "deep/in/a.test.js": true,
 		"test/a.js": true, "pkg/test/deep/a.mjs": true,
 		"a.js": false, "contest.js": false, "latest.js": false, "a.test.ts": false, "a.test.json": false, "tests/a.js": false,
-		"test/data.json": false, "testing/a.js": false, "a.test.jsx": false,
+		"test/data.json": false, "testing/a.js": false, "a.test.jsx": false, "contest/a.js": false, "pkg/latest/a.js": false,
 	} {
 		if got := nodeRuns(file); got != want {
 			t.Errorf("nodeRuns(%q) = %v", file, got)
@@ -112,8 +145,64 @@ func TestAProjectTestedWithNodesOwnRunnerIsRunWithIt(t *testing.T) {
 	}
 }
 
-// scores reads a report of the nodetest project and scores its functions.
-func scores(t *testing.T, root string, report []byte) map[string]float64 {
+func TestATestIsNodesWhenItTakesInItsModule(t *testing.T) {
+	for text, want := range map[string]bool{
+		"import test from 'node:test';":                     true,
+		`import { describe, it } from "node:test";`:         true,
+		"import {\n  describe,\n  it,\n} from 'node:test';": true,
+		"import 'node:test';":                               true,
+		"const test = require('node:test');":                true,
+		"const { test } = require( \"node:test\" );":        true,
+		"const { test } = await import('node:test');":       true,
+		"const t = await import(`node:test`);":              true,
+		"// run with node:test":                             false,
+		"const runner = 'node:test';":                       false,
+		"import test from 'node:test/reporters';":           false,
+		"import test from 'test';":                          false,
+		"import { test } from 'vitest'; // not node:test":   false,
+		"reimport('node:test')":                             false,
+	} {
+		root := project(t, map[string]string{"a.test.js": text + "\n"})
+		if got := len(nodeTests(root)) == 1; got != want {
+			t.Errorf("%q: Node's = %v", text, got)
+		}
+	}
+}
+
+func TestNodesTestsAreFoundInAProjectWhoseOwnFolderIsOneLeftOut(t *testing.T) {
+	for _, name := range []string{"build", ".hidden", "testdata"} {
+		root := filepath.Join(t.TempDir(), name)
+		os.MkdirAll(root, 0o755)
+		os.WriteFile(filepath.Join(root, "a.test.js"), []byte("import test from 'node:test';\n"), 0o644)
+		if got := nodeTests(root); !reflect.DeepEqual(got, []string{"a.test.js"}) {
+			t.Errorf("%s: tests = %v", name, got)
+		}
+	}
+}
+
+func TestTestsAreNamedToNodeUnlessItCouldNotTakeThem(t *testing.T) {
+	plain := []string{"a.test.js", "dir with space/b (1).test.js", "c!.test.js"}
+	if got := named(plain); !reflect.DeepEqual(got, plain) {
+		t.Errorf("named(%v) = %v", plain, got)
+	}
+	for _, odd := range []string{"a*.test.js", "what?.test.js", "app/[id]/a.test.js", "{a}.test.js"} {
+		if got := named([]string{"a.test.js", odd}); got != nil {
+			t.Errorf("named(%q) = %v", odd, got)
+		}
+	}
+	// 24,000 characters of names are handed over, spaces between them counted; one more is not
+	long := strings.Repeat("x", 11996) + ".js"
+	if got := named([]string{long, long + "x"}); len(got) != 2 {
+		t.Errorf("a list of %d characters was not named", 2*len(long)+2)
+	}
+	if got := named([]string{long + "x", long + "x"}); got != nil {
+		t.Errorf("a list of %d characters was named", 2*len(long)+3)
+	}
+}
+
+// scores reads a report of the nodetest project and scores the functions
+// of each of its two modules.
+func scores(t *testing.T, root string, report []byte) map[string]map[string]float64 {
 	t.Helper()
 	scan, err := Scan(root)
 	if err != nil {
@@ -123,19 +212,31 @@ func scores(t *testing.T, root string, report []byte) map[string]float64 {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out := map[string]float64{}
-	for name, f := range metrics.Score(scan, &cov)["lib/m.js"].Functions {
-		out[name] = f.Coverage
+	out := map[string]map[string]float64{}
+	for id, m := range metrics.Score(scan, &cov) {
+		out[id] = map[string]float64{}
+		for name, f := range m.Functions {
+			out[id][name] = f.Coverage
+		}
 	}
 	return out
 }
 
-// What the nodetest project's one test runs: a function on one line counts
-// by whether it ran, not by its line, which runs when the file is loaded.
-// Functions that share a line share what ran of them.
-var nodetestCoverage = map[string]float64{
-	"used": 1, "unused": 0, "multi": 0.75, "never": 0, "twice": 0.5,
-	"obj.hit": 1.0 / 3, "obj.miss": 1.0 / 3, "obj.both": 1.0 / 3, "K.a": 0.5, "K.b": 0.5,
+// What the nodetest project's tests run. In m.js, a function on one line
+// counts by whether it ran, not by its line, which runs when the file is
+// loaded; functions that share a line share what ran of them. In shapes.js,
+// no function but outer is ever called, though Node counts the line each
+// closes on as run, and the lines of an arrow function's parameters, and of
+// a body that is one expression: none is covered at all.
+var nodetestCoverage = map[string]map[string]float64{
+	"lib/m.js": {
+		"used": 1, "unused": 0, "multi": 0.75, "never": 0, "twice": 0.5,
+		"obj.hit": 1.0 / 3, "obj.miss": 1.0 / 3, "obj.both": 1.0 / 3, "K.a": 0.5, "K.b": 0.5,
+	},
+	"lib/shapes.js": {
+		"braces": 0, "nextLine": 0, "spread": 0, "table.method": 0, "table.prop": 0, "table.404": 0, "expr": 0, "Fields.held": 0,
+		"outer": 0.6,
+	},
 }
 
 func TestReadsTheReportNodesOwnRunnerWrites(t *testing.T) {
@@ -154,12 +255,18 @@ func TestReadsTheReportNodesOwnRunnerWrites(t *testing.T) {
 	}
 }
 
-func TestRunningNodesOwnRunnerGivesTheSameCoverage(t *testing.T) {
+// The numbers above are those of one version of Node. Run for real, with
+// whichever Node is here, the same functions are covered and the same are
+// not: how much of a line counts is Node's to change.
+func TestRunningNodesOwnRunnerCoversTheSameFunctions(t *testing.T) {
 	root := t.TempDir()
 	if err := os.CopyFS(root, os.DirFS("testdata/nodetest")); err != nil {
 		t.Fatal(err)
 	}
 	c := Lang.Coverage(root)
+	if want := nodesCommand + " lib/m.test.js lib/shapes.test.js"; strings.Join(c.Args, " ") != want {
+		t.Fatalf("args = %v", c.Args)
+	}
 	if err := metrics.Run(root, c, io.Discard); err != nil {
 		t.Fatalf("%v: %v", c.Args, err)
 	}
@@ -167,7 +274,12 @@ func TestRunningNodesOwnRunnerGivesTheSameCoverage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := scores(t, root, report); !reflect.DeepEqual(got, nodetestCoverage) {
-		t.Fatalf("coverage = %v", got)
+	got := scores(t, root, report)
+	for id, functions := range nodetestCoverage {
+		for name, want := range functions {
+			if cov, measured := got[id][name]; !measured || (cov > 0) != (want > 0) {
+				t.Errorf("%s %s: coverage = %v, measured %v; the stored report has %v", id, name, cov, measured, want)
+			}
+		}
 	}
 }

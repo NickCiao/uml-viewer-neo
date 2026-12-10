@@ -27,7 +27,7 @@ To keep `.umlv/` out of every repo's `git status`:
 
 Scanning needs the repo's own toolchain: `go`, `node`, `python3` or `cargo`. Coverage needs its test
 tools: nothing extra for Go, `pytest-cov` for Python, `@vitest/coverage-v8` for vitest, nothing extra
-for tests written for Node's own runner (Node 20.11 or later), `cargo-llvm-cov` for Rust.
+for JavaScript tests written for Node's own runner (Node 20.11 or later), `cargo-llvm-cov` for Rust.
 
 ## Develop
 

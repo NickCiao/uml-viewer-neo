@@ -16,12 +16,15 @@ import (
 const NoCol = -1
 
 // Unit is one piece of a coverage report: a Go block, an istanbul statement
-// or a coverage.py line. Weight is how many statements it stands for.
+// or a coverage.py line. Weight is how many statements it stands for. Call
+// marks a unit that stands for a function the report names, on the line it
+// starts on: Hit is then whether that function was ever called.
 type Unit struct {
 	File      string
 	Line, Col int
 	Weight    int
 	Hit       bool
+	Call      bool
 }
 
 // Coverage is one report: the files it covered, and their units. A file
@@ -75,9 +78,29 @@ func covers(f facts.Function, u Unit) bool {
 	return u.Line > from || (u.Line == from && (u.Col == NoCol || u.Col >= col))
 }
 
+// neverCalled is whether the report names functions that start within f,
+// f itself among them, and says none was ever called. The lines of such a
+// function did not run, whatever the report says of them.
+func neverCalled(f facts.Function, units []Unit) bool {
+	named := false
+	for _, u := range units {
+		if u.Call && u.File == f.File && u.Line >= f.Start && u.Line <= f.End {
+			if u.Hit {
+				return false
+			}
+			named = true
+		}
+	}
+	return named
+}
+
 // FunctionCoverage is the weighted share of f's body that ran. A function
-// with nothing to cover counts as covered.
+// with nothing to cover counts as covered, and one the report says was
+// never called as not covered at all.
 func FunctionCoverage(f facts.Function, units []Unit) float64 {
+	if neverCalled(f, units) {
+		return 0
+	}
 	total, hit := 0, 0
 	for _, u := range units {
 		if covers(f, u) {
