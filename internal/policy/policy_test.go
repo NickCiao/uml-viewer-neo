@@ -326,6 +326,35 @@ func TestRankedNotesNamesThatMatchNothingAndModulesNoLevelCovers(t *testing.T) {
 	}
 }
 
+// The modules no level covers are named as the page names them, not by their files.
+func TestRankedNamesUncoveredModulesByTheirPlace(t *testing.T) {
+	scan, _ := ranked(t, tsScan(), Level{"app"})
+	want := "Levels in .umlv/policy.toml cover 1 of 6 modules; imports to or from the rest are not checked: db/q, core/x, orders/a and 2 more."
+	if len(scan.Notes) != 1 || scan.Notes[0] != want {
+		t.Fatalf("notes = %q", scan.Notes)
+	}
+}
+
+// A scan's notes may sit in a slice with room to spare; what OmitFrom and
+// Ranked add goes into a copy, never into that room.
+func TestOmitFromAndRankedLeaveTheNotesTheyWereGivenAlone(t *testing.T) {
+	notes := append(make([]string, 0, 8), "from the scanner")
+	in := rankScan()
+	in.Notes = notes
+	Policy{Omit: []string{"web", "nope"}}.OmitFrom(in)
+	ranked(t, in, Level{"cmd", "nope"})
+	if spare := notes[:cap(notes)]; spare[1] != "" || spare[2] != "" {
+		t.Fatalf("written into the caller's notes: %q", spare)
+	}
+	// and a scan that cannot be ranked comes back as it was, with no ranks
+	in = tsScan()
+	in.Notes = notes
+	out, ranks, err := Policy{Levels: []Level{{"gen", "nope"}, {"src/gen"}}}.Ranked(in)
+	if err == nil || ranks != nil || !reflect.DeepEqual(out, in) {
+		t.Fatalf("out = %+v, ranks = %v, err = %v", out, ranks, err)
+	}
+}
+
 func TestRankedReadsAnEntryAsABoxNameBeforeARepoPath(t *testing.T) {
 	scan := facts.Scan{Modules: []facts.Module{
 		{ID: "src/cart/basket.ts", Path: "cart/basket", File: "src/cart/basket.ts"},
@@ -450,9 +479,38 @@ func TestLoadRejectsASourceListedTwiceOrWithNothingSaid(t *testing.T) {
 			t.Fatalf("%q: err = %v", text, err)
 		}
 	}
-	// the same folder for two languages is two sources
+	// the same folder for two languages is two sources, and so is one language in two folders
 	if p, err := loadText(t, "[[sources]]\nlang = \"go\"\n[[sources]]\nlang = \"typescript\"\n"); err != nil || len(p.Sources) != 2 {
 		t.Fatalf("sources = %v, err = %v", p.Sources, err)
+	}
+	if p, err := loadText(t, "[[sources]]\nlang = \"go\"\nroot = \"api\"\n[[sources]]\nlang = \"go\"\nroot = \"tools\"\n"); err != nil || len(p.Sources) != 2 {
+		t.Fatalf("sources = %v, err = %v", p.Sources, err)
+	}
+}
+
+// A file with several faults names the first, in the order the README lists
+// the keys: the editor, each source in turn, the coverage report, the levels.
+func TestLoadNamesTheFirstFaultOfSeveral(t *testing.T) {
+	const (
+		editor  = "editor = \"emacs\"\n"
+		levels  = "levels = [[\"cmd\"], [\"cmd\"]]\n"
+		report  = "[coverage]\nreport = \"../out.txt\"\n"
+		noLang  = "[[sources]]\nroot = \"web\"\n"
+		twice   = "[[sources]]\nlang = \"go\"\n[[sources]]\nlang = \"go\"\nreport = \"../out.txt\"\n"
+		outside = "[[sources]]\nlang = \"go\"\nroot = \"web\"\nreport = \"../out.txt\"\n"
+	)
+	for _, c := range []struct{ text, want string }{
+		{editor + levels + report + noLang, "editor must be"},
+		{levels + report + noLang, "each of sources needs a lang"},
+		{levels + report + outside, "a coverage report must be a path inside"}, // the source's report
+		{levels + report, "a coverage report must be a path inside"},
+		{levels + report + twice, `sources lists go at "" twice`}, // before the second one's report is looked at
+		{levels + outside + noLang, "a coverage report must be a path inside"},
+		{levels, "in two levels"},
+	} {
+		if _, err := loadText(t, c.text); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Fatalf("%q: err = %v, want %q", c.text, err, c.want)
+		}
 	}
 }
 

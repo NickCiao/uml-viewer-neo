@@ -242,6 +242,26 @@ func TestReadSaysWhichFunctionsOtherFilesCanCall(t *testing.T) {
 	}
 }
 
+// A trait's methods go by the module around it as well, and other files can
+// call them only where they can reach the trait.
+func TestReadNamesATraitsMethodsAfterItsModuleAndHidesThoseOfAHiddenOne(t *testing.T) {
+	fns := functionsOf(`
+mod hidden { pub trait Quiet { fn hush(&self) {} } }
+pub mod open {
+    pub trait Loud { fn shout(&self) {} }
+    trait Own { fn keep(&self) {} }
+}
+`)
+	want := map[string]bool{"hidden::Quiet::hush": false, "open::Loud::shout": true, "open::Own::keep": false}
+	got := map[string]bool{}
+	for name, f := range fns {
+		got[name] = f.Exported
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("exported by name: %v", got)
+	}
+}
+
 func TestReadFindsTheModulesAFileDeclaresAndWhereTheirFilesAre(t *testing.T) {
 	r := read("f.rs", `
 mod plain;

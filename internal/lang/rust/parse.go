@@ -529,6 +529,9 @@ func (r *reading) module(lo, hi int, lv *level, prefix string, open bool) {
 	}
 }
 
+// declaration reads one item into lv: a module, what a macro call or a
+// cfg_if holds, read like the code around it, or anything else, for the
+// paths it names and whatever it defines.
 func (r *reading) declaration(it item, lv *level, prefix string, open bool) {
 	if it.kw == "mod" {
 		r.mod(it, lv, prefix, open)
@@ -541,13 +544,14 @@ func (r *reading) declaration(it item, lv *level, prefix string, open bool) {
 	}
 	lv.uses = append(lv.uses, r.paths(it.from, it.hi)...)
 	if it.body >= 0 {
-		r.body(it, lv, prefix, open)
+		r.defined(it, lv, prefix, open)
 	}
 }
 
-// body reads what an item says with its body: a function, or the methods
-// of an impl or a trait.
-func (r *reading) body(it item, lv *level, prefix string, open bool) {
+// defined reads what an item with a body defines: a function; an impl's
+// methods, and the trait it implements; or a trait's methods, and the
+// traits it extends.
+func (r *reading) defined(it item, lv *level, prefix string, open bool) {
 	switch it.kw {
 	case "fn":
 		r.function(it, prefix, open && (it.pub || it.command))
