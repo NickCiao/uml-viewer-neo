@@ -56,6 +56,50 @@ func TestCoverageWeighsUnitsAndAcceptsUnitsWithoutColumns(t *testing.T) {
 	}
 }
 
+func TestAFunctionTheReportSaysWasNeverCalledIsNotCoveredAtAll(t *testing.T) {
+	line := func(n int, hit bool) Unit { return Unit{File: "a.js", Line: n, Col: NoCol, Weight: 1, Hit: hit} }
+	call := func(n int, hit bool) Unit {
+		return Unit{File: "a.js", Line: n, Col: NoCol, Weight: 1, Hit: hit, Call: true}
+	}
+	// export const f = (   ← 1: where the function starts
+	//   a,
+	// ) => {               ← 3: where its body starts
+	//   return a;          ← 4: did not run
+	// };                   ← 5: "ran", as the report has it, for the statement ends here
+	f := facts.Function{File: "a.js", Start: 1, End: 5, CoverStart: 3, CC: 1}
+	units := []Unit{call(1, false), line(2, true), line(3, true), line(4, false), line(5, true)}
+	if got := FunctionCoverage(f, units); got != 0 {
+		t.Fatalf("never called: coverage = %v", got)
+	}
+	// called, it is covered as its lines say
+	units[0] = call(1, true)
+	if got := FunctionCoverage(f, units); !near(got, 2.0/3) {
+		t.Fatalf("called: coverage = %v", got)
+	}
+	// a function inside it that was never called does not make it one, nor does one that was
+	// called make up for it; and nor does what is said of functions before it, after it or in another file
+	units = []Unit{call(1, true), line(3, true), call(4, false), line(5, true)}
+	if got := FunctionCoverage(f, units); !near(got, 2.0/3) {
+		t.Fatalf("an inner function never called: coverage = %v", got)
+	}
+	units = []Unit{call(1, false), line(3, true), call(4, true), line(5, true)}
+	if got := FunctionCoverage(f, units); got != 1 {
+		t.Fatalf("an inner function called: coverage = %v", got)
+	}
+	g := facts.Function{File: "a.js", Start: 2, End: 4, CC: 1}
+	other := Unit{File: "b.js", Line: 3, Col: NoCol, Weight: 1, Call: true}
+	units = []Unit{call(1, false), line(2, true), line(3, true), line(4, true), call(5, false), other}
+	if got := FunctionCoverage(g, units); got != 1 {
+		t.Fatalf("functions elsewhere never called: coverage = %v", got)
+	}
+	// on its first line and on its last, a function is within
+	for _, n := range []int{2, 4} {
+		if got := FunctionCoverage(g, []Unit{line(2, true), line(3, true), line(4, true), call(n, false)}); got != 0 {
+			t.Fatalf("never called, starting on line %d: coverage = %v", n, got)
+		}
+	}
+}
+
 func TestAFunctionWithNothingToCoverCountsAsCovered(t *testing.T) {
 	if got := FunctionCoverage(facts.Function{File: "a.go", Start: 1, End: 1, CC: 1}, nil); got != 1 {
 		t.Fatalf("coverage = %v", got)

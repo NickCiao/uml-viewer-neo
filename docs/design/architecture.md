@@ -448,12 +448,21 @@ turns its report into the same units, each a span of a file with a weight
 and whether it ran. CRAP is computed from units and function positions only,
 so it never needs to know which tool ran.
 
-A line is a coarse unit where a whole function fits on one:
-`const double = (n) => n * 2` is a statement that runs when its file is
-loaded, and Node's report counts that line as run whether or not `double`
-was ever called. An lcov report also says how often each function was
-called, so for Node's the reader takes that count, not the line's, on any
-line where a function starts.
+A line is a coarse unit, and Node's report counts one as run unless code
+that never ran covers the whole of it. `const double = (n) => n * 2` is a
+statement that runs when its file is loaded, so its line counts as run
+whether or not `double` was ever called. So does the line a function closes
+on, and each line of an arrow function's parameters. An lcov report also
+says how often each function was called. For a TypeScript or JavaScript
+source the reader takes that count, not the line's, on any line where a
+function starts; and a function the report says was never called, with
+nothing inside it called either, is not covered at all, whatever the report
+says of its lines.
+
+Two limits remain. Functions that start on the same line share what ran of
+them: of two on a line, one called and one not, each reads half covered.
+And Node counts comment lines and blank lines as run, so a function that
+ran in part reads a little higher than it would by statements.
 
 ### Page data: CLI to page
 
@@ -542,11 +551,21 @@ that hands the scanner the loaded library. Any clone can be scanned without
 upgrading it means replacing the vendored copy.
 
 A TypeScript or JavaScript source is tested with vitest or jest when its
-`package.json` depends on one. Otherwise it is tested with Node's own
-runner, when one of the files `node --test` would run imports `node:test`;
-that needs Node 20.11 or later and nothing installed. A project tested any
-other way names its own `command` and `report` in the policy, and the
-report may be istanbul's JSON or lcov.
+`package.json` depends on one; with vitest when on both. Otherwise Node's
+own runner runs the tests written for it: the `.js`, `.mjs` and `.cjs`
+files that `node --test` would take for tests by their names, and that
+import or require `node:test`. umlv hands the runner those files and no
+others, so a test written for another runner is not run, and nor is a
+script that only sits in a `test` folder. Folders that hold no test of the
+project's own are not searched: the ones the scanner leaves out, such as
+`dist`, `fixtures` and `testdata`, but for `test`, `tests` and `__tests__`.
+A file name Node would read as a pattern (one with `*`, `?`, `[` or `{`)
+cannot be handed over, and nor can a list too long for one command line;
+`node --test` is then left to find the tests itself. All this needs Node
+20.11 or later and nothing installed. A project tested any other way names
+its own `command` and `report` in the policy, and the report may be
+istanbul's JSON or lcov: one whose tests are written in TypeScript, or need
+flags of their own, or do not import `node:test` themselves.
 
 ## Look
 
@@ -639,14 +658,14 @@ Red/green TDD throughout. Each language package tests its scanner against a
 small sample repo, and its report reader against a report in the tool's
 format: a real Go profile from the sample repo, the lcov report Node's
 runner wrote for a sample project (a test runs Node again and checks that
-the fresh report reads the same), and coverage.py and istanbul files written
+the fresh report covers the same functions), and coverage.py and istanbul files written
 by hand until real ones are captured. Both live in the package's own `testdata/`.
 CRAP, stats and grading are table-driven, including both coverage edge
 cases. The page's `model.js` and `render.js` run under
 `node --test web/*.test.js` against the page data a Go test writes; the
 glob, because Node 22 does not take a folder there. `app.js` runs there too,
-against a stand-in for the few parts of the browser it touches, so every
-click, key and drag is tested without one. One test pins every drawing of
+against a stand-in for the few parts of the browser it touches, so its
+clicks, keys and drags are tested without one. One test pins every drawing of
 the two sample pages to a file of the text they give, so any change to what
 the page draws shows up as a diff;
 `UPDATE_GOLDEN=1 node --test web/golden.test.js` writes the file again.
