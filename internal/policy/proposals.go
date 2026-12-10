@@ -29,8 +29,18 @@ type Groups map[string][]string
 
 var errGroups = errors.New(`a proposal's groups must be a table of places, each with a list of names, such as shop = ["orders", "menu"] under [proposals.groups]`)
 
-// UnmarshalTOML reads the groups, so that a list where the table should be
-// gets an answer a person can act on and is not passed over.
+// Every key written below [proposals.groups] is a group, whatever it was
+// meant to be: this is said where one cannot be.
+const belowGroups = "a key written below [proposals.groups] is one of its groups, so the proposal's own name and omit go above that line, and the policy's own keys above the first [[proposals]]"
+
+// Keys of the policy that hold a list of names, as a group does: written
+// below [proposals.groups] by mistake, they would be taken for groups
+// without a word.
+var notGroups = map[string]bool{"omit": true, "libraries": true}
+
+// UnmarshalTOML reads the groups, so that a list where the table should be,
+// or a key that is no group, gets an answer a person can act on and is not
+// passed over.
 func (g *Groups) UnmarshalTOML(v any) error {
 	table, ok := v.(map[string]any)
 	if !ok {
@@ -38,18 +48,28 @@ func (g *Groups) UnmarshalTOML(v any) error {
 	}
 	*g = Groups{}
 	for group, held := range table {
-		names, ok := held.([]any)
-		if !ok {
-			return errGroups
+		names, err := strs(held)
+		if err != nil {
+			return fmt.Errorf("the group %q is not a list of names; %s", group, belowGroups)
 		}
-		(*g)[group] = make([]string, len(names))
-		for i, n := range names {
-			if (*g)[group][i], ok = n.(string); !ok {
-				return errGroups
-			}
-		}
+		(*g)[group] = names
 	}
 	return nil
+}
+
+// strs is a list of strings as TOML hands it over.
+func strs(v any) ([]string, error) {
+	list, ok := v.([]any)
+	if !ok {
+		return nil, errGroups
+	}
+	out := make([]string, len(list))
+	for i, n := range list {
+		if out[i], ok = n.(string); !ok {
+			return nil, errGroups
+		}
+	}
+	return out, nil
 }
 
 // slug is a name as a link can carry it: its letters and digits in lower
@@ -72,11 +92,12 @@ func slug(name string) string {
 }
 
 // place is a group's place in the proposal's tree as a clean path, or ""
-// when it is none: empty, or with a "." or ".." or nothing between slashes.
+// when it is none: empty, or with a "." or ".." or nothing between slashes,
+// or with a part that begins or ends in a space, which no box would show.
 func place(group string) string {
 	group = strings.Trim(group, "/")
 	for _, seg := range strings.Split(group, "/") {
-		if seg == "" || seg == "." || seg == ".." {
+		if seg == "" || seg == "." || seg == ".." || strings.TrimSpace(seg) != seg {
 			return ""
 		}
 	}
@@ -86,16 +107,16 @@ func place(group string) string {
 // checkProposals rejects a proposal with no name, two with one name, a
 // group that is no place, and a folder or module put in two groups.
 func (p *Policy) checkProposals() error {
-	named := map[string]bool{}
+	named := map[string]string{}
 	for _, pr := range p.Proposals {
 		id := slug(pr.Name)
 		if id == "" {
-			return errors.New("each of proposals needs a name")
+			return fmt.Errorf("each of proposals needs a name with a letter or a digit in it; one is named %q", pr.Name)
 		}
-		if named[id] {
-			return fmt.Errorf("two proposals are named %q; a link to one could not tell them apart", pr.Name)
+		if first, taken := named[id]; taken {
+			return fmt.Errorf("the proposals %q and %q would share a link, %q; name them further apart", first, pr.Name, id)
 		}
-		named[id] = true
+		named[id] = pr.Name
 		if err := pr.checkGroups(); err != nil {
 			return fmt.Errorf("proposal %q: %w", pr.Name, err)
 		}
@@ -107,6 +128,9 @@ func (pr Proposal) checkGroups() error {
 	in := map[string]string{}
 	for _, group := range pr.groups() {
 		to := place(group)
+		if notGroups[to] {
+			return fmt.Errorf("no group can be called %q: %s", to, belowGroups)
+		}
 		if to == "" {
 			return fmt.Errorf("%q is no place for a group; name it as a path, such as \"shop\" or \"shop/pricing\"", group)
 		}
@@ -169,23 +193,27 @@ func moved(from string, moves []move, used []bool) (to string, ok bool) {
 }
 
 // Regrouped resolves each proposal against the scan: where it puts every
-// module it moves, and which it leaves out. Two modules that would land on
-// one place are an error, for a box could show only one of them. The scan
-// it returns has a note for each name that matched nothing.
-func (p Policy) Regrouped(scan facts.Scan) (facts.Scan, []facts.Regrouping, error) {
+// module it moves, and which it leaves out. A proposal that would put two
+// modules on one place is left out, for a box could show only one of them;
+// the code can come to that by itself, with the policy as it was, and the
+// rest of the page is no worse for it. The scan it returns has a note for
+// each such proposal, and for each name that matched nothing.
+func (p Policy) Regrouped(scan facts.Scan) (facts.Scan, []facts.Regrouping) {
 	var out []facts.Regrouping
 	var notes []string
 	for _, pr := range p.Proposals {
 		r, more, err := pr.over(scan.Modules)
+		notes = append(notes, more...)
 		if err != nil {
-			return scan, nil, fmt.Errorf("proposal %q: %w", pr.Name, err)
+			notes = append(notes, fmt.Sprintf("Proposal %q in %s is not shown: %v.", pr.Name, File, err))
+			continue
 		}
-		out, notes = append(out, r), append(notes, more...)
+		out = append(out, r)
 	}
 	if len(notes) > 0 {
 		scan.Notes = append(append([]string{}, scan.Notes...), notes...)
 	}
-	return scan, out, nil
+	return scan, out
 }
 
 // over is the proposal as it falls on these modules, with a note for each
@@ -215,9 +243,9 @@ func (pr Proposal) over(modules []facts.Module) (facts.Regrouping, []string, err
 	return r, notes, clash(modules, r)
 }
 
-// clash is the error of two modules the regrouping leaves on one place,
-// when it moved either of them there. Two the scan itself has on one
-// place are not its doing.
+// clash is the error of two modules the regrouping brings together on one
+// place. Two the scan itself has on one place are not its doing, wherever
+// it puts them: one name covers both, so they go together.
 func clash(modules []facts.Module, r facts.Regrouping) error {
 	at := map[string]facts.Module{}
 	for _, m := range modules {
@@ -233,7 +261,7 @@ func clash(modules []facts.Module, r facts.Regrouping) error {
 			at[to] = m
 			continue
 		}
-		if _, firstMoved := r.Places[first.ID]; isMoved || firstMoved {
+		if first.Place() != m.Place() {
 			return fmt.Errorf("%s and %s would both be at %s; put them in different groups, or leave one out", first.Place(), m.Place(), to)
 		}
 	}

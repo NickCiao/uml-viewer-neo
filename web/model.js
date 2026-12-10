@@ -38,6 +38,20 @@ export const own = (obj, key) => (obj && Object.hasOwn(obj, key) ? obj[key] : un
 const keyOf = (segs) => segs.join('/');
 const under = (tree, folder) => folder.every((s, i) => tree[i] === s);
 
+// A module as a page without the modules in `out` has it: what was said of
+// its imports that reach them, the breaks and the kinds, is gone with them,
+// and so is each use of their types by its own.
+function without(out, m) {
+  const sees = (part) => (part.uses ? { ...part, uses: part.uses.filter((u) => !out.has(u.module)) } : part);
+  return {
+    ...m,
+    ...(m.breaks && { breaks: m.breaks.filter((b) => !out.has(b)) }),
+    ...(m.kinds && { kinds: Object.fromEntries(Object.entries(m.kinds).filter(([to]) => !out.has(to))) }),
+    ...(m.types && { types: m.types.map(sees) }),
+    ...(m.funcs && { funcs: sees(m.funcs) }),
+  };
+}
+
 // The page as one of its proposals groups it: each module the proposal moves
 // in the folder it gives it, the ones it leaves out gone, along with what
 // was said of imports that reach them, and its own folders' grades. Returns
@@ -47,10 +61,10 @@ export function proposed(page, id) {
   const p = (page.proposals || []).find((x) => x.id === id);
   if (!p) return null;
   const out = new Set(p.omit || []);
-  const modules = page.modules.filter((m) => !out.has(m.id)).map((m) => ({
-    ...m, tree: own(p.trees, m.id) || m.tree, ...(m.breaks && { breaks: m.breaks.filter((b) => !out.has(b)) }),
-  }));
-  return { ...page, modules, folders: p.folders, proposal: { id: p.id, name: p.name, omitted: out.size } };
+  const modules = page.modules.filter((m) => !out.has(m.id))
+    .map((m) => ({ ...without(out, m), tree: own(p.trees, m.id) || m.tree }));
+  const proposal = { id: p.id, name: p.name, moved: Object.keys(p.trees || {}).length, omitted: out.size };
+  return { ...page, modules, folders: p.folders, proposal };
 }
 
 export function folderExists(page, folder) {

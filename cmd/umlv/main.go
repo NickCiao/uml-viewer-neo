@@ -186,10 +186,7 @@ func ruled(pol policy.Policy, scan facts.Scan) (facts.Scan, rules, error) {
 	if err != nil {
 		return scan, rules{}, fmt.Errorf("%s: %w", policy.File, err)
 	}
-	scan, proposals, err := pol.Regrouped(scan)
-	if err != nil {
-		return scan, rules{}, fmt.Errorf("%s: %w", policy.File, err)
-	}
+	scan, proposals := pol.Regrouped(scan)
 	r := rules{ranks: ranks, proposals: proposals}
 	if len(ranks) > 0 {
 		r.levels = len(pol.Levels) // when no module is in any level, there is no rule to show

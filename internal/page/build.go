@@ -45,19 +45,11 @@ func Build(scan facts.Scan, scores facts.Scores, o Options) facts.Page {
 		score, measured := scores[m.ID]
 		pm := facts.PageModule{
 			ID: m.ID, Lang: m.Lang, Tree: tree(m), Name: m.Name, Source: m.Source(), Grade: facts.Unlit, Level: o.Ranks[m.ID],
-			Functions: []facts.PageFunction{}, Uses: uses(m, ids, o.Libraries, used),
+			Functions: functions(m, score), Uses: uses(m, ids, o.Libraries, used),
 		}
 		pm.Breaks, pm.Kinds = breaks(pm, o.Ranks), kinds(m, ids)
 		if measured {
 			pm.Grade, pm.Stats = score.Grade, score.Stats
-		}
-		for _, f := range m.Functions {
-			pf := facts.PageFunction{Name: f.Name, File: f.File, Line: f.Start, Exported: f.Exported, CC: f.CC}
-			if fs, ok := score.Functions[f.Name]; ok {
-				cov, crap := fs.Coverage, fs.CRAP
-				pf.Coverage, pf.CRAP = &cov, &crap
-			}
-			pm.Functions = append(pm.Functions, pf)
 		}
 		pm.Types, pm.Funcs = types(m, pm.Functions, measured, declared)
 		p.Modules = append(p.Modules, pm)
@@ -73,6 +65,21 @@ func Build(scan facts.Scan, scores facts.Scores, o Options) facts.Page {
 		}
 	}
 	return p
+}
+
+// functions is a module's functions as the page shows them, each with its
+// coverage and CRAP when the score has it measured.
+func functions(m facts.Module, score facts.ModuleScore) []facts.PageFunction {
+	out := []facts.PageFunction{}
+	for _, f := range m.Functions {
+		pf := facts.PageFunction{Name: f.Name, File: f.File, Line: f.Start, Exported: f.Exported, CC: f.CC}
+		if fs, ok := score.Functions[f.Name]; ok {
+			cov, crap := fs.Coverage, fs.CRAP
+			pf.Coverage, pf.CRAP = &cov, &crap
+		}
+		out = append(out, pf)
+	}
+	return out
 }
 
 // proposal is the page's modules as r groups them: the tree of each one it

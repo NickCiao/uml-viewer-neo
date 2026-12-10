@@ -147,8 +147,9 @@ Run `umlv` again. The header now offers two diagrams after the word "grouped": "
 "Shop as one component". Click the proposal and the same code is drawn in the proposed folders:
 the arrows are merged again, and each new folder gets its own lamp. A dashed frame says that the
 code is not grouped this way, so a screenshot cannot be mistaken for the real thing. Nothing in
-the repo changes, and "as built" takes you back. A proposal can also leave modules out with
-`omit = ["report"]`, and you can keep as many proposals as you like.
+the repo changes, and "as built" takes you back. A proposal can also leave modules out with a line
+`omit = ["report"]` under its `name` (above `[proposals.groups]`, because everything below that line
+is a group), and you can keep as many proposals as you like.
 
 ## Getting around
 

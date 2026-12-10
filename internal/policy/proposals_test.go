@@ -48,9 +48,12 @@ name = "Nothing moved"
 
 func TestLoadRejectsAProposalItCouldNotShow(t *testing.T) {
 	for text, want := range map[string]string{
-		"[[proposals]]\nomit = []\n":       "each of proposals needs a name",
-		"[[proposals]]\nname = \" !? \"\n": "each of proposals needs a name",
-		"[[proposals]]\nname = \"Shop core\"\n[[proposals]]\nname = \"shop  CORE!\"\n":             `two proposals are named "shop  CORE!"`,
+		"[[proposals]]\nomit = []\n":       `each of proposals needs a name with a letter or a digit in it; one is named ""`,
+		"[[proposals]]\nname = \" !? \"\n": `each of proposals needs a name with a letter or a digit in it; one is named " !? "`,
+		"[[proposals]]\nname = \"Shop core\"\n[[proposals]]\nname = \"shop  CORE!\"\n":             `the proposals "Shop core" and "shop  CORE!" would share a link, "shop-core"`,
+		"[[proposals]]\nname = \"P\"\n[proposals.groups]\n\" \" = [\"a\"]\n":                       `proposal "P": " " is no place for a group`,
+		"[[proposals]]\nname = \"P\"\n[proposals.groups]\n\"shop \" = [\"a\"]\n":                   `"shop " is no place for a group`,
+		"[[proposals]]\nname = \"P\"\n[proposals.groups]\n\"a/ b\" = [\"a\"]\n":                    `"a/ b" is no place for a group`,
 		"[[proposals]]\nname = \"P\"\n[proposals.groups]\n\"\" = [\"a\"]\n":                        `proposal "P": "" is no place for a group`,
 		"[[proposals]]\nname = \"P\"\n[proposals.groups]\n\"/\" = [\"a\"]\n":                       `proposal "P": "/" is no place for a group`,
 		"[[proposals]]\nname = \"P\"\n[proposals.groups]\n\"a//b\" = [\"a\"]\n":                    `"a//b" is no place for a group`,
@@ -59,10 +62,16 @@ func TestLoadRejectsAProposalItCouldNotShow(t *testing.T) {
 		"[[proposals]]\nname = \"P\"\n[proposals.groups]\nb = [\"./orders/\"]\na = [\"orders\"]\n": `proposal "P": "./orders/" is in two groups, a and b; a folder or module goes in one`,
 		"[[proposals]]\nname = \"P\"\ngroups = [\"orders\"]\n":                                     "groups must be a table of places",
 		"[[proposals]]\nname = \"P\"\ngroups = \"orders\"\n":                                       "groups must be a table of places",
-		"[[proposals]]\nname = \"P\"\n[proposals.groups]\na = \"orders\"\n":                        "groups must be a table of places",
-		"[[proposals]]\nname = \"P\"\n[proposals.groups]\na = [\"b\", 3]\n":                        "groups must be a table of places",
-		"[[proposals]]\nname = \"P\"\n[proposals.groups.a]\nb = [\"c\"]\n":                         "groups must be a table of places",
-		"[[proposals]]\nname = \"P\"\ngroup = {a = [\"b\"]}\n":                                     `unknown key "proposals.group"`,
+		"[[proposals]]\nname = \"P\"\n[proposals.groups]\na = \"orders\"\n":                        `the group "a" is not a list of names; a key written below [proposals.groups] is one of its groups`,
+		"[[proposals]]\nname = \"P\"\n[proposals.groups]\na = [\"b\", 3]\n":                        `the group "a" is not a list of names`,
+		"[[proposals]]\nname = \"P\"\n[proposals.groups.a]\nb = [\"c\"]\n":                         `the group "a" is not a list of names`,
+		// a key of the policy's own, written where the groups have not ended, is not taken for a group
+		"[[proposals]]\nname = \"P\"\n[proposals.groups]\nshop = [\"a\"]\nomit = [\"report\"]\n":    `proposal "P": no group can be called "omit": a key written below [proposals.groups] is one of its groups, so the proposal's own name and omit go above that line, and the policy's own keys above the first [[proposals]]`,
+		"[[proposals]]\nname = \"P\"\n[proposals.groups]\nshop = [\"a\"]\nlibraries = [\"toml\"]\n": `no group can be called "libraries"`,
+		"[[proposals]]\nname = \"P\"\n[proposals.groups]\n\"/omit/\" = [\"a\"]\n":                   `no group can be called "omit"`,
+		"[[proposals]]\nname = \"P\"\n[proposals.groups]\nshop = [\"a\"]\nlevels = [[\"a\"]]\n":     `the group "levels" is not a list of names`,
+		"[[proposals]]\nname = \"P\"\n[proposals.groups]\nshop = [\"a\"]\neditor = \"cursor\"\n":    `the group "editor" is not a list of names`,
+		"[[proposals]]\nname = \"P\"\ngroup = {a = [\"b\"]}\n":                                      `unknown key "proposals.group"`,
 	} {
 		if _, err := load(t, text); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q:\n  err = %v\n  want %q in it", text, err, want)
@@ -73,6 +82,8 @@ func TestLoadRejectsAProposalItCouldNotShow(t *testing.T) {
 		"[[proposals]]\nname = \"P\"\n[proposals.groups]\na = [\"orders\", \"orders/\"]\n",
 		"[[proposals]]\nname = \"P\"\n[proposals.groups]\na = [\"orders\"]\n\"/a/\" = [\"orders\"]\n",
 		"[[proposals]]\nname = \"P\"\n[proposals.groups]\na = [\"\", \"/\"]\n",
+		// a folder called omit can still be a place further down, and a thing to move
+		"[[proposals]]\nname = \"P\"\n[proposals.groups]\n\"shop/omit\" = [\"omit\", \"libraries\"]\n",
 	} {
 		if _, err := load(t, text); err != nil {
 			t.Errorf("%q: err = %v", text, err)
@@ -115,10 +126,7 @@ func TestRegroupedPutsWhatAGroupNamesUnderItAndLeavesTheRestWhereItIs(t *testing
 		}},
 		{Name: "As it is"},
 	}}
-	got, groupings, err := p.Regrouped(scan)
-	if err != nil {
-		t.Fatal(err)
-	}
+	got, groupings := p.Regrouped(scan)
 	want := []facts.Regrouping{
 		{ID: "shop-as-one", Name: "Shop as one", Omit: map[string]bool{"shop/cmd/shop": true}, Places: map[string]string{
 			"shop/menu": "shop/menu", "shop/money": "shop/pricing/money", "shop/orders": "shop/orders",
@@ -133,8 +141,8 @@ func TestRegroupedPutsWhatAGroupNamesUnderItAndLeavesTheRestWhereItIs(t *testing
 		t.Fatalf("the scan was changed: %+v", got)
 	}
 	// with no proposals there is nothing to resolve
-	if _, none, err := (Policy{}).Regrouped(scan); err != nil || none != nil {
-		t.Fatalf("no proposals: %v, %v", none, err)
+	if _, none := (Policy{}).Regrouped(scan); none != nil {
+		t.Fatalf("no proposals: %v", none)
 	}
 }
 
@@ -145,11 +153,10 @@ func TestRegroupedNotesNamesThatMatchNothing(t *testing.T) {
 		"b": {"ordres", "menu"},
 		"a": {"shop/money"}, // a path in the repo is not what the page calls it
 		"c": {"report"},     // a name whose module the proposal leaves out is still a name that matches
+		"d": {"cmd/shop"},
+		"e": {"cmd"}, // and so is one whose every module goes by a closer name
 	}}}}
-	got, _, err := p.Regrouped(scan)
-	if err != nil {
-		t.Fatal(err)
-	}
+	got, _ := p.Regrouped(scan)
 	want := []string{"from the scanner",
 		`Nothing matches "reprot" under omit of proposal "P" in .umlv/policy.toml.`,
 		`Nothing matches "shop/money" in proposal "P" in .umlv/policy.toml.`,
@@ -162,42 +169,61 @@ func TestRegroupedNotesNamesThatMatchNothing(t *testing.T) {
 	}
 }
 
-func TestRegroupedRefusesToPutTwoModulesInOnePlace(t *testing.T) {
-	at := func(place string) facts.Module {
-		return facts.Module{ID: "id:" + place, Path: place, Name: filepath.Base(place)}
+func TestRegroupedLeavesOutAProposalThatPutsTwoModulesInOnePlace(t *testing.T) {
+	at := func(id, place string) facts.Module {
+		return facts.Module{ID: id, Path: place, Name: filepath.Base(place)}
 	}
-	scan := facts.Scan{Modules: []facts.Module{at("a/util"), at("b/util"), at("shared/core"), at("twin"), at("twin")}}
+	// twin is two modules the scan itself has on one place, as a Go root
+	// package named like a folder beside it is.
+	scan := facts.Scan{Modules: []facts.Module{
+		at("a", "a/util"), at("b", "b/util"), at("core", "shared/core"), at("twin", "twin"), at("twin (b)", "twin"), at("c", "x/twin"),
+	}}
 	for name, c := range map[string]struct {
 		groups map[string][]string
 		omit   []string
 		want   string
 	}{
-		"two moved to one place":          {map[string][]string{"shared": {"a/util", "b/util"}}, nil, `proposal "P": a/util and b/util would both be at shared/util`},
-		"one moved onto one that stayed":  {map[string][]string{"shared": {"b/core"}, "b": {"a/util"}}, nil, `a/util and b/util would both be at b/util`},
-		"one moved onto one further down": {map[string][]string{"shared": {"x/core"}, "a": {"b/util"}}, nil, `a/util and b/util would both be at a/util`},
+		"two moved to one place":          {map[string][]string{"shared": {"a/util", "b/util"}}, nil, `a/util and b/util would both be at shared/util`},
+		"one moved onto one that stayed":  {map[string][]string{"b": {"a/util"}}, nil, `a/util and b/util would both be at b/util`},
+		"one moved onto one further down": {map[string][]string{"a": {"b/util"}}, nil, `a/util and b/util would both be at a/util`},
+		"one moved beside the scan's two": {map[string][]string{"shared": {"twin", "x/twin"}}, nil, `twin and x/twin would both be at shared/twin`},
 		// one of the two left out, or moved elsewhere, and there is room
 		"one of them left out":                {map[string][]string{"shared": {"a/util", "b/util"}}, []string{"b"}, ""},
 		"one moved to where one left out was": {map[string][]string{"b": {"a/util"}}, []string{"b/util"}, ""},
 		"each in its own group":               {map[string][]string{"shared": {"a/util"}, "shared/b": {"b/util"}}, nil, ""},
 		"a move to where it was":              {map[string][]string{"a": {"a/util"}, "shared": {"shared/core"}}, nil, ""},
-		// two the scan itself has in one place are not the proposal's doing
-		"nothing moved": {nil, nil, ""},
+		// two the scan itself has in one place are not the proposal's doing, moved or not
+		"nothing moved":           {nil, nil, ""},
+		"the scan's two together": {map[string][]string{"shared": {"twin"}}, nil, ""},
 	} {
-		_, got, err := Policy{Proposals: []Proposal{{Name: "P", Groups: c.groups, Omit: c.omit}}}.Regrouped(scan)
+		p := Policy{Proposals: []Proposal{{Name: "P", Groups: c.groups, Omit: c.omit}, {Name: "Another"}}}
+		after, got := p.Regrouped(scan)
 		if c.want == "" {
-			if err != nil || len(got) != 1 {
-				t.Errorf("%s: %+v, err = %v", name, got, err)
+			if len(got) != 2 || len(after.Notes) != 0 {
+				t.Errorf("%s: %+v, notes %q; want both proposals and no note", name, got, after.Notes)
 			}
 			continue
 		}
-		if err == nil || !strings.Contains(err.Error(), c.want) {
-			t.Errorf("%s: err = %v", name, err)
+		// the proposal is left out and said to be; the one after it is not held up
+		note := `Proposal "P" in .umlv/policy.toml is not shown: ` + c.want + "; put them in different groups, or leave one out."
+		if len(got) != 1 || got[0].Name != "Another" || !reflect.DeepEqual(after.Notes, []string{note}) {
+			t.Errorf("%s: %+v\n  notes %q\n   want %q", name, got, after.Notes, note)
 		}
 	}
+	// the scan's two, moved together, are both moved
+	_, got := Policy{Proposals: []Proposal{{Name: "P", Groups: map[string][]string{"shared": {"twin"}}}}}.Regrouped(scan)
+	if want := map[string]string{"twin": "shared/twin", "twin (b)": "shared/twin"}; !reflect.DeepEqual(got[0].Places, want) {
+		t.Errorf("places = %v, want %v", got[0].Places, want)
+	}
 	// a move to where the module already is moves nothing
-	_, got, _ := Policy{Proposals: []Proposal{{Name: "P", Groups: map[string][]string{"a": {"a/util"}}}}}.Regrouped(scan)
+	_, got = Policy{Proposals: []Proposal{{Name: "P", Groups: map[string][]string{"a": {"a/util"}}}}}.Regrouped(scan)
 	if len(got[0].Places) != 0 {
 		t.Fatalf("places = %v", got[0].Places)
+	}
+	// a name that matched nothing is still said of a proposal that is left out
+	after, _ := Policy{Proposals: []Proposal{{Name: "P", Groups: map[string][]string{"shared": {"a/util", "b/util", "nowhere"}}}}}.Regrouped(scan)
+	if len(after.Notes) != 2 || !strings.Contains(after.Notes[0], `Nothing matches "nowhere"`) || !strings.Contains(after.Notes[1], "is not shown") {
+		t.Errorf("notes = %q", after.Notes)
 	}
 }
 

@@ -202,11 +202,14 @@ function diagrams(page) {
 }
 
 // A proposal is marked as one wherever it is open, so nobody takes its
-// folders for the code's.
+// folders for the code's. One that moves nothing, as when no name in its
+// groups matches, says that: its folders are the code's.
 function proposalMark(page) {
   if (!page.proposal) return '';
-  const left = page.proposal.omitted ? ` It leaves out ${plural(page.proposal.omitted, 'module')}.` : '';
-  return `<p class="proposal"><b>Proposal</b> ${esc(page.proposal.name)}: the code is not grouped this way.${left}</p>`;
+  const { name, moved, omitted } = page.proposal;
+  const says = moved ? 'the code is not grouped this way.' : 'it moves nothing, so these folders are the code\'s own.';
+  const left = omitted ? ` It leaves out ${plural(omitted, 'module')}.` : '';
+  return `<p class="proposal"><b>Proposal</b> ${esc(name)}: ${says}${left}</p>`;
 }
 
 const times = (page) => `<span class="label">scanned</span> ${stamp(page.scannedAt)} · <span class="label">coverage</span> ` +

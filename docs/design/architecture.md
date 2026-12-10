@@ -205,12 +205,15 @@ everything above holds inside it: arrows are merged again for its boxes,
 badges count again, and a folder's lamp pools the functions that are under
 it there. What is true of a module does not change: its own lamp, its
 card, its types, its level in the dependency rule and the imports that
-break it. A break between two modules that a proposal puts in one folder
-is counted on that folder's box, as anywhere. While a proposal is open the
-header says so in a dashed frame, "Proposal … the code is not grouped this
-way", with the number of modules the proposal leaves out, so that nobody
-takes its folders for the code's. Esc goes up a level but does not leave
-the proposal; "as built" does.
+break it. Only what was said of its imports that reach a module the
+proposal leaves out goes with that module: the break, and that it inherits
+or implements. A break between two modules that a proposal puts in one
+folder is counted on that folder's box, as anywhere. While a proposal is
+open the header says so in a dashed frame, "Proposal … the code is not
+grouped this way", with the number of modules the proposal leaves out, so
+that nobody takes its folders for the code's. A proposal that moves
+nothing, as when no name in its groups matches, says that instead. Esc goes
+up a level but does not leave the proposal; "as built" does.
 
 The proposal that is open (`p=`, by its name in lower case with hyphens),
 the current folder, whether it is a module's types that are open
@@ -518,7 +521,7 @@ languages cannot drift apart.
 | `levels` | The dependency rule: lists of folders or modules, named as `omit` names them, from the outside in (entry points first, the core last). When several names cover a module the closest wins: the one covering the fewest modules, whichever way each is spelt, so `internal/policy` can sit in another level than `internal`. An import that points to a level further out is marked in the page data; `umlv` says how many there are on standard error. A name in two levels stops the run, and so do two spellings of one folder in two levels. A name that matches nothing gets a note, and so do modules no level covers. Levels that rank no module put no rule on the page | None: nothing is checked |
 | `sources` | What to scan, as `[[sources]]` tables: a `lang`, a `root` folder inside the repo (the repo itself when left out) and, optionally, that source's own coverage `command` and `report`, relative to its root. The same language and folder twice stops the run | Every language found by its marker file |
 | `omit` | Folders or modules left out of the page, its grades and the summary, named by their place in the tree (`orders/legacy`) or, when no box goes by that name, their path in the repo (`src/generated`); an entry also covers what is inside it. A note says how many were left out and names any entry that matched nothing | Nothing |
-| `proposals` | Other ways to group the folders, as `[[proposals]]` tables: a `name`, a `groups` table and, optionally, an `omit` list. Under `groups`, a place in the proposal's tree (`shop`, `"shop/pricing"`) is given the folders or modules to put there, named as the page names them. Each keeps its own name under the new place and what is inside it comes along, so `shop = ["orders"]` turns `orders/cart` into `shop/orders/cart`. When two names cover a module, the longer wins, so a module can leave a folder that goes elsewhere. `omit` leaves modules out of that proposal only, named as the policy's own `omit` names them. Proposals read the scan after `omit` and do not change the page as built, its grades or the summary. A proposal with no name stops the run; so do two whose names read the same in a link, a group that is not a path, a name in two groups, and two modules that would land on one place. A name that matches nothing gets a note | None |
+| `proposals` | Other ways to group the folders, as `[[proposals]]` tables: a `name`, a `groups` table and, optionally, an `omit` list. Under `groups`, a place in the proposal's tree (`shop`, `"shop/pricing"`) is given the folders or modules to put there, named as the page names them. Each keeps its own name under the new place and what is inside it comes along, so `shop = ["orders"]` turns `orders/cart` into `shop/orders/cart`. When two names cover a module, the longer wins, so a module can leave a folder that goes elsewhere. `omit` leaves modules out of that proposal only, named as the policy's own `omit` names them. Proposals read the scan after `omit` and do not change the page as built, its grades or the summary. A proposal with no letter or digit in its name stops the run; so do two whose names read the same in a link, a group that is not a path, and a name in two groups. So does a group called `omit` or `libraries`: every key written below `[proposals.groups]` is one of its groups, so a list of the policy's own written there by mistake would be taken for one without a word. A proposal that would put two modules on one place is left off the page with a note, and the rest of the page is made: the code can come to that with the policy as it was. A name that matches nothing gets a note | None |
 | `editor` | Editor for source links: `vscode` or `cursor` | `vscode` |
 | `coverage.command`, `coverage.report` | Replace the first source's test command and report path, where that source does not set its own. A report path must stay inside the folder its tests run in: `umlv` removes the old report before a run | See [Languages](#languages) |
 
@@ -685,6 +688,8 @@ would only be incomplete.
 | `policy.toml` does not parse | Stop; give the file and line |
 | `policy.toml` has a key `umlv` does not know, such as a typo or a key written below a `[table]` header | Stop; name the key |
 | `levels` is not a list of lists, or puts one folder in two levels | Stop; say which |
+| A proposal has no name, shares its link with another, or has a group that cannot be one | Stop; say which |
+| A proposal would put two modules on one place | Leave that proposal out with a note; the page and the other proposals are made |
 | The test run fails | Warn; use whatever report it wrote |
 | The coverage tool is not installed | Warn; name the package; continue unlit |
 

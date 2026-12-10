@@ -141,7 +141,8 @@ func Write(root string, p Policy) error {
 		"# is moved. The page lists each beside the diagram of the code as built.\n" +
 		"# Under groups, a place in the proposal is given the folders or modules to\n" +
 		"# put there, named as the page names them; what is inside each comes\n" +
-		"# along. omit leaves modules out of this proposal only.\n" +
+		"# along. omit leaves modules out of this proposal only. Keep proposals\n" +
+		"# last in this file: a key below [proposals.groups] is one of its groups.\n" +
 		"# [[proposals]]\n# name = \"Shop as one component\"\n# omit = [\"report\"]\n" +
 		"# [proposals.groups]\n# shop = [\"orders\", \"menu\"]\n# \"shop/pricing\" = [\"money\"]\n"
 	return os.WriteFile(path, []byte(text), 0o644)

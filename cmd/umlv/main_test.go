@@ -276,16 +276,28 @@ func TestProposalsGroupTheModulesAnotherWayOnThePage(t *testing.T) {
 	if _, _, errOut, _ := umlv(t, "--no-open", dir); !strings.Contains(errOut, `Nothing matches "internal/cart" in proposal "P"`) {
 		t.Fatalf("stderr = %s", errOut)
 	}
-	// one that cannot be shown stops the run, and says why: here, two packages called cart in one folder
+	// one that the code has come to rule out is left off the page, which is made all the same, and
+	// said why: here, two packages called cart in one folder
 	os.MkdirAll(filepath.Join(dir, "other/cart"), 0o755)
 	os.WriteFile(filepath.Join(dir, "other/cart/cart.go"), []byte("package cart\n"), 0o644)
-	policy("[[proposals]]\nname = \"Carts\"\n[proposals.groups]\ncarts = [\"internal/cart\", \"other/cart\"]\n")
-	if code, _, errOut, _ := umlv(t, "--no-open", dir); code != 1 ||
-		!strings.Contains(errOut, `.umlv/policy.toml: proposal "Carts": internal/cart and other/cart would both be at carts/cart`) {
+	policy("[[proposals]]\nname = \"Carts\"\n[proposals.groups]\ncarts = [\"internal/cart\", \"other/cart\"]\n" +
+		"[[proposals]]\nname = \"Only the cart\"\nomit = [\"shop\"]\n")
+	code, out, errOut, _ = umlv(t, "--no-open", dir)
+	if code != 0 || !strings.HasPrefix(out, "umlv: 3 modules") ||
+		!strings.Contains(errOut, `umlv: note: Proposal "Carts" in .umlv/policy.toml is not shown: internal/cart and other/cart would both be at carts/cart; put them in different groups, or leave one out.`) {
+		t.Fatalf("exit %d: %s%s", code, out, errOut)
+	}
+	if p := readPage(t, dir); len(p.Proposals) != 1 || p.Proposals[0].ID != "only-the-cart" || len(p.Notes) != 1 {
+		t.Fatalf("proposals = %+v, notes = %q; want the one that can be shown, and a note of the other", p.Proposals, p.Notes)
+	}
+	// one the policy itself gets wrong stops the run
+	policy("[[proposals]]\nname = \"Two\"\n[[proposals]]\nname = \"two!\"\n")
+	if code, _, errOut, _ := umlv(t, "--no-open", dir); code != 1 || !strings.Contains(errOut, `policy.toml: the proposals "Two" and "two!" would share a link, "two"`) {
 		t.Fatalf("exit %d: %s", code, errOut)
 	}
-	policy("[[proposals]]\nname = \"Two\"\n[[proposals]]\nname = \"two!\"\n")
-	if code, _, errOut, _ := umlv(t, "--no-open", dir); code != 1 || !strings.Contains(errOut, `policy.toml: two proposals are named "two!"`) {
+	// and so does a key written where a proposal's groups have not ended, which is said, not taken for a group
+	policy("[[proposals]]\nname = \"P\"\n[proposals.groups]\nparts = [\"internal/cart\"]\nomit = [\"shop\"]\n")
+	if code, _, errOut, _ := umlv(t, "--no-open", dir); code != 1 || !strings.Contains(errOut, `policy.toml: proposal "P": no group can be called "omit"`) {
 		t.Fatalf("exit %d: %s", code, errOut)
 	}
 }

@@ -49,11 +49,17 @@ export function restore(data, state) {
       notice: `This scan has no proposal "${state.proposal}"; showing the code as built.` };
   }
   if (state.types && moduleAt(page, state.folder)) return { state, notice: null };
-  const gone = state.types
-    ? `${state.folder.join('/') || page.repo} has no types in this scan; showing the top level.`
-    : `${state.folder.join('/')}/ no longer exists in this scan; showing the top level.`;
   if (!state.types && folderExists(page, state.folder)) return { state, notice: null };
-  return { state: { ...state, folder: [], types: false, selected: null }, notice: gone };
+  return { state: { ...state, folder: [], types: false, selected: null }, notice: gone(page, state) };
+}
+
+// What to say of a place a link names and the page does not have. In a
+// proposal that may be the proposal's doing and not the scan's.
+function gone(page, state) {
+  const [where, top] = page.proposal ? ['this proposal', 'its top level'] : ['this scan', 'the top level'];
+  if (state.types) return `${state.folder.join('/') || page.repo} has no types in ${where}; showing ${top}.`;
+  const lacks = page.proposal ? 'is not a folder of this proposal' : 'no longer exists in this scan';
+  return `${state.folder.join('/')}/ ${lacks}; showing ${top}.`;
 }
 
 export function zoomAt([x, y, w, h], factor, fx, fy) {

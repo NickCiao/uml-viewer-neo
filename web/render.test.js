@@ -358,9 +358,13 @@ test('a page with proposals lists its diagrams in the header, the open one marke
   assert.match(open, /<p class="proposal"><b>Proposal<\/b> Sales as one: the code is not grouped this way. It leaves out 1 module.<\/p>/);
 
   // a proposal that leaves nothing out does not say it does, and its name is text, whatever is in it
-  const named = { ...page, proposals: [{ id: 'a-b', name: 'a <b> & c', trees: {}, folders: {} }] };
+  const named = { ...page, proposals: [{ id: 'a-b', name: 'a <b> & c', trees: { 'src/pricing.ts': ['x', 'pricing'] }, folders: {} }] };
   const marked = renderHeader(proposed(named, 'a-b'), viewAt(proposed(named, 'a-b'), []), null, { arrows: true });
   assert.match(marked, /<b>Proposal<\/b> a &lt;b&gt; &amp; c: the code is not grouped this way.<\/p>/);
+  // one that moves nothing, as when its names match nothing, does not say the code is grouped otherwise
+  const still = { ...page, proposals: [{ id: 'typo', name: 'Typo', trees: {}, omit: ['src/index.ts'], folders: {} }] };
+  const idle = renderHeader(proposed(still, 'typo'), viewAt(proposed(still, 'typo'), []), null, { arrows: true });
+  assert.match(idle, /<b>Proposal<\/b> Typo: it moves nothing, so these folders are the code's own. It leaves out 1 module.<\/p>/);
   assert.match(marked, /class="here">a &lt;b&gt; &amp; c<\/a>/);
 
   // a page without proposals has only the one diagram, and no list of them
