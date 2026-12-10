@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -136,8 +137,10 @@ func TestAProjectTestedWithNodesOwnRunnerIsRunWithIt(t *testing.T) {
 	for file, want := range map[string]bool{
 		"a.test.js": true, "a-test.mjs": true, "a_test.cjs": true, "test-a.js": true, "test.js": true, "deep/in/a.test.js": true,
 		"test/a.js": true, "pkg/test/deep/a.mjs": true,
-		"a.js": false, "contest.js": false, "latest.js": false, "a.test.ts": false, "a.test.json": false, "tests/a.js": false,
+		"a.test.ts": true, "a_test.mts": true, "test-a.cts": true, "test/a.ts": true, // on a Node that runs TypeScript
+		"a.js": false, "contest.js": false, "latest.js": false, "a.test.json": false, "tests/a.js": false,
 		"test/data.json": false, "testing/a.js": false, "a.test.jsx": false, "contest/a.js": false, "pkg/latest/a.js": false,
+		"a.test.tsx": false, "test/types.d.ts": false, "a.test.d.ts": false, "test/a.md": false,
 	} {
 		if got := nodeRuns(file); got != want {
 			t.Errorf("nodeRuns(%q) = %v", file, got)
@@ -163,8 +166,9 @@ func TestATestIsNodesWhenItTakesInItsModule(t *testing.T) {
 		"reimport('node:test')":                             false,
 	} {
 		root := project(t, map[string]string{"a.test.js": text + "\n"})
-		if got := len(nodeTests(root)) == 1; got != want {
-			t.Errorf("%q: Node's = %v", text, got)
+		tests, others := nodeTests(root)
+		if got := len(tests) == 1; got != want || len(tests)+len(others) != 1 {
+			t.Errorf("%q: Node's = %v, with %v left out", text, got, others)
 		}
 	}
 }
@@ -174,16 +178,96 @@ func TestNodesTestsAreFoundInAProjectWhoseOwnFolderIsOneLeftOut(t *testing.T) {
 		root := filepath.Join(t.TempDir(), name)
 		os.MkdirAll(root, 0o755)
 		os.WriteFile(filepath.Join(root, "a.test.js"), []byte("import test from 'node:test';\n"), 0o644)
-		if got := nodeTests(root); !reflect.DeepEqual(got, []string{"a.test.js"}) {
+		if got, _ := nodeTests(root); !reflect.DeepEqual(got, []string{"a.test.js"}) {
 			t.Errorf("%s: tests = %v", name, got)
+		}
+		// and in one reached by a link, which a walk does not follow by itself
+		link := filepath.Join(t.TempDir(), "link")
+		if err := os.Symlink(root, link); err != nil {
+			continue // no links to be had here
+		}
+		if got := Lang.Coverage(link); !slices.Contains(got.Args, "a.test.js") {
+			t.Errorf("%s, by a link: command = %+v", name, got)
 		}
 	}
 }
 
+// The scanner's own list is in its script; the two are kept alike by hand.
+func TestTestsAreLookedForWhereTheScannerLooksAndWhereTestsAreKept(t *testing.T) {
+	list := regexp.MustCompile(`(?s)SKIP_DIRS = new Set\(\[(.*?)\]\)`).FindSubmatch(scanner)
+	if list == nil {
+		t.Fatal("the scanner's script no longer has its SKIP_DIRS list")
+	}
+	want := map[string]bool{}
+	names := regexp.MustCompile(`//.*`).ReplaceAll(list[1], nil) // a comment may hold a quote of its own
+	for _, name := range regexp.MustCompile(`'([^']+)'`).FindAllSubmatch(names, -1) {
+		want[string(name[1])] = true
+	}
+	for _, kept := range []string{"test", "tests", "__tests__"} {
+		if !want[kept] {
+			t.Errorf("the scanner no longer leaves out %s", kept)
+		}
+		delete(want, kept)
+	}
+	if !reflect.DeepEqual(notTheProjects, want) {
+		t.Errorf("tests are not looked for in %v\nwant the folders the scanner leaves out, but for those tests are kept in: %v", notTheProjects, want)
+	}
+}
+
+func TestFilesNodeWouldAlsoRunAreSaidWhenTheyAreLeftOut(t *testing.T) {
+	const nodes = "import test from 'node:test';\n"
+	said := "that node --test would also run by name (TypeScript, or not importing node:test): "
+	advice := ". Code tested only there reads as not covered; to choose what runs, set [coverage] in .umlv/policy.toml"
+	for name, c := range map[string]struct {
+		files map[string]string
+		tests string
+		note  string
+	}{
+		"every test is Node's": {map[string]string{"src/a.test.js": nodes, "test/b.js": nodes, "test/data.json": "{}", "test/types.d.ts": ""},
+			"src/a.test.js test/b.js", ""},
+		"a test in TypeScript": {map[string]string{"src/a.test.js": nodes, "src/price.test.ts": nodes},
+			"src/a.test.js", "left out 1 file " + said + "src/price.test.ts" + advice},
+		// a script that asserts as it runs is a test to Node; and so is one that reaches node:test through another file
+		"a plain script and a test that takes in a helper": {map[string]string{"src/a.test.js": nodes, "test/label.js": "require('node:assert').ok(1);\n",
+			"test/helpers/harness.js": "export * from 'node:test';\n", "test/d.test.js": "import { test } from './helpers/harness.js';\n"},
+			"src/a.test.js test/helpers/harness.js", "left out 2 files " + said + "test/d.test.js, test/label.js" + advice},
+		"as many as can be named": {map[string]string{"a.test.js": nodes, "b.test.ts": "", "c.test.ts": "", "d.test.ts": ""},
+			"a.test.js", "left out 3 files " + said + "b.test.ts, c.test.ts, d.test.ts" + advice},
+		"more than can be named": {map[string]string{"a.test.js": nodes, "b.test.ts": "", "c.test.ts": "", "d.test.ts": "", "e.test.ts": "", "f.test.ts": ""},
+			"a.test.js", "left out 5 files " + said + "b.test.ts, c.test.ts, d.test.ts and 2 more" + advice},
+		// when Node finds the tests itself, none is left out
+		"a name Node cannot be handed": {map[string]string{"app/[id]/a.test.js": nodes, "b.test.ts": nodes}, "-", ""},
+		// with no test of Node's own there is no run to leave anything out of
+		"no test of Node's": {map[string]string{"a.test.ts": nodes, "test/label.js": ""}, "", ""},
+	} {
+		c.files["package.json"] = "{}"
+		got := Lang.Coverage(project(t, c.files))
+		want := nodesCommand + " " + c.tests
+		switch c.tests {
+		case "":
+			want = ""
+		case "-":
+			want = nodesCommand
+		}
+		if strings.Join(got.Args, " ") != want || got.Note != c.note {
+			t.Errorf("%s:\n ran  %s\n want %s\n said %q\n want %q", name, strings.Join(got.Args, " "), want, got.Note, c.note)
+		}
+	}
+	// another runner's command has nothing of Node's to say
+	vitest := project(t, map[string]string{"package.json": `{"devDependencies": {"vitest": "1"}}`, "a.test.js": nodes, "b.test.ts": nodes})
+	if got := Lang.Coverage(vitest); got.Note != "" {
+		t.Errorf("vitest in package.json: said %q", got.Note)
+	}
+}
+
 func TestTestsAreNamedToNodeUnlessItCouldNotTakeThem(t *testing.T) {
-	plain := []string{"a.test.js", "dir with space/b (1).test.js", "c!.test.js"}
+	plain := []string{"a.test.js", "dir with space/b (1).test.js", "c!.test.js", "src/-d.test.js"}
 	if got := named(plain); !reflect.DeepEqual(got, plain) {
 		t.Errorf("named(%v) = %v", plain, got)
+	}
+	// a name that starts with a dash would be read as a flag
+	if got := named([]string{"-dash.test.js", "a.test.js"}); !reflect.DeepEqual(got, []string{"./-dash.test.js", "a.test.js"}) {
+		t.Errorf("a name that starts with a dash: named = %v", got)
 	}
 	for _, odd := range []string{"a*.test.js", "what?.test.js", "app/[id]/a.test.js", "{a}.test.js"} {
 		if got := named([]string{"a.test.js", odd}); got != nil {
@@ -229,6 +313,8 @@ func scores(t *testing.T, root string, report []byte) map[string]map[string]floa
 // closes on as run, and the lines of an arrow function's parameters, and of
 // a body that is one expression: none is covered at all.
 var nodetestCoverage = map[string]map[string]float64{
+	// The report says nothing of the line unseenHead starts on, so its lines say how much of it ran.
+	"lib/heads.js": {"unseenHead": 0.6, "pair.first": 0, "pair.second": 1},
 	"lib/m.js": {
 		"used": 1, "unused": 0, "multi": 0.75, "never": 0, "twice": 0.5,
 		"obj.hit": 1.0 / 3, "obj.miss": 1.0 / 3, "obj.both": 1.0 / 3, "K.a": 0.5, "K.b": 0.5,
@@ -264,7 +350,7 @@ func TestRunningNodesOwnRunnerCoversTheSameFunctions(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := Lang.Coverage(root)
-	if want := nodesCommand + " lib/m.test.js lib/shapes.test.js"; strings.Join(c.Args, " ") != want {
+	if want := nodesCommand + " lib/heads.test.js lib/m.test.js lib/shapes.test.js"; strings.Join(c.Args, " ") != want {
 		t.Fatalf("args = %v", c.Args)
 	}
 	if err := metrics.Run(root, c, io.Discard); err != nil {

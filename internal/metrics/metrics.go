@@ -36,10 +36,12 @@ type Coverage struct {
 
 // Command runs a repo's tests with coverage. In Args, {report} becomes the
 // report's absolute path and {reportdir} the folder it is in. Report is
-// relative to the folder the command runs in, unless it is absolute.
+// relative to the folder the command runs in, unless it is absolute. Note,
+// when set, is something the person should be told when the command runs.
 type Command struct {
 	Args, Env []string
 	Report    string
+	Note      string
 }
 
 // ReportIn is the report's path when the command runs in dir.
@@ -78,13 +80,15 @@ func covers(f facts.Function, u Unit) bool {
 	return u.Line > from || (u.Line == from && (u.Col == NoCol || u.Col >= col))
 }
 
-// neverCalled is whether the report names functions that start within f,
-// f itself among them, and says none was ever called. The lines of such a
-// function did not run, whatever the report says of them.
+// neverCalled is whether the report names the functions that start where f
+// does, on the lines up to its body, and says none was ever called: f is
+// one of them. Its lines did not run then, whatever the report says of
+// them. What the report says of the functions inside f is not asked: one
+// of those that was never called says nothing of f.
 func neverCalled(f facts.Function, units []Unit) bool {
 	named := false
 	for _, u := range units {
-		if u.Call && u.File == f.File && u.Line >= f.Start && u.Line <= f.End {
+		if u.Call && u.File == f.File && u.Line >= f.Start && u.Line <= max(f.Start, f.CoverStart) {
 			if u.Hit {
 				return false
 			}

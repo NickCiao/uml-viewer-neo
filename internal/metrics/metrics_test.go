@@ -76,27 +76,40 @@ func TestAFunctionTheReportSaysWasNeverCalledIsNotCoveredAtAll(t *testing.T) {
 	if got := FunctionCoverage(f, units); !near(got, 2.0/3) {
 		t.Fatalf("called: coverage = %v", got)
 	}
-	// a function inside it that was never called does not make it one, nor does one that was
-	// called make up for it; and nor does what is said of functions before it, after it or in another file
+	// a function inside it that was never called does not make it one
 	units = []Unit{call(1, true), line(3, true), call(4, false), line(5, true)}
 	if got := FunctionCoverage(f, units); !near(got, 2.0/3) {
 		t.Fatalf("an inner function never called: coverage = %v", got)
 	}
+	// nor when the report has no word of the function itself, as when the line it starts on is left out of it
+	units = []Unit{line(3, true), call(4, false), line(5, true)}
+	if got := FunctionCoverage(f, units); !near(got, 2.0/3) {
+		t.Fatalf("an inner function never called, and nothing said of the function: coverage = %v", got)
+	}
+	// what the report says of the function itself decides, whatever it says of one inside
 	units = []Unit{call(1, false), line(3, true), call(4, true), line(5, true)}
-	if got := FunctionCoverage(f, units); got != 1 {
-		t.Fatalf("an inner function called: coverage = %v", got)
+	if got := FunctionCoverage(f, units); got != 0 {
+		t.Fatalf("never called, an inner function called: coverage = %v", got)
 	}
-	g := facts.Function{File: "a.js", Start: 2, End: 4, CC: 1}
-	other := Unit{File: "b.js", Line: 3, Col: NoCol, Weight: 1, Call: true}
-	units = []Unit{call(1, false), line(2, true), line(3, true), line(4, true), call(5, false), other}
-	if got := FunctionCoverage(g, units); got != 1 {
-		t.Fatalf("functions elsewhere never called: coverage = %v", got)
-	}
-	// on its first line and on its last, a function is within
-	for _, n := range []int{2, 4} {
-		if got := FunctionCoverage(g, []Unit{line(2, true), line(3, true), line(4, true), call(n, false)}); got != 0 {
-			t.Fatalf("never called, starting on line %d: coverage = %v", n, got)
+	// the function is named on one of the lines from where it starts to where its body does
+	for n, want := range map[int]float64{1: 0, 2: 0, 3: 0, 4: 0.5} {
+		if got := FunctionCoverage(f, []Unit{call(n, false), line(5, true)}); !near(got, want) {
+			t.Fatalf("a function never called that starts on line %d: coverage = %v, want %v", n, got, want)
 		}
+	}
+	// with no body start of its own, on the line it starts on: the next function, never called
+	// or called, may start on the line it ends on
+	g := facts.Function{File: "a.js", Start: 2, End: 4, CC: 1}
+	if got := FunctionCoverage(g, []Unit{call(2, false), line(3, true), call(4, true)}); got != 0 {
+		t.Fatalf("never called, the next function called: coverage = %v", got)
+	}
+	if got := FunctionCoverage(g, []Unit{call(2, true), line(3, true), call(4, false)}); !near(got, 2.0/3) {
+		t.Fatalf("called, the next function never called: coverage = %v", got)
+	}
+	// nor does what is said of functions before it, or in another file
+	other := Unit{File: "b.js", Line: 2, Col: NoCol, Weight: 1, Call: true}
+	if got := FunctionCoverage(g, []Unit{call(1, false), line(2, true), line(3, true), line(4, true), other}); got != 1 {
+		t.Fatalf("functions elsewhere never called: coverage = %v", got)
 	}
 }
 

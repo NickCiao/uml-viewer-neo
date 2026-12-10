@@ -81,7 +81,8 @@ var nodeArgs = []string{"node", "--test", "--experimental-test-coverage", "--tes
 
 // coverageCommand runs the tests with vitest or jest when package.json
 // depends on one. When it names neither, Node's own runner runs the tests
-// written for it, if there are any.
+// written for it, if there are any, and the command says which files it
+// would also have taken for tests that it is not handed.
 func coverageCommand(root string) metrics.Command {
 	c := metrics.Command{Report: reportDir + "/coverage-final.json"}
 	switch namedRunner(root) {
@@ -90,9 +91,12 @@ func coverageCommand(root string) metrics.Command {
 	case "jest":
 		c.Args = []string{"npx", "jest", "--coverage", "--coverageReporters=json", "--coverageDirectory={reportdir}"}
 	default:
-		if tests := nodeTests(root); len(tests) > 0 {
+		if tests, others := nodeTests(root); len(tests) > 0 {
 			c.Report = reportDir + "/lcov.info"
 			c.Args = append(slices.Clone(nodeArgs), named(tests)...)
+			if len(c.Args) > len(nodeArgs) {
+				c.Note = leftOut(others)
+			}
 		}
 	}
 	return c
@@ -114,10 +118,13 @@ func namedRunner(root string) string {
 
 // The files `node --test` runs when it is given none: a.test.js, a-test.js,
 // a_test.js, test-a.js and test.js, as .mjs and .cjs too, and every script
-// under a folder named test.
-var nodeTestName = regexp.MustCompile(`^(test|test-.+|.+[._-]test)\.[cm]?js$`)
+// under a folder named test. A Node that runs TypeScript takes the same
+// names ending in .ts, .mts and .cts.
+var nodeTestName = regexp.MustCompile(`^(test|test-.+|.+[._-]test)\.[cm]?[jt]s$`)
 
 var script = regexp.MustCompile(`\.[cm]?js$`)
+
+var scriptOrTyped = regexp.MustCompile(`\.[cm]?[jt]s$`)
 
 // How a script takes in node:test, the runner's own module: by import, by
 // require, or by import().
@@ -132,31 +139,62 @@ var notTheProjects = map[string]bool{
 }
 
 // nodeTests is the tests under root written for Node's own runner: the
-// files `node --test` would run by their names that take in node:test.
+// scripts `node --test` would run by their names that take in node:test.
 // The runner is handed these and no others, so a test written for another
 // runner, or a script that only sits in a test folder, is not run as one.
-func nodeTests(root string) []string {
-	var tests []string
+// others is the rest of what it would run by name: with these left out, a
+// test that reaches node:test another way, or is written in TypeScript, is
+// not run either, which the person is told.
+func nodeTests(root string) (tests, others []string) {
+	if real, err := filepath.EvalSymlinks(root); err == nil {
+		root = real // a walk does not follow a link it starts at
+	}
 	filepath.WalkDir(root, func(file string, entry fs.DirEntry, err error) error {
 		rel, _ := filepath.Rel(root, file)
+		rel = filepath.ToSlash(rel)
 		switch {
 		case err != nil:
 		case entry.IsDir():
 			if rel != "." && (notTheProjects[entry.Name()] || strings.HasPrefix(entry.Name(), ".")) {
 				return filepath.SkipDir
 			}
-		case nodeRuns(filepath.ToSlash(rel)) && takesIn(file, takesNodeTest):
-			tests = append(tests, filepath.ToSlash(rel))
+		case !nodeRuns(rel):
+		case script.MatchString(rel) && takesIn(file, takesNodeTest):
+			tests = append(tests, rel)
+		default:
+			others = append(others, rel)
 		}
 		return nil
 	})
-	return tests
+	return tests, others
 }
 
 // nodeRuns is whether `node --test` takes the file at rel for a test.
 func nodeRuns(rel string) bool {
 	inTestFolder := strings.HasPrefix(rel, "test/") || strings.Contains(rel, "/test/")
-	return nodeTestName.MatchString(path.Base(rel)) || inTestFolder && script.MatchString(rel)
+	isScript := scriptOrTyped.MatchString(rel) && !strings.HasSuffix(rel, ".d.ts")
+	return isScript && (inTestFolder || nodeTestName.MatchString(path.Base(rel)))
+}
+
+// How many of the files left out are named before the rest are counted.
+const namedOthers = 3
+
+// leftOut tells of the files Node's runner is not handed, though it would
+// run them by their names, or nothing when there are none.
+func leftOut(others []string) string {
+	if len(others) == 0 {
+		return ""
+	}
+	which, files := strings.Join(others, ", "), "files"
+	if len(others) > namedOthers {
+		which = fmt.Sprintf("%s and %d more", strings.Join(others[:namedOthers], ", "), len(others)-namedOthers)
+	}
+	if len(others) == 1 {
+		files = "file"
+	}
+	return fmt.Sprintf("left out %d %s that node --test would also run by name (TypeScript, or not importing node:test): %s. "+
+		"Code tested only there reads as not covered; to choose what runs, set [coverage] in .umlv/policy.toml",
+		len(others), files, which)
 }
 
 // takesIn is whether the file's text has a match of the pattern.
@@ -172,13 +210,20 @@ const longestList = 24000
 // named is the files as the runner can be told of them, or none when it
 // has to find them itself: Node 21 and later read each as a pattern, so a
 // name with *, ?, [ or { in it would not be found; and a command line can
-// only be so long.
+// only be so long. A name that starts with a dash is given from the folder,
+// so that it is not read as a flag.
 func named(files []string) []string {
 	list := strings.Join(files, " ")
 	if strings.ContainsAny(list, "*?[{") || len(list) > longestList {
 		return nil
 	}
-	return files
+	out := make([]string, len(files))
+	for i, file := range files {
+		if out[i] = file; strings.HasPrefix(file, "-") {
+			out[i] = "./" + file
+		}
+	}
+	return out
 }
 
 // readCoverage reads either report: istanbul's JSON, or the lcov Node's own
