@@ -336,7 +336,7 @@ func (c cover) closer(d cover) bool {
 // that matched nothing, and one saying how many modules no level covers.
 func (p Policy) Ranked(scan facts.Scan) (facts.Scan, map[string]int, error) {
 	covers, notes := p.covers(scan)
-	ranks, unranked, err := rankEach(scan.Modules, covers)
+	ranks, unranked, err := levelsOf(scan.Modules, covers)
 	if err != nil {
 		return scan, nil, err
 	}
@@ -350,16 +350,16 @@ func (p Policy) Ranked(scan facts.Scan) (facts.Scan, map[string]int, error) {
 	return scan, ranks, nil
 }
 
-// rankEach gives each module the level of the cover closest to it, by module
-// ID, and lists the places of the modules no cover reaches.
-func rankEach(modules []facts.Module, covers []cover) (ranks map[string]int, unranked []string, err error) {
+// levelsOf is the level of the cover closest to each module, by module ID,
+// and the places of the modules no cover reaches.
+func levelsOf(modules []facts.Module, covers []cover) (map[string]int, []string, error) {
 	over := make([][]cover, len(modules))
 	for _, c := range covers {
 		for _, i := range c.modules {
 			over[i] = append(over[i], c)
 		}
 	}
-	ranks = map[string]int{}
+	ranks, unranked := map[string]int{}, []string(nil)
 	for i, m := range modules {
 		if len(over[i]) == 0 {
 			unranked = append(unranked, m.Place())
