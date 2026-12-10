@@ -189,7 +189,9 @@ func (p Policy) Regrouped(scan facts.Scan) (facts.Scan, []facts.Regrouping, erro
 }
 
 // over is the proposal as it falls on these modules, with a note for each
-// name of its that matches none.
+// name of its that matches none. A name is matched by a module the
+// proposal leaves out as well: the name is right, there is only nothing
+// left to put there.
 func (pr Proposal) over(modules []facts.Module) (facts.Regrouping, []string, error) {
 	r := facts.Regrouping{ID: slug(pr.Name), Name: pr.Name, Places: map[string]string{}, Omit: map[string]bool{}}
 	in := fmt.Sprintf("proposal %q in %s", pr.Name, File)
@@ -197,9 +199,11 @@ func (pr Proposal) over(modules []facts.Module) (facts.Regrouping, []string, err
 	moves := pr.moves()
 	used := make([]bool, len(moves))
 	for i, m := range modules {
-		if drop[i] {
+		to, ok := moved(m.Place(), moves, used)
+		switch {
+		case drop[i]:
 			r.Omit[m.ID] = true
-		} else if to, ok := moved(m.Place(), moves, used); ok && to != m.Place() {
+		case ok && to != m.Place():
 			r.Places[m.ID] = to
 		}
 	}

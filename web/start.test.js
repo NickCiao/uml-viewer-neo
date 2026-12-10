@@ -400,4 +400,18 @@ test('a link opens a proposal, and one to a proposal that is gone opens the code
   await dom.after(() => dom.win.on.hashchange({}));
   assert.match(dom.diagram.innerHTML, /data-key="sales"/);
   assert.doesNotMatch(dom.header.innerHTML, /class="notice"/);
+
+  // A link that names no proposal is to the code as built, whichever diagram is open when it comes:
+  // a folder only the code has opens, and one only the proposal has is gone.
+  dom.win.location.hash = '#f=cart';
+  await dom.after(() => dom.win.on.hashchange({}));
+  assert.deepEqual(crumbs(dom), ['', 'cart']);
+  assert.doesNotMatch(dom.header.innerHTML, /class="notice"|class="proposal"/);
+  dom.win.location.hash = '#p=sales-as-one';
+  await dom.after(() => dom.win.on.hashchange({}));
+  dom.win.location.hash = '#f=sales';
+  await dom.after(() => dom.win.on.hashchange({}));
+  assert.deepEqual(crumbs(dom), ['']);
+  assert.match(dom.header.innerHTML, /<p class="notice">[^<]*sales/);
+  assert.match(dom.diagram.innerHTML, /data-key="cart"/);
 });

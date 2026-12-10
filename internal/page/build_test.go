@@ -304,6 +304,11 @@ func TestBuildGivesEachProposalItsTreesAndGradesItsFolders(t *testing.T) {
 	if !reflect.DeepEqual(sales.Folders["sales/cart"], p.Folders["cart"]) || len(sales.Folders) != 2 {
 		t.Fatalf("folders = %+v", sales.Folders)
 	}
+	// a module left out is not pooled: without the basket, nothing under cart/ is measured
+	o.Proposals = []facts.Regrouping{{ID: "no-basket", Name: "No basket", Omit: map[string]bool{"src/cart/basket.ts": true}}}
+	if got := Build(shopScan(), shopScores(), o).Proposals[0].Folders; reflect.DeepEqual(got["cart"], p.Folders["cart"]) || got["cart"].Functions != 0 {
+		t.Fatalf("folders without the basket = %+v", got)
+	}
 	// the page as built is not changed by what a proposal moves
 	if got := find(p, "src/pricing.ts").Tree; !reflect.DeepEqual(got, []string{"pricing"}) {
 		t.Fatalf("pricing's own tree = %v", got)
