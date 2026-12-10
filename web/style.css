@@ -19,7 +19,7 @@ code { color: var(--cream); }
 .notice { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--brass); }
 .diagrams { flex-basis: 100%; font-size: 12px; color: var(--cream-dim); }
 .diagrams a { color: var(--brass); cursor: pointer; }
-.diagrams a.here { color: var(--cream); cursor: default; }
+.diagrams a.here { color: var(--cream); }
 .proposal { flex-basis: 100%; margin: 0; padding: 2px 8px; font-size: 12px; color: var(--cream); border: 1px dashed var(--brass); border-radius: 2px; }
 .proposal b { color: var(--brass); letter-spacing: 0.08em; text-transform: uppercase; font-size: 11px; }
 

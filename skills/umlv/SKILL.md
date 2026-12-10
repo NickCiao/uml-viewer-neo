@@ -47,7 +47,7 @@ umlv --metrics --no-open <repo>   # also runs the repo's tests with coverage: ca
 | `coverageAt` | When the coverage report was written, the oldest when several languages each have one; absent means never measured |
 | `bands` | Each grade's cut-off on μ + σ, in words |
 | `proposals[]` | Only when the policy has `[[proposals]]`: other ways to group the folders, which the code does not have. `id` (the name as the page's link carries it, `#p=<id>`), `name`, `trees` (for each module the proposal moves, by `id`, its `tree` there), `omit` (IDs of the modules it leaves out; absent when none) and `folders` (as the top-level `folders`, for the proposal's own tree). A module not in `trees` or `omit` is where `modules[].tree` says |
-| `notes` | Optional: what the scan or the policy left out, and names in the policy's `omit`, `levels` or `proposals` that matched nothing (also on stderr as `umlv: note:`) |
+| `notes` | Optional: what the scan or the policy left out, names in the policy's `omit`, `levels` or `proposals` that matched nothing, and proposals left off the page (also on stderr as `umlv: note:`) |
 
 ## Recipes
 
@@ -121,8 +121,9 @@ shop = ["orders", "menu"]      # a place in the proposal = the folders or module
 
 Name folders and modules as in `tree` (`"orders/cart"`), never by `id`. Each keeps its own name
 under its new place, and what is inside it comes along. `proposals[].id` in `data.json` is the id
-to link to; inside a proposal, `f` and `s` use the proposal's own tree. stderr says when a name
-matches nothing, and the run stops if two modules would land on one place.
+to link to; inside a proposal, `f` and `s` use the proposal's own tree. Write `name` and `omit`
+above `[proposals.groups]`: every key below that line is a group. stderr says when a name matches
+nothing, and when a proposal is left off the page because two modules would land on one place.
 
 ## Common mistakes
 

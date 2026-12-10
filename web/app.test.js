@@ -51,9 +51,13 @@ test('a link into a proposal is read in the proposal\'s own folders', () => {
   // cart/ is a folder of the code as built; the proposal has it under sales/
   const built = { ...TOP, proposal: 'sales-as-one', folder: ['cart'], selected: 'cart/basket' };
   assert.deepEqual(restore(page, built), {
-    state: { ...TOP, proposal: 'sales-as-one' }, notice: 'cart/ no longer exists in this scan; showing the top level.',
+    state: { ...TOP, proposal: 'sales-as-one' }, notice: 'cart/ is not a folder of this proposal; showing its top level.',
   });
   assert.equal(restore(page, { ...TOP, folder: ['sales'] }).notice, 'sales/ no longer exists in this scan; showing the top level.');
+  // the same of a module's types: the proposal leaves src/index.ts out, and the scan has no such module at all
+  const types = { ...TOP, folder: ['shop'], types: true };
+  assert.equal(restore(page, { ...types, proposal: 'sales-as-one' }).notice, 'shop has no types in this proposal; showing its top level.');
+  assert.equal(restore(page, types).notice, 'shop has no types in this scan; showing the top level.');
 });
 
 test('a link to a proposal the policy no longer has opens the code as built, with a notice', () => {

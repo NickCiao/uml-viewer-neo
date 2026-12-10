@@ -370,6 +370,7 @@ test('the header\'s list opens a proposal at its top, and the code as built agai
   // inside it, everything works as it does in the code as built
   dom.diagram.on.click(at({ key: 'sales' }));
   assert.match(dom.card.innerHTML, /sales\/<\/h2>/);
+  assert.match(dom.card.innerHTML, /<h3>Contents<\/h3><ul><li>[^/]*<\/span>cart\/ ›<\/li><li>[^/]*<\/span>pricing<\/li><\/ul>/); // the proposal's own
   await dom.after(() => key(dom, 'Enter'));
   assert.deepEqual(crumbs(dom), ['', 'sales']);
   assert.equal(dom.win.history.url, '#p=sales-as-one&f=sales');
@@ -382,6 +383,28 @@ test('the header\'s list opens a proposal at its top, and the code as built agai
   assert.equal(dom.win.history.url, '/index.html');
   assert.doesNotMatch(dom.header.innerHTML, /class="proposal"/);
   assert.match(dom.diagram.innerHTML, /data-key="cart"/);
+});
+
+test('Esc from a module\'s types in a proposal goes up through the proposal\'s own folders', async () => {
+  // As built sql/ is a folder too, with the driver in it. The proposal moves the driver out.
+  const mod = (id, tree, more) => ({ id, tree, name: tree.at(-1), source: id, grade: 'unlit', functions: [], uses: [], ...more });
+  const data = {
+    repo: 'zoo', editorPrefix: '', libraries: [], folders: {},
+    modules: [
+      mod('zoo/sql', ['sql'], { types: [{ name: 'Store', file: 'sql/sql.go', line: 3, grade: 'unlit' }] }),
+      mod('zoo/sql/driver', ['sql', 'driver']),
+    ],
+    proposals: [{ id: 'apart', name: 'Apart', trees: { 'zoo/sql/driver': ['tools', 'driver'] }, folders: {} }],
+  };
+  const built = await opened(data, '#f=sql&v=types');
+  await built.after(() => key(built, 'Escape'));
+  assert.equal(built.win.history.url, '#f=sql');
+
+  const dom = await opened(data, '#p=apart&f=sql&v=types');
+  assert.match(dom.diagram.innerHTML, /data-key="Store"/);
+  await dom.after(() => key(dom, 'Escape'));
+  assert.equal(dom.win.history.url, '#p=apart');
+  assert.deepEqual(crumbs(dom), ['']);
 });
 
 test('a link opens a proposal, and one to a proposal that is gone opens the code as built', async () => {

@@ -265,7 +265,7 @@ test('boxes are sized to fit their text', () => {
 test('a proposal is the same page with its modules in other folders', () => {
   const before = JSON.stringify(page);
   const sales = proposed(page, 'sales-as-one');
-  assert.deepEqual(sales.proposal, { id: 'sales-as-one', name: 'Sales as one', omitted: 1 });
+  assert.deepEqual(sales.proposal, { id: 'sales-as-one', name: 'Sales as one', moved: 3, omitted: 1 });
   // the modules it moves are where it puts them, the one it leaves out is gone, and the rest stay
   assert.deepEqual(Object.fromEntries(sales.modules.map((m) => [m.id, m.tree.join('/')])), {
     'src/cart/basket.ts': 'sales/cart/basket', 'src/cart/index.ts': 'sales/cart', 'src/checkout.ts': 'checkout', 'src/pricing.ts': 'sales/pricing',
@@ -315,4 +315,35 @@ test('a module a proposal leaves out takes with it what was said of imports that
   assert.equal(all.proposal.omitted, 0);
   assert.equal('breaks' in all.modules[1], false);
   assert.deepEqual(all.modules.map((m) => m.tree), [['a'], ['b'], ['c']]);
+  // a module named as something every object has is moved only when the proposal says so
+  const odd = { ...data, modules: [...data.modules, mod('constructor')] };
+  assert.deepEqual(proposed(odd, 'no-b').modules.at(-1).tree, ['constructor']);
+  assert.deepEqual(proposed(odd, 'all').proposal, { id: 'all', name: 'All', moved: 1, omitted: 0 });
+  assert.equal(proposed({ ...odd, proposals: [{ id: 'bare', name: 'Bare', folders: {} }] }, 'bare').proposal.moved, 0);
+});
+
+test('a module a proposal leaves out takes with it what it was inherited or implemented by', () => {
+  const mod = (id, more) => ({ id, tree: [id], name: id, source: id, grade: 'unlit', functions: [], uses: [], ...more });
+  const base = { name: 'Base', file: 'b.go', line: 1, grade: 'unlit' };
+  const data = {
+    repo: 'r', libraries: [], folders: {}, modules: [
+      mod('a', { uses: ['b', 'c'], kinds: { b: 'implements' },
+        types: [{ name: 'A', file: 'a.go', line: 1, grade: 'unlit', uses: [{ module: 'b', type: 'Base', kind: 'implements' }, { module: 'c', type: 'C' }] }],
+        funcs: { grade: 'unlit', uses: [{ module: 'b', type: 'Base' }] } }),
+      mod('b', { types: [base] }), mod('c', { types: [{ ...base, name: 'C' }] }),
+    ],
+    proposals: [{ id: 'no-b', name: 'No b', trees: {}, omit: ['b'], folders: {} }, { id: 'all', name: 'All', trees: {}, folders: {} }],
+  };
+  // as built, and in a proposal that keeps b, the legend has something to explain
+  assert.equal(viewAt(data, []).isa, true);
+  assert.equal(viewAt(proposed(data, 'all'), []).isa, true);
+  assert.deepEqual(proposed(data, 'all').modules[0], data.modules[0]);
+  // with b left out, nothing on the page inherits or implements, and no type of a's uses one of b's
+  const page = proposed(data, 'no-b');
+  const [a] = page.modules;
+  assert.deepEqual(a.kinds, {});
+  assert.deepEqual(a.types[0].uses, [{ module: 'c', type: 'C' }]);
+  assert.deepEqual(a.funcs.uses, []);
+  assert.equal(viewAt(page, []).isa, false);
+  assert.equal('types' in page.modules[1] && 'kinds' in page.modules[1], false); // c gains no kinds
 });
