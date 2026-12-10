@@ -43,8 +43,8 @@ TypeScript and Python repos (Rust came after):
 - A legend on the page itself, because the page will reach people who have
   never read this doc.
 - A calm 1970s mission-control look (see [Look](#look)).
-- `umlv` holds itself to its own numbers: run on this repo, every Go module
-  is green.
+- `umlv` holds itself to its own numbers: run on this repo, every module is
+  green, the page's own JavaScript included.
 - Other agents can use it well: the page data is also written as plain
   JSON, and a skill teaches agents to run `umlv` and query that file.
 
@@ -443,10 +443,17 @@ deeper than it must. It does not expand macros and does not check types.
 ### Coverage units: report reader to CRAP
 
 Every test tool reports coverage differently: Go by blocks of statements,
-istanbul by statement, coverage.py by line. Each language's reader turns its
-report into the same units, each a span of a file with a weight and whether
-it ran. CRAP is computed from units and function positions only, so it never
-needs to know which tool ran.
+istanbul by statement, coverage.py and lcov by line. Each language's reader
+turns its report into the same units, each a span of a file with a weight
+and whether it ran. CRAP is computed from units and function positions only,
+so it never needs to know which tool ran.
+
+A line is a coarse unit where a whole function fits on one:
+`const double = (n) => n * 2` is a statement that runs when its file is
+loaded, and Node's report counts that line as run whether or not `double`
+was ever called. An lcov report also says how often each function was
+called, so for Node's the reader takes that count, not the line's, on any
+line where a function starts.
 
 ### Page data: CLI to page
 
@@ -520,7 +527,7 @@ report under the repo's own `.umlv/raw/`, in a folder named after it, so
 | Language | Recognised by | A module is | Scanned by | Coverage |
 |---|---|---|---|---|
 | Go | `go.mod` | a package | `go list` and `go/parser`, inside the binary | `go test -coverprofile` |
-| TypeScript, JavaScript | `tsconfig.json`, `package.json` | a file | TypeScript's own parser, through `node` | vitest or jest, istanbul JSON |
+| TypeScript, JavaScript | `tsconfig.json`, `package.json` | a file | TypeScript's own parser, through `node` | vitest or jest, istanbul JSON; or Node's own `node --test`, lcov |
 | Python | `pyproject.toml`, `setup.py` | a file | Python's `ast`, through `python3` | `python3 -m pytest --cov`, coverage.py JSON |
 | Rust | `Cargo.toml` | a file | `cargo metadata` and a lexer of its own, inside the binary | `cargo llvm-cov --lcov` |
 
@@ -533,6 +540,13 @@ compressed) and pipes it in ahead of the scanner, inside a small wrapper
 that hands the scanner the loaded library. Any clone can be scanned without
 `npm install`, and every run parses with the same TypeScript version;
 upgrading it means replacing the vendored copy.
+
+A TypeScript or JavaScript source is tested with vitest or jest when its
+`package.json` depends on one. Otherwise it is tested with Node's own
+runner, when one of the files `node --test` would run imports `node:test`;
+that needs Node 20.11 or later and nothing installed. A project tested any
+other way names its own `command` and `report` in the policy, and the
+report may be istanbul's JSON or lcov.
 
 ## Look
 
@@ -580,9 +594,10 @@ arrow is 1.5px, the selection border 2px, and a lamp 10px across.
 | `internal/facts` | The shared types: modules, functions, scores, grades, page data | nothing |
 | `internal/lang` | What every language provides (recognise, scan, coverage command, report reader); finding a repo's sources, placing each one's scan and coverage in the repo, and merging the scans; and the code that runs a scanner script | `facts`, `metrics` |
 | `internal/lang/golang` | The Go scanner, inside the binary; the cover-profile reader | `lang`, `facts`, `metrics` |
-| `internal/lang/typescript` | `tsscan.js` and a pinned TypeScript compiler, embedded; the istanbul reader | `lang`, `facts`, `metrics` |
+| `internal/lang/typescript` | `tsscan.js` and a pinned TypeScript compiler, embedded; the istanbul reader; which test runner a project uses | `lang`, `facts`, `metrics` |
 | `internal/lang/python` | `pyscan.py`, embedded; the coverage.py reader | `lang`, `facts`, `metrics` |
-| `internal/metrics` | Coverage units, running a command, CRAP, module and folder stats and grades | `facts` |
+| `internal/lang/rust` | The Rust scanner, inside the binary: `cargo metadata` for the packages, and a lexer and reader of its own for their files | `lang`, `facts`, `metrics` |
+| `internal/metrics` | Coverage units, the lcov reader, running a command, CRAP, module and folder stats and grades | `facts` |
 | `internal/policy` | Read, default, write and apply the policy | `facts` |
 | `internal/page` | Build the page data, bundle the page code, write `index.html` | `facts`, `metrics`, `web` |
 | `web` | The page's files, embedded for `page` | nothing |
@@ -622,17 +637,21 @@ would only be incomplete.
 
 Red/green TDD throughout. Each language package tests its scanner against a
 small sample repo, and its report reader against a report in the tool's
-format: a real Go profile from the sample repo, and coverage.py and istanbul
-files written by hand until real ones are captured. Both live in the
-package's own `testdata/`. CRAP, stats and grading are table-driven,
-including both coverage edge cases. The page's `model.js` and `render.js`
-run under `node --test web/*.test.js` against the page data a Go test writes;
-the glob, because Node 22 does not take a folder there. `app.js` runs there
-too, against a stand-in for the few parts of the browser it touches, so
-every click, key and drag is tested without one. One test pins every drawing
-of the two sample pages to a file of the text they give, so any change to
-what the page draws shows up as a diff;
+format: a real Go profile from the sample repo, the lcov report Node's
+runner wrote for a sample project (a test runs Node again and checks that
+the fresh report reads the same), and coverage.py and istanbul files written
+by hand until real ones are captured. Both live in the package's own `testdata/`.
+CRAP, stats and grading are table-driven, including both coverage edge
+cases. The page's `model.js` and `render.js` run under
+`node --test web/*.test.js` against the page data a Go test writes; the
+glob, because Node 22 does not take a folder there. `app.js` runs there too,
+against a stand-in for the few parts of the browser it touches, so every
+click, key and drag is tested without one. One test pins every drawing of
+the two sample pages to a file of the text they give, so any change to what
+the page draws shows up as a diff;
 `UPDATE_GOLDEN=1 node --test web/golden.test.js` writes the file again.
+Those tests are what `umlv --metrics` runs to grade the page's code in the
+self-check.
 An end-to-end test scans each sample repo and checks that the HTML carries
 its data. The tutorial's example, `examples/bakery`, is a Go module of its
 own, so the self-check skips it, and a test pins its lamps so the tutorial's
