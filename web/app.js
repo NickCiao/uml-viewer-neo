@@ -1,18 +1,20 @@
 // app.js: the page's state and events. Everything it draws comes from
 // model, layout and render; the pure helpers below are what the tests check.
-import { viewAt, typesAt, moduleAt, folderExists } from './model.js';
+import { viewAt, typesAt, moduleAt, folderExists, proposed } from './model.js';
 import { layout } from './layout.js';
 import { renderDiagram, renderHeader, renderCard } from './render.js';
 
 export function parseHash(hash) {
   const p = new URLSearchParams(String(hash || '').replace(/^#/, ''));
   const f = p.get('f') || '';
-  // v=types is the view below the module at f: its types.
-  return { folder: f ? f.split('/') : [], types: p.get('v') === 'types', selected: p.get('s') || null, arrows: p.get('a') !== 'off' };
+  // p names a proposal, by its id. v=types is the view below the module at f: its types.
+  return { proposal: p.get('p') || null, folder: f ? f.split('/') : [], types: p.get('v') === 'types',
+    selected: p.get('s') || null, arrows: p.get('a') !== 'off' };
 }
 
 export function formatHash(state) {
   const p = new URLSearchParams();
+  if (state.proposal) p.set('p', state.proposal);
   if (state.folder.length) p.set('f', state.folder.join('/'));
   if (state.types) p.set('v', 'types');
   if (state.selected) p.set('s', state.selected);
@@ -33,7 +35,19 @@ export function onEscape(state, page) {
   return state;
 }
 
-export function restore(page, state) {
+// The page a state shows: the code as built, or as the proposal it names
+// groups it; null when the data has no such proposal.
+export const shown = (data, state) => (state.proposal ? proposed(data, state.proposal) : data);
+
+// What a link asks for, as far as this scan can show it: a proposal that is
+// gone gives way to the code as built, and a folder or a module's types
+// that are gone to the top level, each with a notice.
+export function restore(data, state) {
+  const page = shown(data, state);
+  if (!page) {
+    return { state: { ...state, proposal: null, folder: [], types: false, selected: null },
+      notice: `This scan has no proposal "${state.proposal}"; showing the code as built.` };
+  }
   if (state.types && moduleAt(page, state.folder)) return { state, notice: null };
   const gone = state.types
     ? `${state.folder.join('/') || page.repo} has no types in this scan; showing the top level.`
@@ -64,14 +78,16 @@ export function fitted([x, y, w, h], stageW, stageH, covered = 0) {
   return [x - (room - w * s) / (2 * s), y, stageW / s, stageH / s];
 }
 
-// What the page is showing. `state` is what the URL fragment holds; the rest
-// is worked out from it, or lasts only while the page is open.
+// What the page is showing. `data` is the document the page carries and
+// `state` what the URL fragment holds; the rest is worked out from them, or
+// lasts only while the page is open. `page` is the data as the state's
+// proposal groups it, and the data itself when it names none.
 export function start(doc, win) {
-  const page = JSON.parse(doc.getElementById('data').textContent);
+  const data = JSON.parse(doc.getElementById('data').textContent);
   const app = {
-    win, page,
+    win, data, page: data,
     header: doc.getElementById('header'), diagram: doc.getElementById('diagram'), card: doc.getElementById('card'),
-    ...restore(page, parseHash(win.location.hash)), // state and notice
+    ...restore(data, parseHash(win.location.hash)), // state and notice
     view: null, pos: null,
     content: null, // the diagram's own viewBox, before it is fitted to the stage
     zoomed: null, // a viewBox while zoomed or panned; null means fitted
@@ -91,7 +107,9 @@ function setView(app, vb) {
 }
 
 async function draw(app) {
-  const { page, state } = app;
+  const { state } = app;
+  const page = shown(app.data, state);
+  app.page = page;
   app.view = state.types ? typesAt(page, state.folder) : viewAt(page, state.folder);
   const keys = [...app.view.boxes, ...app.view.libraries].map((n) => n.key);
   if (state.selected && !keys.includes(state.selected)) app.state = { ...state, selected: null };
@@ -142,9 +160,18 @@ function onDiagramClick(app, e) {
   set(app, { selected: node ? node.dataset.key : null });
 }
 
+// Another diagram of the page opens at its top level: a folder of one
+// grouping may not be in the next.
+function openDiagram(app, id) {
+  app.state = { ...app.state, proposal: id || null };
+  return open(app, []);
+}
+
 function onHeaderClick(app, e) {
   const crumb = e.target.closest('[data-folder]');
+  const diagram = e.target.closest('[data-proposal]');
   if (crumb) open(app, crumb.dataset.folder ? crumb.dataset.folder.split('/') : []);
+  else if (diagram) openDiagram(app, diagram.dataset.proposal);
   else if (e.target.closest('[data-toggle-arrows]')) set(app, { arrows: !app.state.arrows });
 }
 
@@ -210,7 +237,7 @@ function onResize(app) {
 }
 
 function onHashChange(app) {
-  Object.assign(app, restore(app.page, parseHash(app.win.location.hash)));
+  Object.assign(app, restore(app.data, parseHash(app.win.location.hash)));
   return draw(app);
 }
 

@@ -17,6 +17,11 @@ code { color: var(--cream); }
 .times { margin-left: auto; font-size: 12px; color: var(--cream-dim); }
 .label { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--brass); }
 .notice { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--brass); }
+.diagrams { flex-basis: 100%; font-size: 12px; color: var(--cream-dim); }
+.diagrams a { color: var(--brass); cursor: pointer; }
+.diagrams a.here { color: var(--cream); cursor: default; }
+.proposal { flex-basis: 100%; margin: 0; padding: 2px 8px; font-size: 12px; color: var(--cream); border: 1px dashed var(--brass); border-radius: 2px; }
+.proposal b { color: var(--brass); letter-spacing: 0.08em; text-transform: uppercase; font-size: 11px; }
 
 #stage { position: relative; flex: 1; min-height: 0; }
 #diagram { width: 100%; height: 100%; overflow: hidden; cursor: grab; }

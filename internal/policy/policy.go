@@ -29,7 +29,8 @@ type Policy struct {
 		Command []string `toml:"command"`
 		Report  string   `toml:"report"`
 	} `toml:"coverage"`
-	Sources []Source `toml:"sources"`
+	Sources   []Source   `toml:"sources"`
+	Proposals []Proposal `toml:"proposals"`
 }
 
 // Source is one language to scan and the folder to scan it from, relative
@@ -135,7 +136,14 @@ func Write(root string, p Policy) error {
 		"# repo, and in sub-folders for languages the top does not have. To choose\n" +
 		"# yourself, list the sources; each may set its own coverage command and\n" +
 		"# report, relative to its root.\n" +
-		"# [[sources]]\n# lang = \"go\"\n# [[sources]]\n# lang = \"typescript\"\n# root = \"web\"\n"
+		"# [[sources]]\n# lang = \"go\"\n# [[sources]]\n# lang = \"typescript\"\n# root = \"web\"\n\n" +
+		"# Proposals: other ways to group the folders, to look at before any code\n" +
+		"# is moved. The page lists each beside the diagram of the code as built.\n" +
+		"# Under groups, a place in the proposal is given the folders or modules to\n" +
+		"# put there, named as the page names them; what is inside each comes\n" +
+		"# along. omit leaves modules out of this proposal only.\n" +
+		"# [[proposals]]\n# name = \"Shop as one component\"\n# omit = [\"report\"]\n" +
+		"# [proposals.groups]\n# shop = [\"orders\", \"menu\"]\n# \"shop/pricing\" = [\"money\"]\n"
 	return os.WriteFile(path, []byte(text), 0o644)
 }
 
@@ -209,7 +217,7 @@ func (p *Policy) check() error {
 	if twice := repeated(p.Levels); twice != "" {
 		return fmt.Errorf("levels names %q in two levels; a folder or module belongs to one", twice)
 	}
-	return nil
+	return p.checkProposals()
 }
 
 // checkSources tidies each source and rejects one umlv cannot use, or one
@@ -272,7 +280,7 @@ func (p Policy) OmitFrom(scan facts.Scan) facts.Scan {
 	if len(list) == 0 {
 		return scan
 	}
-	drop, unmatched := omitted(scan.Modules, list)
+	drop, unmatched := omitted(scan.Modules, list, "under omit in "+File)
 	kept := []facts.Module{}
 	for i, m := range scan.Modules {
 		if !drop[i] {
@@ -287,9 +295,9 @@ func (p Policy) OmitFrom(scan facts.Scan) facts.Scan {
 	return scan
 }
 
-// omitted marks the modules the omit list's entries name, with a note for
-// each entry that names none.
-func omitted(modules []facts.Module, list []entry) (drop []bool, unmatched []string) {
+// omitted marks the modules an omit list's entries name, with a note for
+// each entry that names none. where says which list it is.
+func omitted(modules []facts.Module, list []entry, where string) (drop []bool, unmatched []string) {
 	drop = make([]bool, len(modules))
 	for _, e := range list {
 		path, _ := reading(modules, e)
@@ -300,7 +308,7 @@ func omitted(modules []facts.Module, list []entry) (drop []bool, unmatched []str
 			}
 		}
 		if !found {
-			unmatched = append(unmatched, fmt.Sprintf("Nothing matches %q under omit in %s.", e.raw, File))
+			unmatched = append(unmatched, fmt.Sprintf("Nothing matches %q %s.", e.raw, where))
 		}
 	}
 	return drop, unmatched

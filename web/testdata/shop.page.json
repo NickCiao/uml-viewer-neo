@@ -176,6 +176,50 @@
       "name": "zod"
     }
   ],
+  "proposals": [
+    {
+      "id": "sales-as-one",
+      "name": "Sales as one",
+      "trees": {
+        "src/cart/basket.ts": [
+          "sales",
+          "cart",
+          "basket"
+        ],
+        "src/cart/index.ts": [
+          "sales",
+          "cart"
+        ],
+        "src/pricing.ts": [
+          "sales",
+          "pricing"
+        ]
+      },
+      "omit": [
+        "src/index.ts"
+      ],
+      "folders": {
+        "sales": {
+          "grade": "amber",
+          "stats": {
+            "mu": 4.708333333333333,
+            "sigma": 3.2919303691839468,
+            "max": 9
+          },
+          "functions": 3
+        },
+        "sales/cart": {
+          "grade": "amber",
+          "stats": {
+            "mu": 6.5625,
+            "sigma": 2.4375,
+            "max": 9
+          },
+          "functions": 2
+        }
+      }
+    }
+  ],
   "notes": [
     "Left out 1 file."
   ]

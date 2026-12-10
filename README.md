@@ -15,7 +15,8 @@ to one. `--metrics` runs the repo's
 own tests with coverage first, which lights the lamps; later runs reuse that report. The same data
 is written to `.umlv/data.json` for scripts and agents. `.umlv/policy.toml` is written once and is
 yours to edit: which libraries show as ovals, which folders to leave out, the levels of the
-dependency rule, what to scan, your editor, and a custom coverage command.
+dependency rule, proposals (other ways to group the folders, each drawn as a diagram of its own),
+what to scan, your editor, and a custom coverage command.
 
 To keep `.umlv/` out of every repo's `git status`:
 

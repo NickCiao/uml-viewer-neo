@@ -191,6 +191,24 @@ function ruleCount(view) {
   return `<span>${BAD_MARK} ${view.breaks} import${view.breaks === 1 ? ' breaks' : 's break'} ${RULE}</span>`;
 }
 
+// The page's diagrams to choose from, when its policy proposes other ways to
+// group the folders: the code as built, then each proposal by name.
+function diagrams(page) {
+  const all = page.proposals || [];
+  if (all.length === 0) return '';
+  const shown = page.proposal ? page.proposal.id : '';
+  const link = (id, name) => `<a data-proposal="${esc(id)}"${id === shown ? ' class="here"' : ''}>${esc(name)}</a>`;
+  return `<nav class="diagrams"><span class="label">grouped</span> ${[link('', 'as built'), ...all.map((p) => link(p.id, p.name))].join(' · ')}</nav>`;
+}
+
+// A proposal is marked as one wherever it is open, so nobody takes its
+// folders for the code's.
+function proposalMark(page) {
+  if (!page.proposal) return '';
+  const left = page.proposal.omitted ? ` It leaves out ${plural(page.proposal.omitted, 'module')}.` : '';
+  return `<p class="proposal"><b>Proposal</b> ${esc(page.proposal.name)}: the code is not grouped this way.${left}</p>`;
+}
+
 const times = (page) => `<span class="label">scanned</span> ${stamp(page.scannedAt)} · <span class="label">coverage</span> ` +
   (page.coverageAt ? stamp(page.coverageAt) : 'none yet');
 
@@ -201,7 +219,7 @@ export function renderHeader(page, view, notice, ui) {
     (view.isa ? `<span>${ISA_MARK} inherits or implements</span>` : '') + ruleCount(view) +
     `<span><b>3+2</b> partners: used by above, uses below; +n outside this ${place}</span>` +
     `<button data-toggle-arrows>arrows ${ui.arrows ? 'on' : 'off'}</button></div>` +
-    `<div class="times">${times(page)}</div>` +
+    `<div class="times">${times(page)}</div>` + diagrams(page) + proposalMark(page) +
     (notice ? `<p class="notice">${esc(notice)}</p>` : '');
 }
 
