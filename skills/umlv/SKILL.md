@@ -46,7 +46,8 @@ umlv --metrics --no-open <repo>   # also runs the repo's tests with coverage: ca
 | `folders` | Keyed by folder path (`"cart"`, `"internal/lang"`): `grade`, `stats` and `functions`, pooled over every measured function under the folder; absent when nothing under it was measured |
 | `coverageAt` | When the coverage report was written, the oldest when several languages each have one; absent means never measured |
 | `bands` | Each grade's cut-off on μ + σ, in words |
-| `notes` | Optional: what the scan or the policy left out, and names in the policy's `omit` or `levels` that matched nothing (also on stderr as `umlv: note:`) |
+| `proposals[]` | Only when the policy has `[[proposals]]`: other ways to group the folders, which the code does not have. `id` (the name as the page's link carries it, `#p=<id>`), `name`, `trees` (for each module the proposal moves, by `id`, its `tree` there), `omit` (IDs of the modules it leaves out; absent when none) and `folders` (as the top-level `folders`, for the proposal's own tree). A module not in `trees` or `omit` is where `modules[].tree` says |
+| `notes` | Optional: what the scan or the policy left out, and names in the policy's `omit`, `levels` or `proposals` that matched nothing (also on stderr as `umlv: note:`) |
 
 ## Recipes
 
@@ -102,6 +103,26 @@ jq -r --arg id src/cart/basket.ts '.modules[] | select(.id == $id) | .tree
 `s` names a box and selects it only in the folder view `f` that holds it. So `f` is the module's
 parent folders, and `#s=cart/basket` alone selects nothing. `#s=cart` is the card of the folder
 `cart/`. Or tell them to run `umlv <repo>`, which opens the page.
+
+## Proposing another grouping
+
+When the human asks what the code would look like grouped another way, add a proposal to
+`.umlv/policy.toml`, run `umlv --no-open <repo>` again and link to `#p=<id>`. Add one only when
+asked, keep the ones already there, and say what you added. Nothing in the repo moves.
+
+```toml
+[[proposals]]
+name = "Shop as one component"
+omit = ["report"]              # optional: modules left out of this proposal only
+[proposals.groups]
+shop = ["orders", "menu"]      # a place in the proposal = the folders or modules put there
+"shop/pricing" = ["money"]     # a path nests the place
+```
+
+Name folders and modules as in `tree` (`"orders/cart"`), never by `id`. Each keeps its own name
+under its new place, and what is inside it comes along. `proposals[].id` in `data.json` is the id
+to link to; inside a proposal, `f` and `s` use the proposal's own tree. stderr says when a name
+matches nothing, and the run stops if two modules would land on one place.
 
 ## Common mistakes
 

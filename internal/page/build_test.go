@@ -60,7 +60,10 @@ func shopOptions() Options {
 		EditorPrefix: "vscode://file/repo/", Libraries: []string{"zod"},
 		Bands: map[string]string{"green": "8 or less", "amber": "over 8, up to 12", "red": "over 12"},
 		// shop and checkout outermost, then cart, then pricing: pricing's import of basket points back out
-		Levels: 3, Ranks: map[string]int{"src/index.ts": 1, "src/checkout.ts": 1, "src/cart/index.ts": 2, "src/cart/basket.ts": 2, "src/pricing.ts": 3}}
+		Levels: 3, Ranks: map[string]int{"src/index.ts": 1, "src/checkout.ts": 1, "src/cart/index.ts": 2, "src/cart/basket.ts": 2, "src/pricing.ts": 3},
+		// one proposal: the cart and pricing together under sales/, and the shop's own module left out
+		Proposals: []facts.Regrouping{{ID: "sales-as-one", Name: "Sales as one", Omit: map[string]bool{"src/index.ts": true},
+			Places: map[string]string{"src/cart/index.ts": "sales/cart", "src/cart/basket.ts": "sales/cart/basket", "src/pricing.ts": "sales/pricing"}}}}
 }
 
 func find(p facts.Page, id string) facts.PageModule {
@@ -279,6 +282,39 @@ func TestBuildGradesEveryFolder(t *testing.T) {
 	}
 	if len(p.Folders) != 1 {
 		t.Fatalf("only cart/ is a folder, got %v", p.Folders)
+	}
+}
+
+func TestBuildGivesEachProposalItsTreesAndGradesItsFolders(t *testing.T) {
+	o := shopOptions()
+	o.Proposals = append(o.Proposals, facts.Regrouping{ID: "as-built", Name: "As built"})
+	p := Build(shopScan(), shopScores(), o)
+	if len(p.Proposals) != 2 {
+		t.Fatalf("proposals = %+v", p.Proposals)
+	}
+	sales := p.Proposals[0]
+	trees := map[string][]string{"src/cart/index.ts": {"sales", "cart"}, "src/cart/basket.ts": {"sales", "cart", "basket"}, "src/pricing.ts": {"sales", "pricing"}}
+	if sales.ID != "sales-as-one" || sales.Name != "Sales as one" || !reflect.DeepEqual(sales.Trees, trees) || !reflect.DeepEqual(sales.Omit, []string{"src/index.ts"}) {
+		t.Fatalf("proposal = %+v", sales)
+	}
+	// sales/ pools the basket's two functions and pricing's one; sales/cart/ the basket's two, as cart/ does on the page as built
+	if got := sales.Folders["sales"]; got.Functions != 3 || got.Stats.Max != 9 || got.Grade != facts.Amber {
+		t.Fatalf("sales/ = %+v", got)
+	}
+	if !reflect.DeepEqual(sales.Folders["sales/cart"], p.Folders["cart"]) || len(sales.Folders) != 2 {
+		t.Fatalf("folders = %+v", sales.Folders)
+	}
+	// the page as built is not changed by what a proposal moves
+	if got := find(p, "src/pricing.ts").Tree; !reflect.DeepEqual(got, []string{"pricing"}) {
+		t.Fatalf("pricing's own tree = %v", got)
+	}
+	// a proposal that moves nothing has the page's own folders, and says so in full for the page to read
+	same := p.Proposals[1]
+	if same.Trees == nil || len(same.Trees) != 0 || same.Omit != nil || !reflect.DeepEqual(same.Folders, p.Folders) {
+		t.Fatalf("a proposal that moves nothing = %+v", same)
+	}
+	if none := Build(shopScan(), shopScores(), Options{}); none.Proposals != nil {
+		t.Fatalf("no proposals: %+v", none.Proposals)
 	}
 }
 

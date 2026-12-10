@@ -142,7 +142,7 @@ func generate(o options, stderr io.Writer, now func() time.Time) (result, error)
 		}
 	}
 	found := len(scan.Modules)
-	scan, ranks, levels, err := ruled(pol, scan)
+	scan, rules, err := ruled(pol, scan)
 	if err != nil {
 		return result{}, err
 	}
@@ -153,7 +153,7 @@ func generate(o options, stderr io.Writer, now func() time.Time) (result, error)
 	p := page.Build(scan, scores, page.Options{
 		Repo: filepath.Base(o.root), ScannedAt: now().UTC().Format(time.RFC3339), CoverageAt: coverageAt,
 		EditorPrefix: pol.EditorPrefix(o.root), Libraries: pol.Libraries, Bands: metrics.Bands,
-		Levels: levels, Ranks: ranks,
+		Levels: rules.levels, Ranks: rules.ranks, Proposals: rules.proposals,
 	})
 	out, err := write(o.root, p)
 	return result{page: p, out: out, omitted: found - len(scan.Modules)}, err
@@ -171,17 +171,30 @@ func firstPolicy(root string, scan facts.Scan, complete bool) (policy.Policy, er
 	return pol, policy.Write(root, pol)
 }
 
-// ruled applies the policy's omit list and levels to the scan: it returns
-// what is left, each ranked module's level, and how many levels are in use.
-func ruled(pol policy.Policy, scan facts.Scan) (facts.Scan, map[string]int, int, error) {
+// rules is the policy as it falls on a scan: each ranked module's level,
+// how many levels are in use, and each proposal's regrouping.
+type rules struct {
+	ranks     map[string]int
+	levels    int
+	proposals []facts.Regrouping
+}
+
+// ruled applies the policy's omit list, levels and proposals to the scan:
+// it returns what is left, and the rules for it.
+func ruled(pol policy.Policy, scan facts.Scan) (facts.Scan, rules, error) {
 	scan, ranks, err := pol.Ranked(pol.OmitFrom(scan))
 	if err != nil {
-		return scan, nil, 0, fmt.Errorf("%s: %w", policy.File, err)
+		return scan, rules{}, fmt.Errorf("%s: %w", policy.File, err)
 	}
-	if len(ranks) == 0 {
-		return scan, ranks, 0, nil // no module is in any level, so there is no rule to show
+	scan, proposals, err := pol.Regrouped(scan)
+	if err != nil {
+		return scan, rules{}, fmt.Errorf("%s: %w", policy.File, err)
 	}
-	return scan, ranks, len(pol.Levels), nil
+	r := rules{ranks: ranks, proposals: proposals}
+	if len(ranks) > 0 {
+		r.levels = len(pol.Levels) // when no module is in any level, there is no rule to show
+	}
+	return scan, r, nil
 }
 
 // pickSources says what to scan: the one language --lang names, else the

@@ -1,37 +1,68 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseHash, formatHash, onEscape, restore, zoomAt, panBy, fitted } from './app.js';
+import { parseHash, formatHash, onEscape, restore, shown, zoomAt, panBy, fitted } from './app.js';
 
 const page = JSON.parse(readFileSync(new URL('./testdata/shop.page.json', import.meta.url)));
 
+const TOP = { proposal: null, folder: [], types: false, selected: null, arrows: true };
+
 test('the URL fragment round-trips the folder, the selection and the arrows switch', () => {
-  const state = { folder: ['cart'], types: false, selected: 'cart/basket', arrows: false };
+  const state = { ...TOP, folder: ['cart'], selected: 'cart/basket', arrows: false };
   assert.deepEqual(parseHash(formatHash(state)), state);
-  assert.deepEqual(parseHash(''), { folder: [], types: false, selected: null, arrows: true });
-  assert.deepEqual(parseHash('#f=cart&s=cart/basket'), { folder: ['cart'], types: false, selected: 'cart/basket', arrows: true });
-  assert.equal(formatHash({ folder: [], types: false, selected: null, arrows: true }), '');
+  assert.deepEqual(parseHash(''), TOP);
+  assert.deepEqual(parseHash('#f=cart&s=cart/basket'), { ...TOP, folder: ['cart'], selected: 'cart/basket' });
+  assert.equal(formatHash(TOP), '');
   // the view below a module, of its types, is a link like any other
-  const below = { folder: ['internal', 'policy'], types: true, selected: 'Policy', arrows: true };
+  const below = { ...TOP, folder: ['internal', 'policy'], types: true, selected: 'Policy' };
   assert.equal(formatHash(below), '#f=internal%2Fpolicy&v=types&s=Policy');
   assert.deepEqual(parseHash(formatHash(below)), below);
   assert.equal(parseHash('#f=cart&v=other').types, false);
 });
 
+test('the URL fragment names the proposal that is open, ahead of the folder inside it', () => {
+  const state = { ...TOP, proposal: 'sales-as-one', folder: ['sales', 'cart'], selected: 'sales/cart/basket' };
+  assert.equal(formatHash(state), '#p=sales-as-one&f=sales%2Fcart&s=sales%2Fcart%2Fbasket');
+  assert.deepEqual(parseHash(formatHash(state)), state);
+  assert.deepEqual(parseHash('#p='), TOP);
+});
+
 test('Esc closes the card first, then goes up a level, then does nothing', () => {
-  const s = { folder: ['cart'], types: false, selected: 'cart/basket', arrows: true };
+  const s = { ...TOP, folder: ['cart'], selected: 'cart/basket' };
   const once = onEscape(s, page);
   assert.deepEqual(once, { ...s, selected: null });
   assert.deepEqual(onEscape(once, page).folder, []);
-  const top = { folder: [], types: false, selected: null, arrows: true };
-  assert.deepEqual(onEscape(top, page), top);
+  assert.deepEqual(onEscape(TOP, page), TOP);
+  // at the top of a proposal too: Esc does not leave it
+  const proposal = { ...TOP, proposal: 'sales-as-one' };
+  assert.deepEqual(onEscape(proposal, shown(page, proposal)), proposal);
 });
 
 test('a link into a folder that a re-scan removed opens the top with a notice', () => {
-  const { state, notice } = restore(page, { folder: ['gone'], types: false, selected: 'gone/x', arrows: false });
-  assert.deepEqual(state, { folder: [], types: false, selected: null, arrows: false });
+  const { state, notice } = restore(page, { ...TOP, folder: ['gone'], selected: 'gone/x', arrows: false });
+  assert.deepEqual(state, { ...TOP, arrows: false });
   assert.equal(notice, 'gone/ no longer exists in this scan; showing the top level.');
-  assert.equal(restore(page, { folder: ['cart'], types: false, selected: null, arrows: true }).notice, null);
+  assert.equal(restore(page, { ...TOP, folder: ['cart'] }).notice, null);
+});
+
+test('a link into a proposal is read in the proposal\'s own folders', () => {
+  const inside = { ...TOP, proposal: 'sales-as-one', folder: ['sales', 'cart'], selected: 'sales/cart/basket' };
+  assert.deepEqual(restore(page, inside), { state: inside, notice: null });
+  // cart/ is a folder of the code as built; the proposal has it under sales/
+  const built = { ...TOP, proposal: 'sales-as-one', folder: ['cart'], selected: 'cart/basket' };
+  assert.deepEqual(restore(page, built), {
+    state: { ...TOP, proposal: 'sales-as-one' }, notice: 'cart/ no longer exists in this scan; showing the top level.',
+  });
+  assert.equal(restore(page, { ...TOP, folder: ['sales'] }).notice, 'sales/ no longer exists in this scan; showing the top level.');
+});
+
+test('a link to a proposal the policy no longer has opens the code as built, with a notice', () => {
+  const { state, notice } = restore(page, { ...TOP, proposal: 'gone', folder: ['cart'], selected: 'cart/basket', arrows: false });
+  assert.deepEqual(state, { ...TOP, arrows: false });
+  assert.equal(notice, 'This scan has no proposal "gone"; showing the code as built.');
+  assert.equal(shown(page, TOP), page);
+  assert.equal(shown(page, { ...TOP, proposal: 'gone' }), null);
+  assert.equal(shown(page, { ...TOP, proposal: 'sales-as-one' }).proposal.name, 'Sales as one');
 });
 
 test('zooming keeps the point under the pointer still, and panning moves the view', () => {

@@ -131,6 +131,25 @@ counts it, and the cards of the two boxes say so. Hover over a red arrow between
 which imports are the ones at fault. Name the folders as the page does, not by Go import path;
 umlv tells you when a name matches nothing, and how many modules no level covers.
 
+## Trying another grouping
+
+Before you move any code, you can see what a different grouping would look like. Say you wonder
+whether `orders` and `menu` belong together as one `shop` component, with `money` beside them. Add
+a proposal to `.umlv/policy.toml`:
+
+    [[proposals]]
+    name = "Shop as one component"
+    [proposals.groups]
+    shop = ["orders", "menu"]
+    "shop/pricing" = ["money"]
+
+Run `umlv` again. The header now offers two diagrams after the word "grouped": "as built" and
+"Shop as one component". Click the proposal and the same code is drawn in the proposed folders:
+the arrows are merged again, and each new folder gets its own lamp. A dashed frame says that the
+code is not grouped this way, so a screenshot cannot be mistaken for the real thing. Nothing in
+the repo changes, and "as built" takes you back. A proposal can also leave modules out with
+`omit = ["report"]`, and you can keep as many proposals as you like.
+
 ## Getting around
 
 - Click a box to select it. Click empty space to clear it.

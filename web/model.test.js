@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { folderExists, GEOMETRY, own, shorten, viewAt } from './model.js';
+import { folderExists, GEOMETRY, own, proposed, shorten, viewAt } from './model.js';
 
 const page = JSON.parse(readFileSync(new URL('./testdata/shop.page.json', import.meta.url)));
 const box = (view, key) => view.boxes.find((b) => b.key === key);
@@ -260,4 +260,59 @@ test('boxes are sized to fit their text', () => {
   assert.ok(cart.width >= 'cart/ ›'.length * GEOMETRY.nameW + 2 * GEOMETRY.padX);
   assert.equal(cart.height, 2 * GEOMETRY.line + 2 * GEOMETRY.padY);
   assert.equal(box(viewAt(page, []), 'shop').height, GEOMETRY.line + 2 * GEOMETRY.padY);
+});
+
+test('a proposal is the same page with its modules in other folders', () => {
+  const before = JSON.stringify(page);
+  const sales = proposed(page, 'sales-as-one');
+  assert.deepEqual(sales.proposal, { id: 'sales-as-one', name: 'Sales as one', omitted: 1 });
+  // the modules it moves are where it puts them, the one it leaves out is gone, and the rest stay
+  assert.deepEqual(Object.fromEntries(sales.modules.map((m) => [m.id, m.tree.join('/')])), {
+    'src/cart/basket.ts': 'sales/cart/basket', 'src/cart/index.ts': 'sales/cart', 'src/checkout.ts': 'checkout', 'src/pricing.ts': 'sales/pricing',
+  });
+  assert.equal(sales.folders, page.proposals[0].folders);
+  assert.equal(sales.repo, page.repo);
+  assert.equal(JSON.stringify(page), before); // the page as built is left as it was
+  assert.equal(proposed(page, 'no-such'), null);
+  assert.equal(proposed({ ...page, proposals: undefined }, 'sales-as-one'), null);
+
+  // its views are made like any other: sales/ is a folder with the proposal's own grade
+  const top = viewAt(sales, []);
+  assert.deepEqual(top.boxes.map((b) => b.key), ['checkout', 'sales']);
+  assert.equal(box(top, 'sales').kind, 'folder');
+  assert.deepEqual(box(top, 'sales').pool, page.proposals[0].folders.sales);
+  assert.equal(box(top, 'sales').modules, 3);
+  assert.deepEqual(top.arrows.map((a) => `${a.from} → ${a.to}`).sort(), ['checkout → lib:zod', 'checkout → sales']);
+  // pricing's import of the basket breaks the rule; both ends are now inside sales/
+  assert.equal(box(top, 'sales').hidden, 1);
+  assert.equal(top.breaks, 1);
+  const inside = viewAt(sales, ['sales']);
+  assert.deepEqual(inside.boxes.map((b) => [b.key, b.kind]), [['sales/cart', 'both'], ['sales/pricing', 'module']]);
+  assert.equal(inside.arrows[0].breaks, true);
+  assert.equal(folderExists(sales, ['sales', 'cart']), true);
+  assert.equal(folderExists(sales, ['cart']), false);
+});
+
+test('a module a proposal leaves out takes with it what was said of imports that reach it', () => {
+  const mod = (id, more) => ({ id, tree: [id], name: id, source: id, grade: 'unlit', functions: [], uses: [], ...more });
+  const data = {
+    repo: 'r', levels: 2, libraries: [], folders: {}, modules: [
+      mod('a', { uses: ['b', 'c'], breaks: ['b', 'c'] }), mod('b', { uses: ['c'] }), mod('c', { uses: ['a'], breaks: ['a'] }),
+    ],
+    proposals: [
+      { id: 'no-b', name: 'No b', trees: {}, omit: ['b'], folders: {} },
+      { id: 'all', name: 'All', trees: { toString: ['x'] }, folders: {} },
+    ],
+  };
+  const page = proposed(data, 'no-b');
+  assert.deepEqual(page.modules.map((m) => [m.id, m.breaks]), [['a', ['c']], ['c', ['a']]]);
+  const view = viewAt(page, []);
+  assert.deepEqual(view.boxes.map((b) => b.key), ['a', 'c']);
+  assert.equal(view.breaks, 2); // of the three breaks as built, the one into b is gone with it
+  assert.deepEqual(view.arrows.map((a) => `${a.from} → ${a.to}`), ['a → c', 'c → a']);
+  // a proposal that leaves nothing out says so, and a module with no breaks gains none
+  const all = proposed(data, 'all');
+  assert.equal(all.proposal.omitted, 0);
+  assert.equal('breaks' in all.modules[1], false);
+  assert.deepEqual(all.modules.map((m) => m.tree), [['a'], ['b'], ['c']]);
 });

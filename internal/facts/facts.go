@@ -146,7 +146,8 @@ type Scores map[string]ModuleScore
 
 // Page is the document embedded in index.html and written to data.json.
 // model.js is its only reader in the page. Levels is how many levels the
-// policy's dependency rule has, 0 when it has none.
+// policy's dependency rule has, 0 when it has none. Proposals are the
+// policy's other ways to group the modules, each a tree of its own.
 type Page struct {
 	Repo         string            `json:"repo"`
 	ScannedAt    string            `json:"scannedAt"`
@@ -157,6 +158,7 @@ type Page struct {
 	Modules      []PageModule      `json:"modules"`
 	Folders      Folders           `json:"folders"`
 	Libraries    []Library         `json:"libraries"`
+	Proposals    []Proposal        `json:"proposals,omitempty"`
 	Notes        []string          `json:"notes,omitempty"`
 }
 
@@ -231,6 +233,27 @@ type FolderScore struct {
 // Folders is keyed by folder path ("orders", "orders/cart"). A folder
 // missing from it has nothing measured under it and is unlit.
 type Folders map[string]FolderScore
+
+// Regrouping is a proposal of the policy, resolved against a scan: the
+// place it gives each module it moves, and the modules it leaves out, both
+// by module ID. ID is its name as a link carries it.
+type Regrouping struct {
+	ID, Name string
+	Places   map[string]string
+	Omit     map[string]bool
+}
+
+// Proposal is another way to group the page's modules into folders, one the
+// code does not have. Trees gives each module it moves its folder path
+// there and Omit names the modules it leaves out, both by module ID;
+// Folders are the grades of the folders it makes.
+type Proposal struct {
+	ID      string              `json:"id"`
+	Name    string              `json:"name"`
+	Trees   map[string][]string `json:"trees"`
+	Omit    []string            `json:"omit,omitempty"`
+	Folders Folders             `json:"folders"`
+}
 
 // Library is an outside library drawn as an oval.
 type Library struct {

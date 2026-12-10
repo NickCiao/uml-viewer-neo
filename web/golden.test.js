@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { viewAt, typesAt } from './model.js';
+import { viewAt, typesAt, proposed } from './model.js';
 import { renderDiagram, renderHeader, renderCard } from './render.js';
 import { zoo } from './testdata/zoo.js';
 
@@ -45,9 +45,12 @@ function drawings(name, page, view) {
 function everything() {
   // the shop with nothing measured, no levels, no bands and nothing inherited
   const bare = { ...shop, coverageAt: undefined, levels: 0, bands: undefined, modules: shop.modules.map((m) => ({ ...m, kinds: undefined })) };
+  const sales = proposed(shop, 'sales-as-one');
   return [
     ...drawings('shop', shop, viewAt(shop, [])),
     ...drawings('shop, cart/', shop, viewAt(shop, ['cart'])),
+    ...drawings('shop as proposed', sales, viewAt(sales, [])),
+    ...drawings('shop as proposed, sales/', sales, viewAt(sales, ['sales'])),
     ...drawings('bare shop', bare, viewAt(bare, [])).filter(([name]) => /header$|card of checkout$/.test(name)),
     ...drawings('zoo', zoo, viewAt(zoo, [])),
     ...drawings('zoo, sql/', zoo, viewAt(zoo, ['sql'])),

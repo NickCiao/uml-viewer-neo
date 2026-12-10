@@ -48,7 +48,7 @@ TypeScript and Python repos (Rust came after):
 - Other agents can use it well: the page data is also written as plain
   JSON, and a skill teaches agents to run `umlv` and query that file.
 
-**Not in version 1:** mutation testing, proposals, live rescanning. See
+**Not in version 1:** mutation testing, live rescanning. See
 [Later](#later).
 
 ## Command line
@@ -134,6 +134,7 @@ small, so the layout stays compact and does not move when arrows are hidden.
 | Click the breadcrumb | Go to that level |
 | Hover an arrow | Name the box it comes from and the box it points to; an arrow to or from a folder also lists the module imports it stands for, up to ten: those that break the dependency rule first, marked ✗, then those that inherit or implement |
 | Arrows switch | Hide every arrow except the selected box's, so a crowded folder becomes a focus mode |
+| Click a name after "grouped" | Open that diagram at its top level: the code as built, or a proposal |
 | Wheel, drag | Pan |
 | ⌘ or Ctrl with the wheel, pinch | Zoom |
 | `0` | Fit to view, as on load and after every drill-down; a big diagram shrinks to the window, a small one stays at 1:1 so text keeps its size |
@@ -194,11 +195,30 @@ so selecting a box never re-lays-out the diagram; while it is open, the
 fitted view is centred in the width the card leaves, so the box's partners
 are not hidden behind it. A zoomed or panned view is left where it is.
 
-The current folder, whether it is a module's types that are open (`v=types`),
-the selected box and the arrows switch live in the URL fragment, so
-refreshing after a re-scan keeps your place, and a sent page can point
-straight at a card. If that folder no longer exists, or that module no
-longer has types, the page opens at the top with a one-line notice.
+A **proposal** is another way to group the folders, to look at before any
+code is moved: "what if `orders` and `menu` were one component?" The policy
+names each one and says which folders or modules go where. A page that has
+proposals lists its diagrams in the header after the label "grouped": "as
+built" first, then each proposal by name. A proposal is drawn by the same
+code as the page as built, from the same modules in other folders, so
+everything above holds inside it: arrows are merged again for its boxes,
+badges count again, and a folder's lamp pools the functions that are under
+it there. What is true of a module does not change: its own lamp, its
+card, its types, its level in the dependency rule and the imports that
+break it. A break between two modules that a proposal puts in one folder
+is counted on that folder's box, as anywhere. While a proposal is open the
+header says so in a dashed frame, "Proposal … the code is not grouped this
+way", with the number of modules the proposal leaves out, so that nobody
+takes its folders for the code's. Esc goes up a level but does not leave
+the proposal; "as built" does.
+
+The proposal that is open (`p=`, by its name in lower case with hyphens),
+the current folder, whether it is a module's types that are open
+(`v=types`), the selected box and the arrows switch live in the URL
+fragment, so refreshing after a re-scan keeps your place, and a sent page
+can point straight at a card. If that folder no longer exists, or that
+module no longer has types, the page opens at the top with a one-line
+notice; if the proposal is gone, it opens the code as built.
 
 ## Metrics
 
@@ -269,6 +289,7 @@ one, and the header shows when that report was written.
 | Fonts | The system's monospaced font | Nothing to embed or license; a fixed-width font also lets layout size boxes from character counts. |
 | Folder grade | Pooled over the functions under it; unmeasured ones left out | Worst-module grades saturate to red in big repos; upstream pools too but counts missing data as red. |
 | One mark per box | A single lamp (C) in version 1 | A permanently dark second lamp for mutation would read as broken; it arrives with mutation testing. |
+| Proposals | Written in the policy; regroup folders and nothing else | A proposal is a few lines a person edits, beside `omit` and `levels`, which name folders the same way. The dependency rule stays the policy's: it is a rule about modules, which a proposal does not move, so trying another rule means editing `levels`. Upstream ranks a proposal by the order of its groups instead. |
 
 ## Contracts
 
@@ -477,6 +498,10 @@ measured, the scan facts with each function's scores and each module's
 grade filled in, each folder's pooled grade, and for a module with types a
 grade for each type and for its other functions together. Policy is resolved before embedding (libraries are marked,
 the editor becomes a link prefix), so the page knows nothing about policy.
+A proposal is embedded as what differs from the page as built: the folder
+path of each module it moves, the modules it leaves out, and the grades of
+its folders, which only the CLI can work out. `model.js` turns that into a
+page of the same shape, and views it like any other.
 One Go type owns this shape; `model.js` and `render.js` are its only readers. The same
 document is also written to `.umlv/data.json`, so agents and scripts can
 query a scan without opening the page. A Go test writes it from a sample
@@ -493,6 +518,7 @@ languages cannot drift apart.
 | `levels` | The dependency rule: lists of folders or modules, named as `omit` names them, from the outside in (entry points first, the core last). When several names cover a module the closest wins: the one covering the fewest modules, whichever way each is spelt, so `internal/policy` can sit in another level than `internal`. An import that points to a level further out is marked in the page data; `umlv` says how many there are on standard error. A name in two levels stops the run, and so do two spellings of one folder in two levels. A name that matches nothing gets a note, and so do modules no level covers. Levels that rank no module put no rule on the page | None: nothing is checked |
 | `sources` | What to scan, as `[[sources]]` tables: a `lang`, a `root` folder inside the repo (the repo itself when left out) and, optionally, that source's own coverage `command` and `report`, relative to its root. The same language and folder twice stops the run | Every language found by its marker file |
 | `omit` | Folders or modules left out of the page, its grades and the summary, named by their place in the tree (`orders/legacy`) or, when no box goes by that name, their path in the repo (`src/generated`); an entry also covers what is inside it. A note says how many were left out and names any entry that matched nothing | Nothing |
+| `proposals` | Other ways to group the folders, as `[[proposals]]` tables: a `name`, a `groups` table and, optionally, an `omit` list. Under `groups`, a place in the proposal's tree (`shop`, `"shop/pricing"`) is given the folders or modules to put there, named as the page names them. Each keeps its own name under the new place and what is inside it comes along, so `shop = ["orders"]` turns `orders/cart` into `shop/orders/cart`. When two names cover a module, the longer wins, so a module can leave a folder that goes elsewhere. `omit` leaves modules out of that proposal only, named as the policy's own `omit` names them. Proposals read the scan after `omit` and do not change the page as built, its grades or the summary. A proposal with no name stops the run; so do two whose names read the same in a link, a group that is not a path, a name in two groups, and two modules that would land on one place. A name that matches nothing gets a note | None |
 | `editor` | Editor for source links: `vscode` or `cursor` | `vscode` |
 | `coverage.command`, `coverage.report` | Replace the first source's test command and report path, where that source does not set its own. A report path must stay inside the folder its tests run in: `umlv` removes the old report before a run | See [Languages](#languages) |
 
@@ -692,5 +718,4 @@ repo, once in colour and once in greyscale.
 | Feature | Notes |
 |---|---|
 | Mutation testing (`--mutate`) | gremlins, mutmut, Stryker; adds the M lamp |
-| Proposals | Alternative groupings of folders, viewed as their own diagram; `model.js` keeps building the folder tree separate from viewing one level of it, so a proposal is just another tree |
 | Live rescan | An optional small server, if refreshing proves annoying |

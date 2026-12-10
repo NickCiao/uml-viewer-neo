@@ -241,6 +241,55 @@ func TestLevelsAreReadAfterOmitAndCountOnlyWhenTheyRankSomething(t *testing.T) {
 	}
 }
 
+func TestProposalsGroupTheModulesAnotherWayOnThePage(t *testing.T) {
+	dir := copyShop(t)
+	os.MkdirAll(filepath.Join(dir, ".umlv"), 0o755)
+	policy := func(text string) { os.WriteFile(filepath.Join(dir, ".umlv/policy.toml"), []byte(text), 0o644) }
+	// the shop has two modules: shop, at the top, and internal/cart
+	policy("[[proposals]]\nname = \"Cart at the top\"\n[proposals.groups]\nparts = [\"internal/cart\", \"crat\"]\n" +
+		"[[proposals]]\nname = \"Only the cart\"\nomit = [\"shop\"]\n")
+	code, out, errOut, _ := umlv(t, "--no-open", dir)
+	if code != 0 || !strings.Contains(errOut, `umlv: note: Nothing matches "crat" in proposal "Cart at the top" in .umlv/policy.toml.`) {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	if !strings.HasPrefix(out, "umlv: 2 modules, none measured") {
+		t.Fatalf("summary = %q", out) // a proposal changes nothing about the code as built
+	}
+	p := readPage(t, dir)
+	const cart = "github.com/acme/shop/internal/cart"
+	want := []facts.Proposal{
+		{ID: "cart-at-the-top", Name: "Cart at the top", Trees: map[string][]string{cart: {"parts", "cart"}}, Folders: facts.Folders{}},
+		{ID: "only-the-cart", Name: "Only the cart", Trees: map[string][]string{}, Omit: []string{"github.com/acme/shop"}, Folders: facts.Folders{}},
+	}
+	if !reflect.DeepEqual(p.Proposals, want) {
+		t.Fatalf("proposals = %+v", p.Proposals)
+	}
+	if got := p.Modules[1]; got.ID != cart || !reflect.DeepEqual(got.Tree, []string{"internal", "cart"}) {
+		t.Fatalf("the cart as built = %+v", got)
+	}
+	html, _ := os.ReadFile(filepath.Join(dir, ".umlv/index.html"))
+	if !strings.Contains(string(html), `"id":"cart-at-the-top"`) {
+		t.Fatal("the page does not carry the proposal")
+	}
+	// a proposal reads the scan after omit: what the policy leaves out is not there to move
+	policy("omit = [\"internal\"]\n[[proposals]]\nname = \"P\"\n[proposals.groups]\nparts = [\"internal/cart\"]\n")
+	if _, _, errOut, _ := umlv(t, "--no-open", dir); !strings.Contains(errOut, `Nothing matches "internal/cart" in proposal "P"`) {
+		t.Fatalf("stderr = %s", errOut)
+	}
+	// one that cannot be shown stops the run, and says why: here, two packages called cart in one folder
+	os.MkdirAll(filepath.Join(dir, "other/cart"), 0o755)
+	os.WriteFile(filepath.Join(dir, "other/cart/cart.go"), []byte("package cart\n"), 0o644)
+	policy("[[proposals]]\nname = \"Carts\"\n[proposals.groups]\ncarts = [\"internal/cart\", \"other/cart\"]\n")
+	if code, _, errOut, _ := umlv(t, "--no-open", dir); code != 1 ||
+		!strings.Contains(errOut, `.umlv/policy.toml: proposal "Carts": internal/cart and other/cart would both be at carts/cart`) {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	policy("[[proposals]]\nname = \"Two\"\n[[proposals]]\nname = \"two!\"\n")
+	if code, _, errOut, _ := umlv(t, "--no-open", dir); code != 1 || !strings.Contains(errOut, `policy.toml: two proposals are named "two!"`) {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+}
+
 func TestRuleBreaksCountsEveryBreakingImport(t *testing.T) {
 	p := facts.Page{Modules: []facts.PageModule{{Breaks: []string{"a", "b"}}, {Breaks: []string{"c"}}, {}}}
 	if got := ruleBreaks(p); got != "umlv: 3 imports break the dependency rule" {

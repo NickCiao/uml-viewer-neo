@@ -1,7 +1,8 @@
 // model.js: page data and a folder in; boxes, merged arrows, badge counts,
 // folder hotspots and box sizes out. A module that declares types has a view
-// of its own below it, of the same shape. No DOM and no layout here. Grades,
-// folders' and types' included, come from the page data.
+// of its own below it, of the same shape. A proposal is the same page with
+// its modules in other folders. No DOM and no layout here. Grades, folders'
+// and types' included, come from the page data.
 
 // Box geometry in pixels, shared with render.js. Text is monospaced, so a
 // box's width follows from its character count.
@@ -36,6 +37,21 @@ export const own = (obj, key) => (obj && Object.hasOwn(obj, key) ? obj[key] : un
 
 const keyOf = (segs) => segs.join('/');
 const under = (tree, folder) => folder.every((s, i) => tree[i] === s);
+
+// The page as one of its proposals groups it: each module the proposal moves
+// in the folder it gives it, the ones it leaves out gone, along with what
+// was said of imports that reach them, and its own folders' grades. Returns
+// null when the page has no proposal by that id. The result is a page like
+// any other, so every view of it is made the same way.
+export function proposed(page, id) {
+  const p = (page.proposals || []).find((x) => x.id === id);
+  if (!p) return null;
+  const out = new Set(p.omit || []);
+  const modules = page.modules.filter((m) => !out.has(m.id)).map((m) => ({
+    ...m, tree: own(p.trees, m.id) || m.tree, ...(m.breaks && { breaks: m.breaks.filter((b) => !out.has(b)) }),
+  }));
+  return { ...page, modules, folders: p.folders, proposal: { id: p.id, name: p.name, omitted: out.size } };
+}
 
 export function folderExists(page, folder) {
   return folder.length === 0 || page.modules.some((m) => m.tree.length > folder.length && under(m.tree, folder));

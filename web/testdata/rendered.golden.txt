@@ -30,6 +30,9 @@
 <div class="times">
 <span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time>
 </div>
+<nav class="diagrams">
+<span class="label">grouped</span> <a data-proposal="" class="here">as built</a> · <a data-proposal="sales-as-one">Sales as one</a>
+</nav>
 
 ## shop: header, arrows off, with a notice
 <nav class="crumbs">
@@ -63,6 +66,9 @@
 <div class="times">
 <span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time>
 </div>
+<nav class="diagrams">
+<span class="label">grouped</span> <a data-proposal="" class="here">as built</a> · <a data-proposal="sales-as-one">Sales as one</a>
+</nav>
 <p class="notice">gone/ no longer &lt;exists&gt;</p>
 
 ## shop: diagram
@@ -810,6 +816,9 @@ checkout → cart/basket</title>
 <div class="times">
 <span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time>
 </div>
+<nav class="diagrams">
+<span class="label">grouped</span> <a data-proposal="" class="here">as built</a> · <a data-proposal="sales-as-one">Sales as one</a>
+</nav>
 
 ## shop, cart/: header, arrows off, with a notice
 <nav class="crumbs">
@@ -843,6 +852,9 @@ checkout → cart/basket</title>
 <div class="times">
 <span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time>
 </div>
+<nav class="diagrams">
+<span class="label">grouped</span> <a data-proposal="" class="here">as built</a> · <a data-proposal="sales-as-one">Sales as one</a>
+</nav>
 <p class="notice">gone/ no longer &lt;exists&gt;</p>
 
 ## shop, cart/: diagram
@@ -1059,6 +1071,719 @@ checkout → cart/basket</title>
 </li>
 </ul>
 
+## shop as proposed: header
+<nav class="crumbs">
+<a data-folder="">shop</a>
+</nav>
+<div class="legend">
+<span>
+<span class="lamp-dot lamp-red">
+</span>1 high</span> · <span>
+<span class="lamp-dot lamp-amber">
+</span>1 medium</span> · <span>
+<span class="lamp-dot lamp-green">
+</span>0 low</span> · <span>
+<span class="lamp-dot lamp-unlit">
+</span>0 not measured</span>
+<span>→ imports</span>
+<span>
+<svg class="isa-mark" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+<path class="arrow" d="M0,6 H15"/>
+<path class="isa" d="M15,1 L25,6 L15,11 z"/>
+</svg> inherits or implements</span>
+<span>
+<svg class="bad-mark" width="24" height="8" viewBox="0 0 24 8" aria-hidden="true">
+<path class="arrow bad" d="M0,4 H17"/>
+<path class="head-bad" d="M16,0 L24,4 L16,8 z"/>
+</svg> 1 import breaks the dependency rule</span>
+<span>
+<b>3+2</b> partners: used by above, uses below; +n outside this folder</span>
+<button data-toggle-arrows>arrows on</button>
+</div>
+<div class="times">
+<span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time>
+</div>
+<nav class="diagrams">
+<span class="label">grouped</span> <a data-proposal="">as built</a> · <a data-proposal="sales-as-one" class="here">Sales as one</a>
+</nav>
+<p class="proposal">
+<b>Proposal</b> Sales as one: the code is not grouped this way. It leaves out 1 module.</p>
+
+## shop as proposed: header, arrows off, with a notice
+<nav class="crumbs">
+<a data-folder="">shop</a>
+</nav>
+<div class="legend">
+<span>
+<span class="lamp-dot lamp-red">
+</span>1 high</span> · <span>
+<span class="lamp-dot lamp-amber">
+</span>1 medium</span> · <span>
+<span class="lamp-dot lamp-green">
+</span>0 low</span> · <span>
+<span class="lamp-dot lamp-unlit">
+</span>0 not measured</span>
+<span>→ imports</span>
+<span>
+<svg class="isa-mark" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+<path class="arrow" d="M0,6 H15"/>
+<path class="isa" d="M15,1 L25,6 L15,11 z"/>
+</svg> inherits or implements</span>
+<span>
+<svg class="bad-mark" width="24" height="8" viewBox="0 0 24 8" aria-hidden="true">
+<path class="arrow bad" d="M0,4 H17"/>
+<path class="head-bad" d="M16,0 L24,4 L16,8 z"/>
+</svg> 1 import breaks the dependency rule</span>
+<span>
+<b>3+2</b> partners: used by above, uses below; +n outside this folder</span>
+<button data-toggle-arrows>arrows off</button>
+</div>
+<div class="times">
+<span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time>
+</div>
+<nav class="diagrams">
+<span class="label">grouped</span> <a data-proposal="">as built</a> · <a data-proposal="sales-as-one" class="here">Sales as one</a>
+</nav>
+<p class="proposal">
+<b>Proposal</b> Sales as one: the code is not grouped this way. It leaves out 1 module.</p>
+<p class="notice">gone/ no longer &lt;exists&gt;</p>
+
+## shop as proposed: diagram
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 318" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>checkout → zod</title>
+<path class="hit" d="M0,38 L80,180"/>
+<path class="arrow" d="M0,38 L80,180" marker-end="url(#head)"/>
+</g>
+<g class="edge">
+<title>checkout → sales/ (2 imports)
+checkout → sales/pricing (inherits)
+checkout → sales/cart/basket</title>
+<path class="hit" d="M0,38 L40,90"/>
+<path class="arrow" d="M0,38 L40,90" marker-end="url(#isa)"/>
+</g>
+</g>
+<g class="box" data-key="checkout" transform="translate(0,0)">
+<rect width="105" height="38" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 30.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>checkout</title>checkout</text>
+<text class="badge" x="101" y="52" text-anchor="end">
+<title>uses: zod, sales</title>2</text>
+</g>
+<g class="box folder" data-key="sales" transform="translate(40,90)">
+<rect width="374" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 8.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>sales</title>sales/ ›</text>
+<text class="detail" x="30" y="41">3 modules · 2 measured · ✗ 1 rule break inside</text>
+<text class="badge" x="370" y="-9" text-anchor="end">
+<title>used by: checkout</title>1</text>
+</g>
+<g class="lib" data-key="lib:zod" transform="translate(80,180)">
+<ellipse cx="27" cy="14" rx="27" ry="14"/>
+<text x="27" y="18" text-anchor="middle">zod</text>
+</g>
+</svg>
+
+## shop as proposed: diagram, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 318" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+</g>
+<g class="box" data-key="checkout" transform="translate(0,0)">
+<rect width="105" height="38" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 30.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>checkout</title>checkout</text>
+<text class="badge" x="101" y="52" text-anchor="end">
+<title>uses: zod, sales</title>2</text>
+</g>
+<g class="box folder" data-key="sales" transform="translate(40,90)">
+<rect width="374" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 8.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>sales</title>sales/ ›</text>
+<text class="detail" x="30" y="41">3 modules · 2 measured · ✗ 1 rule break inside</text>
+<text class="badge" x="370" y="-9" text-anchor="end">
+<title>used by: checkout</title>1</text>
+</g>
+<g class="lib" data-key="lib:zod" transform="translate(80,180)">
+<ellipse cx="27" cy="14" rx="27" ry="14"/>
+<text x="27" y="18" text-anchor="middle">zod</text>
+</g>
+</svg>
+
+## shop as proposed: diagram, checkout selected
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 318" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>checkout → zod</title>
+<path class="hit" d="M0,38 L80,180"/>
+<path class="arrow hi" d="M0,38 L80,180" marker-end="url(#head-hi)"/>
+</g>
+<g class="edge">
+<title>checkout → sales/ (2 imports)
+checkout → sales/pricing (inherits)
+checkout → sales/cart/basket</title>
+<path class="hit" d="M0,38 L40,90"/>
+<path class="arrow hi" d="M0,38 L40,90" marker-end="url(#isa-hi)"/>
+</g>
+</g>
+<g class="box selected" data-key="checkout" transform="translate(0,0)">
+<rect width="105" height="38" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 30.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>checkout</title>checkout</text>
+<text class="badge" x="101" y="52" text-anchor="end">
+<title>uses: zod, sales</title>2</text>
+</g>
+<g class="box folder" data-key="sales" transform="translate(40,90)">
+<rect width="374" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 8.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>sales</title>sales/ ›</text>
+<text class="detail" x="30" y="41">3 modules · 2 measured · ✗ 1 rule break inside</text>
+<text class="badge" x="370" y="-9" text-anchor="end">
+<title>used by: checkout</title>1</text>
+</g>
+<g class="lib" data-key="lib:zod" transform="translate(80,180)">
+<ellipse cx="27" cy="14" rx="27" ry="14"/>
+<text x="27" y="18" text-anchor="middle">zod</text>
+</g>
+</svg>
+
+## shop as proposed: diagram, checkout selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 318" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>checkout → zod</title>
+<path class="hit" d="M0,38 L80,180"/>
+<path class="arrow hi" d="M0,38 L80,180" marker-end="url(#head-hi)"/>
+</g>
+<g class="edge">
+<title>checkout → sales/ (2 imports)
+checkout → sales/pricing (inherits)
+checkout → sales/cart/basket</title>
+<path class="hit" d="M0,38 L40,90"/>
+<path class="arrow hi" d="M0,38 L40,90" marker-end="url(#isa-hi)"/>
+</g>
+</g>
+<g class="box selected" data-key="checkout" transform="translate(0,0)">
+<rect width="105" height="38" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 30.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>checkout</title>checkout</text>
+<text class="badge" x="101" y="52" text-anchor="end">
+<title>uses: zod, sales</title>2</text>
+</g>
+<g class="box folder" data-key="sales" transform="translate(40,90)">
+<rect width="374" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 8.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>sales</title>sales/ ›</text>
+<text class="detail" x="30" y="41">3 modules · 2 measured · ✗ 1 rule break inside</text>
+<text class="badge" x="370" y="-9" text-anchor="end">
+<title>used by: checkout</title>1</text>
+</g>
+<g class="lib" data-key="lib:zod" transform="translate(80,180)">
+<ellipse cx="27" cy="14" rx="27" ry="14"/>
+<text x="27" y="18" text-anchor="middle">zod</text>
+</g>
+</svg>
+
+## shop as proposed: card of checkout
+<h2>
+<span class="lamp-dot lamp-red">
+</span>checkout</h2>
+<a class="path" href="vscode://file/repo/src/checkout.ts">src/checkout.ts</a>
+<p class="stats">Level 1 of 3, counted from the outside in</p>
+<p>Grade: red (μ + σ = 30.0; red is over 12)</p>
+<p class="stats">CRAP mean 16.0 · spread 14.0 · worst 30.0</p>
+<h3>Functions</h3>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>crap</th>
+<th>cc</th>
+<th>cov</th>
+</tr>
+</thead>
+<tbody>
+<tr class="worst">
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/repo/src/checkout.ts:9">run</a>
+</td>
+<td>30.0</td>
+<td>5</td>
+<td>0%</td>
+</tr>
+<tr>
+<td>
+<span class="vis" title="not exported">−</span> <a href="vscode://file/repo/src/checkout.ts:19">neverCalled</a>
+</td>
+<td>2.0</td>
+<td>1</td>
+<td>0%</td>
+</tr>
+</tbody>
+</table>
+<p class="hint">+ callable from other modules · − not</p>
+<h3>Uses</h3>
+<ul>
+<li>zod</li>
+<li>sales <span class="kind">inherits</span>
+</li>
+</ul>
+
+## shop as proposed: diagram, sales selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 318" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>checkout → sales/ (2 imports)
+checkout → sales/pricing (inherits)
+checkout → sales/cart/basket</title>
+<path class="hit" d="M0,38 L40,90"/>
+<path class="arrow hi" d="M0,38 L40,90" marker-end="url(#isa-hi)"/>
+</g>
+</g>
+<g class="box" data-key="checkout" transform="translate(0,0)">
+<rect width="105" height="38" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 30.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>checkout</title>checkout</text>
+<text class="badge" x="101" y="52" text-anchor="end">
+<title>uses: zod, sales</title>2</text>
+</g>
+<g class="box folder selected" data-key="sales" transform="translate(40,90)">
+<rect width="374" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 8.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>sales</title>sales/ ›</text>
+<text class="detail" x="30" y="41">3 modules · 2 measured · ✗ 1 rule break inside</text>
+<text class="badge" x="370" y="-9" text-anchor="end">
+<title>used by: checkout</title>1</text>
+</g>
+<g class="lib dim" data-key="lib:zod" transform="translate(80,180)">
+<ellipse cx="27" cy="14" rx="27" ry="14"/>
+<text x="27" y="18" text-anchor="middle">zod</text>
+</g>
+</svg>
+
+## shop as proposed: card of sales
+<h2>
+<span class="lamp-dot lamp-amber">
+</span>sales/</h2>
+<p>Grade: amber (μ + σ = 8.0 over all 3 measured functions inside; amber is over 8, up to 12)</p>
+<p class="stats">CRAP mean 4.7 · spread 3.3 · worst 9.0</p>
+<p>Worst module: cart/basket, amber (μ + σ = 9.0)</p>
+<p>2 of 3 modules measured; the grade covers only those</p>
+<button data-open="sales">Open</button>
+<h3>Contents</h3>
+<ul>
+<li>
+<span class="lamp-dot lamp-amber">
+</span>cart/ ›</li>
+<li>
+<span class="lamp-dot lamp-green">
+</span>pricing</li>
+</ul>
+<h3>Used by</h3>
+<ul>
+<li>checkout <span class="kind">inherits</span>
+</li>
+</ul>
+
+## shop as proposed: diagram, lib:zod selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 318" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>checkout → zod</title>
+<path class="hit" d="M0,38 L80,180"/>
+<path class="arrow hi" d="M0,38 L80,180" marker-end="url(#head-hi)"/>
+</g>
+</g>
+<g class="box" data-key="checkout" transform="translate(0,0)">
+<rect width="105" height="38" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 30.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>checkout</title>checkout</text>
+<text class="badge" x="101" y="52" text-anchor="end">
+<title>uses: zod, sales</title>2</text>
+</g>
+<g class="box folder dim" data-key="sales" transform="translate(40,90)">
+<rect width="374" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 8.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>sales</title>sales/ ›</text>
+<text class="detail" x="30" y="41">3 modules · 2 measured · ✗ 1 rule break inside</text>
+<text class="badge" x="370" y="-9" text-anchor="end">
+<title>used by: checkout</title>1</text>
+</g>
+<g class="lib selected" data-key="lib:zod" transform="translate(80,180)">
+<ellipse cx="27" cy="14" rx="27" ry="14"/>
+<text x="27" y="18" text-anchor="middle">zod</text>
+</g>
+</svg>
+
+## shop as proposed: card of lib:zod
+<h2>zod</h2>
+<p class="path">outside library</p>
+<h3>Used by</h3>
+<ul>
+<li>checkout</li>
+</ul>
+
+## shop as proposed, sales/: header
+<nav class="crumbs">
+<a data-folder="">shop</a> <a data-folder="sales">sales/</a>
+</nav>
+<div class="legend">
+<span>
+<span class="lamp-dot lamp-red">
+</span>0 high</span> · <span>
+<span class="lamp-dot lamp-amber">
+</span>1 medium</span> · <span>
+<span class="lamp-dot lamp-green">
+</span>1 low</span> · <span>
+<span class="lamp-dot lamp-unlit">
+</span>0 not measured</span>
+<span>→ imports</span>
+<span>
+<svg class="isa-mark" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+<path class="arrow" d="M0,6 H15"/>
+<path class="isa" d="M15,1 L25,6 L15,11 z"/>
+</svg> inherits or implements</span>
+<span>
+<svg class="bad-mark" width="24" height="8" viewBox="0 0 24 8" aria-hidden="true">
+<path class="arrow bad" d="M0,4 H17"/>
+<path class="head-bad" d="M16,0 L24,4 L16,8 z"/>
+</svg> 1 import breaks the dependency rule</span>
+<span>
+<b>3+2</b> partners: used by above, uses below; +n outside this folder</span>
+<button data-toggle-arrows>arrows on</button>
+</div>
+<div class="times">
+<span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time>
+</div>
+<nav class="diagrams">
+<span class="label">grouped</span> <a data-proposal="">as built</a> · <a data-proposal="sales-as-one" class="here">Sales as one</a>
+</nav>
+<p class="proposal">
+<b>Proposal</b> Sales as one: the code is not grouped this way. It leaves out 1 module.</p>
+
+## shop as proposed, sales/: header, arrows off, with a notice
+<nav class="crumbs">
+<a data-folder="">shop</a> <a data-folder="sales">sales/</a>
+</nav>
+<div class="legend">
+<span>
+<span class="lamp-dot lamp-red">
+</span>0 high</span> · <span>
+<span class="lamp-dot lamp-amber">
+</span>1 medium</span> · <span>
+<span class="lamp-dot lamp-green">
+</span>1 low</span> · <span>
+<span class="lamp-dot lamp-unlit">
+</span>0 not measured</span>
+<span>→ imports</span>
+<span>
+<svg class="isa-mark" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+<path class="arrow" d="M0,6 H15"/>
+<path class="isa" d="M15,1 L25,6 L15,11 z"/>
+</svg> inherits or implements</span>
+<span>
+<svg class="bad-mark" width="24" height="8" viewBox="0 0 24 8" aria-hidden="true">
+<path class="arrow bad" d="M0,4 H17"/>
+<path class="head-bad" d="M16,0 L24,4 L16,8 z"/>
+</svg> 1 import breaks the dependency rule</span>
+<span>
+<b>3+2</b> partners: used by above, uses below; +n outside this folder</span>
+<button data-toggle-arrows>arrows off</button>
+</div>
+<div class="times">
+<span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time>
+</div>
+<nav class="diagrams">
+<span class="label">grouped</span> <a data-proposal="">as built</a> · <a data-proposal="sales-as-one" class="here">Sales as one</a>
+</nav>
+<p class="proposal">
+<b>Proposal</b> Sales as one: the code is not grouped this way. It leaves out 1 module.</p>
+<p class="notice">gone/ no longer &lt;exists&gt;</p>
+
+## shop as proposed, sales/: diagram
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 228" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>pricing → cart/ (1 import, ✗ 1 breaks the dependency rule)
+✗ pricing → cart/basket (implements)</title>
+<path class="hit" d="M40,128 L0,0"/>
+<path class="arrow bad" d="M40,128 L0,0" marker-end="url(#isa-bad)"/>
+</g>
+</g>
+<g class="box folder" data-key="sales/cart" transform="translate(0,0)">
+<rect width="201" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 9.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>cart</title>cart/ ›</text>
+<text class="detail" x="30" y="41">2 modules · 1 measured</text>
+<text class="badge bad" x="197" y="-9" text-anchor="end">
+<title>used by: sales/pricing ✗, checkout (outside)</title>✗ 1+1</text>
+</g>
+<g class="box" data-key="sales/pricing" transform="translate(40,90)">
+<rect width="97" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 1.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>pricing</title>pricing</text>
+<text class="badge" x="93" y="-9" text-anchor="end">
+<title>used by: checkout (outside)</title>+1</text>
+<text class="badge bad" x="93" y="52" text-anchor="end">
+<title>uses: sales/cart ✗</title>✗ 1</text>
+</g>
+</svg>
+
+## shop as proposed, sales/: diagram, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 228" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+</g>
+<g class="box folder" data-key="sales/cart" transform="translate(0,0)">
+<rect width="201" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 9.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>cart</title>cart/ ›</text>
+<text class="detail" x="30" y="41">2 modules · 1 measured</text>
+<text class="badge bad" x="197" y="-9" text-anchor="end">
+<title>used by: sales/pricing ✗, checkout (outside)</title>✗ 1+1</text>
+</g>
+<g class="box" data-key="sales/pricing" transform="translate(40,90)">
+<rect width="97" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 1.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>pricing</title>pricing</text>
+<text class="badge" x="93" y="-9" text-anchor="end">
+<title>used by: checkout (outside)</title>+1</text>
+<text class="badge bad" x="93" y="52" text-anchor="end">
+<title>uses: sales/cart ✗</title>✗ 1</text>
+</g>
+</svg>
+
+## shop as proposed, sales/: diagram, sales/cart selected
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 228" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>pricing → cart/ (1 import, ✗ 1 breaks the dependency rule)
+✗ pricing → cart/basket (implements)</title>
+<path class="hit" d="M40,128 L0,0"/>
+<path class="arrow hi bad" d="M40,128 L0,0" marker-end="url(#isa-bad)"/>
+</g>
+</g>
+<g class="box folder selected" data-key="sales/cart" transform="translate(0,0)">
+<rect width="201" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 9.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>cart</title>cart/ ›</text>
+<text class="detail" x="30" y="41">2 modules · 1 measured</text>
+<text class="badge bad" x="197" y="-9" text-anchor="end">
+<title>used by: sales/pricing ✗, checkout (outside)</title>✗ 1+1</text>
+</g>
+<g class="box" data-key="sales/pricing" transform="translate(40,90)">
+<rect width="97" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 1.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>pricing</title>pricing</text>
+<text class="badge" x="93" y="-9" text-anchor="end">
+<title>used by: checkout (outside)</title>+1</text>
+<text class="badge bad" x="93" y="52" text-anchor="end">
+<title>uses: sales/cart ✗</title>✗ 1</text>
+</g>
+</svg>
+
+## shop as proposed, sales/: diagram, sales/cart selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 228" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>pricing → cart/ (1 import, ✗ 1 breaks the dependency rule)
+✗ pricing → cart/basket (implements)</title>
+<path class="hit" d="M40,128 L0,0"/>
+<path class="arrow hi bad" d="M40,128 L0,0" marker-end="url(#isa-bad)"/>
+</g>
+</g>
+<g class="box folder selected" data-key="sales/cart" transform="translate(0,0)">
+<rect width="201" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 9.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>cart</title>cart/ ›</text>
+<text class="detail" x="30" y="41">2 modules · 1 measured</text>
+<text class="badge bad" x="197" y="-9" text-anchor="end">
+<title>used by: sales/pricing ✗, checkout (outside)</title>✗ 1+1</text>
+</g>
+<g class="box" data-key="sales/pricing" transform="translate(40,90)">
+<rect width="97" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 1.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>pricing</title>pricing</text>
+<text class="badge" x="93" y="-9" text-anchor="end">
+<title>used by: checkout (outside)</title>+1</text>
+<text class="badge bad" x="93" y="52" text-anchor="end">
+<title>uses: sales/cart ✗</title>✗ 1</text>
+</g>
+</svg>
+
+## shop as proposed, sales/: card of sales/cart
+<h2>
+<span class="lamp-dot lamp-amber">
+</span>cart/</h2>
+<a class="path" href="vscode://file/repo/src/cart/index.ts">src/cart/index.ts</a>
+<p class="stats">This module's level: 2 of 3, counted from the outside in</p>
+<p>This module: not measured</p>
+<p>Grade: amber (μ + σ = 9.0 over all 2 measured functions inside; amber is over 8, up to 12)</p>
+<p class="stats">CRAP mean 6.6 · spread 2.4 · worst 9.0</p>
+<p>Worst module: basket, amber (μ + σ = 9.0)</p>
+<p>1 of 2 modules measured; the grade covers only those</p>
+<button data-open="sales/cart">Open</button>
+<h3>Contents</h3>
+<ul>
+<li>
+<span class="lamp-dot lamp-amber">
+</span>basket</li>
+</ul>
+<h3>Used by</h3>
+<ul>
+<li>sales/pricing <span class="kind">implements</span> · <span class="bad">
+<span class="x">✗</span> breaks the dependency rule</span>
+</li>
+<li class="off">checkout (outside)</li>
+</ul>
+
+## shop as proposed, sales/: diagram, sales/pricing selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 228" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>pricing → cart/ (1 import, ✗ 1 breaks the dependency rule)
+✗ pricing → cart/basket (implements)</title>
+<path class="hit" d="M40,128 L0,0"/>
+<path class="arrow hi bad" d="M40,128 L0,0" marker-end="url(#isa-bad)"/>
+</g>
+</g>
+<g class="box folder" data-key="sales/cart" transform="translate(0,0)">
+<rect width="201" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 9.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>cart</title>cart/ ›</text>
+<text class="detail" x="30" y="41">2 modules · 1 measured</text>
+<text class="badge bad" x="197" y="-9" text-anchor="end">
+<title>used by: sales/pricing ✗, checkout (outside)</title>✗ 1+1</text>
+</g>
+<g class="box selected" data-key="sales/pricing" transform="translate(40,90)">
+<rect width="97" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 1.0)</title>
+</circle>
+<text class="name" x="30" y="23.5">
+<title>pricing</title>pricing</text>
+<text class="badge" x="93" y="-9" text-anchor="end">
+<title>used by: checkout (outside)</title>+1</text>
+<text class="badge bad" x="93" y="52" text-anchor="end">
+<title>uses: sales/cart ✗</title>✗ 1</text>
+</g>
+</svg>
+
+## shop as proposed, sales/: card of sales/pricing
+<h2>
+<span class="lamp-dot lamp-green">
+</span>pricing</h2>
+<a class="path" href="vscode://file/repo/src/pricing.ts">src/pricing.ts</a>
+<p class="stats">Level 3 of 3, counted from the outside in</p>
+<p>Grade: green (μ + σ = 1.0; green is 8 or less)</p>
+<p class="stats">CRAP mean 1.0 · spread 0.0 · worst 1.0</p>
+<h3>Functions</h3>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>crap</th>
+<th>cc</th>
+<th>cov</th>
+</tr>
+</thead>
+<tbody>
+<tr class="worst">
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/repo/src/pricing.ts:3">total</a>
+</td>
+<td>1.0</td>
+<td>1</td>
+<td>100%</td>
+</tr>
+</tbody>
+</table>
+<p class="hint">+ callable from other modules · − not</p>
+<h3>Uses</h3>
+<ul>
+<li>sales/cart <span class="kind">implements</span> · <span class="bad">
+<span class="x">✗</span> breaks the dependency rule</span>
+</li>
+</ul>
+<h3>Used by</h3>
+<ul>
+<li class="off">checkout (outside) <span class="kind">inherits</span>
+</li>
+</ul>
+
 ## bare shop: header
 <nav class="crumbs">
 <a data-folder="">shop</a>
@@ -1075,6 +1800,9 @@ checkout → cart/basket</title>
 </div>
 <div class="times">
 <span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> none yet</div>
+<nav class="diagrams">
+<span class="label">grouped</span> <a data-proposal="" class="here">as built</a> · <a data-proposal="sales-as-one">Sales as one</a>
+</nav>
 
 ## bare shop: card of checkout
 <h2>

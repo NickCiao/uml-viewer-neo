@@ -356,3 +356,48 @@ test('a link to a folder that is gone opens the top with a notice, until another
   assert.match(dom.card.innerHTML, /basket<\/h2>/);
   assert.doesNotMatch(dom.header.innerHTML, /class="notice"/);
 });
+
+test('the header\'s list opens a proposal at its top, and the code as built again', async () => {
+  const dom = await opened(shop, '#f=cart&s=cart/basket');
+  await dom.after(() => dom.header.on.click(at({ proposal: 'sales-as-one' })));
+  assert.equal(dom.win.history.url, '#p=sales-as-one');
+  assert.deepEqual(crumbs(dom), ['']);
+  assert.equal(dom.card.hidden, true);
+  assert.match(dom.header.innerHTML, /<p class="proposal"><b>Proposal<\/b> Sales as one/);
+  assert.match(dom.diagram.innerHTML, /data-key="sales"/);
+  assert.doesNotMatch(dom.diagram.innerHTML, /data-key="cart"/);
+
+  // inside it, everything works as it does in the code as built
+  dom.diagram.on.click(at({ key: 'sales' }));
+  assert.match(dom.card.innerHTML, /sales\/<\/h2>/);
+  await dom.after(() => key(dom, 'Enter'));
+  assert.deepEqual(crumbs(dom), ['', 'sales']);
+  assert.equal(dom.win.history.url, '#p=sales-as-one&f=sales');
+  await dom.after(() => key(dom, 'Escape'));
+  assert.equal(dom.win.history.url, '#p=sales-as-one');
+  key(dom, 'Escape'); // Esc goes up a level; it does not leave the proposal
+  assert.equal(dom.win.history.url, '#p=sales-as-one');
+
+  await dom.after(() => dom.header.on.click(at({ proposal: '' })));
+  assert.equal(dom.win.history.url, '/index.html');
+  assert.doesNotMatch(dom.header.innerHTML, /class="proposal"/);
+  assert.match(dom.diagram.innerHTML, /data-key="cart"/);
+});
+
+test('a link opens a proposal, and one to a proposal that is gone opens the code as built', async () => {
+  const dom = await opened(shop, '#p=sales-as-one&f=sales&s=sales/pricing');
+  assert.deepEqual(crumbs(dom), ['', 'sales']);
+  assert.match(dom.card.innerHTML, /pricing<\/h2>/);
+  assert.equal(dom.win.history.url, '#p=sales-as-one&f=sales&s=sales%2Fpricing');
+
+  dom.win.location.hash = '#p=dropped&f=sales';
+  await dom.after(() => dom.win.on.hashchange({}));
+  assert.match(dom.header.innerHTML, /<p class="notice">This scan has no proposal &quot;dropped&quot;; showing the code as built.<\/p>/);
+  assert.equal(dom.win.history.url, '/index.html');
+  assert.match(dom.diagram.innerHTML, /data-key="cart"/);
+
+  dom.win.location.hash = '#p=sales-as-one';
+  await dom.after(() => dom.win.on.hashchange({}));
+  assert.match(dom.diagram.innerHTML, /data-key="sales"/);
+  assert.doesNotMatch(dom.header.innerHTML, /class="notice"/);
+});

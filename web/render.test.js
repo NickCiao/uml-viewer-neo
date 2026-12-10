@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { viewAt } from './model.js';
+import { viewAt, proposed } from './model.js';
 import { esc, badgeText, arrowText, renderDiagram, renderHeader, renderCard } from './render.js';
 
 // Header times are shown in local time, so pin a zone that is not UTC (+05:30, no DST)
@@ -345,4 +345,26 @@ test('source links encode spaces', () => {
   const spaced = structuredClone(page);
   spaced.modules.find((m) => m.id === 'src/pricing.ts').source = 'src/my file.ts';
   assert.ok(renderCard(spaced, viewAt(spaced, []), 'pricing').includes('src/my%20file.ts'));
+});
+
+test('a page with proposals lists its diagrams in the header, the open one marked', () => {
+  const built = renderHeader(page, viewAt(page, []), null, { arrows: true });
+  assert.match(built, /<nav class="diagrams"><span class="label">grouped<\/span> <a data-proposal="" class="here">as built<\/a> · <a data-proposal="sales-as-one">Sales as one<\/a><\/nav>/);
+  assert.doesNotMatch(built, /class="proposal"/);
+
+  const sales = proposed(page, 'sales-as-one');
+  const open = renderHeader(sales, viewAt(sales, []), null, { arrows: true });
+  assert.match(open, /<a data-proposal="">as built<\/a> · <a data-proposal="sales-as-one" class="here">Sales as one<\/a>/);
+  assert.match(open, /<p class="proposal"><b>Proposal<\/b> Sales as one: the code is not grouped this way. It leaves out 1 module.<\/p>/);
+
+  // a proposal that leaves nothing out does not say it does, and its name is text, whatever is in it
+  const named = { ...page, proposals: [{ id: 'a-b', name: 'a <b> & c', trees: {}, folders: {} }] };
+  const marked = renderHeader(proposed(named, 'a-b'), viewAt(proposed(named, 'a-b'), []), null, { arrows: true });
+  assert.match(marked, /<b>Proposal<\/b> a &lt;b&gt; &amp; c: the code is not grouped this way.<\/p>/);
+  assert.match(marked, /class="here">a &lt;b&gt; &amp; c<\/a>/);
+
+  // a page without proposals has only the one diagram, and no list of them
+  for (const none of [{ ...page, proposals: undefined }, { ...page, proposals: [] }]) {
+    assert.doesNotMatch(renderHeader(none, viewAt(none, []), null, { arrows: true }), /diagrams|grouped/);
+  }
 });

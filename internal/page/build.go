@@ -11,15 +11,17 @@ import (
 )
 
 // Options are the parts of the page that do not come from the scan.
-// Libraries, EditorPrefix, Levels and Ranks are the policy, already
-// resolved: Ranks is each ranked module's level, 1 for the outermost of
-// Levels. Bands describes each grade's cut-off in words for the card.
+// Libraries, EditorPrefix, Levels, Ranks and Proposals are the policy,
+// already resolved: Ranks is each ranked module's level, 1 for the
+// outermost of Levels. Bands describes each grade's cut-off in words for
+// the card.
 type Options struct {
 	Repo, ScannedAt, CoverageAt, EditorPrefix string
 	Libraries                                 []string
 	Bands                                     map[string]string
 	Levels                                    int
 	Ranks                                     map[string]int
+	Proposals                                 []facts.Regrouping
 }
 
 // Build makes the page data. Policy is applied here, so the page knows
@@ -62,12 +64,36 @@ func Build(scan facts.Scan, scores facts.Scores, o Options) facts.Page {
 	}
 	sort.Slice(p.Modules, func(i, j int) bool { return p.Modules[i].ID < p.Modules[j].ID })
 	p.Folders = metrics.Folders(p.Modules)
+	for _, r := range o.Proposals {
+		p.Proposals = append(p.Proposals, proposal(p.Modules, r))
+	}
 	for _, l := range o.Libraries {
 		if used[l] {
 			p.Libraries = append(p.Libraries, facts.Library{ID: "lib:" + l, Name: l})
 		}
 	}
 	return p
+}
+
+// proposal is the page's modules as r groups them: the tree of each one it
+// moves, the ones it leaves out, and its folders graded as the page's own
+// are, each from the measured functions under it.
+func proposal(modules []facts.PageModule, r facts.Regrouping) facts.Proposal {
+	out := facts.Proposal{ID: r.ID, Name: r.Name, Trees: map[string][]string{}}
+	var kept []facts.PageModule
+	for _, m := range modules {
+		if r.Omit[m.ID] {
+			out.Omit = append(out.Omit, m.ID)
+			continue
+		}
+		if to, moved := r.Places[m.ID]; moved {
+			m.Tree = strings.Split(to, "/")
+			out.Trees[m.ID] = m.Tree
+		}
+		kept = append(kept, m)
+	}
+	out.Folders = metrics.Folders(kept)
+	return out
 }
 
 // tree is a module's folder path ending with its own name.
