@@ -42,7 +42,16 @@ type options struct {
 	root, lang             string
 	metrics, noOpen, serve bool
 	port                   int
+	// later marks a scan after the first of a --serve: it runs no tests
+	// and writes no policy, for nobody asked it to just then.
+	later bool
 }
+
+// tests is whether this scan is to run the repo's tests.
+func (o options) tests() bool { return o.metrics && !o.later }
+
+// writes is whether this scan may write a policy where there is none.
+func (o options) writes(ctx context.Context) bool { return !o.later && ctx.Err() == nil }
 
 // usageError is a mistake on the command line, exit code 2. msg is empty
 // when the flag package has already explained it.
@@ -65,7 +74,7 @@ func run(args []string, stdout, stderr io.Writer, open func(string) error, now f
 		err = serve(ctx, o, stdout, stderr, open, now)
 	} else {
 		var r result
-		r, err = scanned(o, stdout, stderr, now)
+		r, err = scanned(context.Background(), o, stdout, stderr, now)
 		if err == nil {
 			openPage(o, r.out, open, stderr)
 		}
@@ -76,9 +85,10 @@ func run(args []string, stdout, stderr io.Writer, open func(string) error, now f
 	return 0
 }
 
-// scanned makes the page and says what the scan found.
-func scanned(o options, stdout, stderr io.Writer, now func() time.Time) (result, error) {
-	r, err := generate(o, stderr, now)
+// scanned makes the page and says what the scan found. Once ctx is done it
+// writes nothing more, and stops the tests if they are running.
+func scanned(ctx context.Context, o options, stdout, stderr io.Writer, now func() time.Time) (result, error) {
+	r, err := generate(ctx, o, stderr, now)
 	if err != nil {
 		return r, err
 	}
@@ -105,7 +115,7 @@ func parseArgs(args []string, stderr io.Writer) (options, error) {
 	if flags.NArg() > 1 {
 		return o, usageError{usage}
 	}
-	if o.port < 0 || o.port > 65535 || (o.port != defaultPort && !o.serve) {
+	if o.port < 0 || o.port > 65535 || (given(flags, "port") && !o.serve) {
 		return o, usageError{"--port is a port for --serve, from 0 to 65535"}
 	}
 	root, err := filepath.Abs(flags.Arg(0)) // "" means the current directory
@@ -117,6 +127,13 @@ func parseArgs(args []string, stderr io.Writer) (options, error) {
 	}
 	o.root = root
 	return o, nil
+}
+
+// given is whether the flag was on the command line, whatever its value.
+func given(flags *flag.FlagSet, name string) bool {
+	found := false
+	flags.Visit(func(f *flag.Flag) { found = found || f.Name == name })
+	return found
 }
 
 func fail(err error, stderr io.Writer) int {
@@ -131,14 +148,15 @@ func fail(err error, stderr io.Writer) int {
 	return 1
 }
 
-// result is what a run made: the page, where it was written, how many
-// modules the policy's omit list left out of it, and the files it read
-// beside the sources: the policy and the coverage reports.
+// result is what a run made: the page, where it was written and as what,
+// how many modules the policy's omit list left out of it, and where it
+// looked for the coverage reports.
 type result struct {
 	page    facts.Page
 	out     string
+	html    []byte
 	omitted int
-	read    []string
+	reports []string
 }
 
 // part is one source and what its scanner found, placed in the repo.
@@ -152,7 +170,7 @@ type part struct {
 }
 
 // generate scans the repo's sources, applies its policy and writes the page.
-func generate(o options, stderr io.Writer, now func() time.Time) (result, error) {
+func generate(ctx context.Context, o options, stderr io.Writer, now func() time.Time) (result, error) {
 	if _, err := lang.ByName(o.lang, languages); o.lang != "" && err != nil {
 		return result{}, usageError{err.Error()} // a bad flag is said first, whatever the policy holds
 	}
@@ -169,7 +187,7 @@ func generate(o options, stderr io.Writer, now func() time.Time) (result, error)
 		return result{}, err
 	}
 	if !written {
-		if pol, err = firstPolicy(o.root, scan, complete); err != nil {
+		if pol, err = firstPolicy(o.root, scan, complete && o.writes(ctx)); err != nil {
 			return result{}, err
 		}
 	}
@@ -181,15 +199,14 @@ func generate(o options, stderr io.Writer, now func() time.Time) (result, error)
 	for _, n := range scan.Notes {
 		fmt.Fprintln(stderr, "umlv: note:", n)
 	}
-	scores, coverageAt := coverage(o, parts, scan, stderr)
+	scores, coverageAt := coverage(ctx, o, parts, scan, stderr)
 	p := page.Build(scan, scores, page.Options{
 		Repo: filepath.Base(o.root), ScannedAt: now().UTC().Format(time.RFC3339), CoverageAt: coverageAt,
 		EditorPrefix: pol.EditorPrefix(o.root), Libraries: pol.Libraries, Bands: metrics.Bands,
 		Levels: rules.levels, Ranks: rules.ranks, Proposals: rules.proposals,
 	})
-	out, err := write(o.root, p)
-	read := append(reports(o.root, parts), filepath.Join(o.root, filepath.FromSlash(policy.File)))
-	return result{page: p, out: out, omitted: found - len(scan.Modules), read: read}, err
+	out, html, err := write(ctx, o.root, p)
+	return result{page: p, out: out, html: html, omitted: found - len(scan.Modules), reports: reports(o.root, parts)}, err
 }
 
 // reports is where each source's coverage report is looked for.
@@ -203,12 +220,14 @@ func reports(root string, parts []part) []string {
 }
 
 // firstPolicy is the policy for a repo that has none, written to it for the
-// person to edit. A scan with a source left out would write one without
-// that source's libraries, and a policy is never rewritten, so only a whole
-// scan's is kept; until then the same defaults are worked out each run.
-func firstPolicy(root string, scan facts.Scan, complete bool) (policy.Policy, error) {
+// person to edit when keep says so. A scan with a source left out would
+// write one without that source's libraries, and a policy is never
+// rewritten, so only a whole scan's is kept; nor is one written by a scan
+// nobody asked for, as when a served repo is switched to a branch without
+// one. Until one is kept the same defaults are worked out each run.
+func firstPolicy(root string, scan facts.Scan, keep bool) (policy.Policy, error) {
 	pol := policy.Default(scan)
-	if !complete {
+	if !keep {
 		return pol, nil
 	}
 	return pol, policy.Write(root, pol)
@@ -376,7 +395,7 @@ func scanOne(root string, src lang.Source, alone bool) (facts.Scan, error) {
 // that source's lamps stay unlit. A source with no module left in scan,
 // because it could not be scanned or the policy omits all of it, is not
 // measured: its tests would run for nothing.
-func coverage(o options, parts []part, scan facts.Scan, stderr io.Writer) (facts.Scores, string) {
+func coverage(ctx context.Context, o options, parts []part, scan facts.Scan, stderr io.Writer) (facts.Scores, string) {
 	kept := map[string]bool{}
 	for _, m := range scan.Modules {
 		kept[m.ID] = true
@@ -386,7 +405,7 @@ func coverage(o options, parts []part, scan facts.Scan, stderr io.Writer) (facts
 		if !p.shown(kept) {
 			continue
 		}
-		cov, at, ok := measure(o, p, i == 0, stderr)
+		cov, at, ok := measure(ctx, o, p, i == 0, stderr)
 		if !ok {
 			continue
 		}
@@ -413,16 +432,16 @@ func (p part) shown(kept map[string]bool) bool {
 // measure reads one source's coverage, running its tests first with
 // --metrics. When --metrics could not start the tests, the report on disk
 // is not read: it is older than the request.
-func measure(o options, p part, first bool, stderr io.Writer) (metrics.Coverage, string, bool) {
+func measure(ctx context.Context, o options, p part, first bool, stderr io.Writer) (metrics.Coverage, string, bool) {
 	dir := filepath.Join(o.root, filepath.FromSlash(p.src.Root))
 	c := coverageCommand(p, o.root, dir)
-	if o.metrics && !runTests(dir, p.src, first, c, stderr) {
+	if o.tests() && !runTests(ctx, dir, p.src, first, c, stderr) {
 		fmt.Fprintln(stderr, "umlv:", p.src.Lang.CoverageHint)
 		return metrics.Coverage{}, "", false
 	}
 	cov, at, err := readReport(dir, p.src.Lang, c, p.scan)
 	if err != nil {
-		if o.metrics {
+		if o.tests() {
 			fmt.Fprintf(stderr, "umlv: %v. %s\n", err, p.src.Lang.CoverageHint)
 		}
 		return metrics.Coverage{}, "", false
@@ -451,7 +470,7 @@ func coverageCommand(p part, root, dir string) metrics.Command {
 
 // runTests runs the source's coverage command in dir and reports whether it
 // ran, even to a failing exit. It warns when it did not start.
-func runTests(dir string, src lang.Source, first bool, c metrics.Command, stderr io.Writer) bool {
+func runTests(ctx context.Context, dir string, src lang.Source, first bool, c metrics.Command, stderr io.Writer) bool {
 	if len(c.Args) == 0 {
 		// [coverage] is the first source's; any other needs a table of its own
 		where := "set [coverage] in " + policy.File
@@ -469,14 +488,37 @@ func runTests(dir string, src lang.Source, first bool, c metrics.Command, stderr
 	if c.Note != "" {
 		fmt.Fprintln(stderr, "umlv:", c.Note)
 	}
-	err := metrics.Run(dir, c, stderr)
+	return ended(ctx, metrics.Run(ctx, dir, c, stderr), stderr)
+}
+
+// ended says how a test run ended, and reports whether it ran. Tests that
+// died of a signal as umlv was being stopped died of the same Ctrl-C:
+// nothing is said of them.
+func ended(ctx context.Context, err error, stderr io.Writer) bool {
 	var exit *exec.ExitError
-	if errors.As(err, &exit) {
-		fmt.Fprintf(stderr, "umlv: tests exited with code %d; using whatever report they wrote\n", exit.ExitCode())
-	} else if err != nil {
+	switch {
+	case err == nil:
+		return true
+	case !errors.As(err, &exit):
 		fmt.Fprintln(stderr, "umlv:", explain(err))
+		return false
+	case !exit.Exited() && stopping(ctx):
+		return false
 	}
-	return err == nil || exit != nil
+	fmt.Fprintf(stderr, "umlv: tests exited with code %d; using whatever report they wrote\n", exit.ExitCode())
+	return true
+}
+
+// stopping is whether ctx is done, or is within a moment. A Ctrl-C reaches
+// the tools umlv runs when it reaches umlv, and one of them may end of it
+// just before umlv hears.
+func stopping(ctx context.Context) bool {
+	select {
+	case <-ctx.Done():
+		return true
+	case <-time.After(100 * time.Millisecond):
+		return false
+	}
 }
 
 // readReport reads the report c names, and when it was written.
@@ -513,25 +555,40 @@ func explain(err error) string {
 	return err.Error()
 }
 
-// write puts index.html and data.json in root's .umlv/ and returns the page's path.
-func write(root string, p facts.Page) (string, error) {
+// write puts index.html and data.json in root's .umlv/ and returns the
+// page's path and the page. Once ctx is done it writes nothing: a scan that
+// was stopped half way may have found half of what is there.
+func write(ctx context.Context, root string, p facts.Page) (string, []byte, error) {
 	dir := filepath.Join(root, ".umlv")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return "", err
-	}
 	html, err := page.Render(p)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	data, err := json.MarshalIndent(p, "", "  ")
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
-	if err := os.WriteFile(filepath.Join(dir, "data.json"), append(data, '\n'), 0o644); err != nil {
-		return "", err
+	if err := ctx.Err(); err != nil {
+		return "", nil, err
+	}
+	if err := put(filepath.Join(dir, "data.json"), append(data, '\n')); err != nil {
+		return "", nil, err
 	}
 	out := filepath.Join(dir, "index.html")
-	return out, os.WriteFile(out, html, 0o644)
+	return out, html, put(out, html)
+}
+
+// put writes a file whole or not at all: beside its place first, then moved
+// into it, so that whoever reads it while umlv writes never finds half.
+func put(path string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	beside := path + ".new"
+	if err := os.WriteFile(beside, data, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(beside, path)
 }
 
 // summary says what the scan found; ranMetrics is whether --metrics was

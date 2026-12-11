@@ -91,7 +91,7 @@ export function fitted([x, y, w, h], stageW, stageH, covered = 0) {
 export function start(doc, win) {
   const data = JSON.parse(doc.getElementById('data').textContent);
   const app = {
-    win, data, page: data,
+    doc, win, data, page: data,
     header: doc.getElementById('header'), diagram: doc.getElementById('diagram'), card: doc.getElementById('card'),
     ...restore(data, parseHash(win.location.hash)), // state and notice
     view: null, pos: null,
@@ -99,6 +99,7 @@ export function start(doc, win) {
     zoomed: null, // a viewBox while zoomed or panned; null means fitted
     drag: null, dragged: false,
     turn: 0, // counts the draws begun, so that only the last one begun paints
+    refit: false, // a draw that was to fit its view gave way to another, which fits it in its stead
     live: false, problem: null, // under umlv --serve: whether scans are heard of, and what is wrong with them
   };
   listen(app, doc);
@@ -118,25 +119,30 @@ function setView(app, vb) {
 // Draws the view the state names, fitted to the stage unless `keep` says to
 // leave the zoom and pan alone. Laying a view out takes a while, and
 // another draw may begin meanwhile: then that one paints and this one does
-// not, so the page never shows one view with another's layout.
+// not, so the page never shows one view with another's layout. The one
+// that paints fits the view if any that gave way to it was to: a zoom kept
+// from the view before would show the wrong part of this one. And a box
+// may be clicked meanwhile that the view being laid out does not have.
 async function draw(app, keep = false) {
   const { state } = app;
   const page = shown(app.data, state);
   const view = state.types ? typesAt(page, state.folder) : viewAt(page, state.folder);
   const keys = [...view.boxes, ...view.libraries].map((n) => n.key);
-  if (state.selected && !keys.includes(state.selected)) app.state = { ...state, selected: null };
   app.turn += 1;
+  app.refit = app.refit || !keep;
   const { turn } = app;
   const pos = await layout(view);
   if (turn !== app.turn) return;
+  if (app.state.selected && !keys.includes(app.state.selected)) app.state = { ...app.state, selected: null };
   Object.assign(app, { page, view, pos });
-  if (!keep) app.zoomed = null;
+  if (app.refit) app.zoomed = null;
+  app.refit = false;
   paint(app);
 }
 
 function paint(app) {
   const { page, view, state } = app;
-  const notices = [app.problem, app.notice].filter(Boolean).join(' ');
+  const notices = [app.problem, app.notice].filter(Boolean);
   app.header.innerHTML = renderHeader(page, view, notices, { ...state, live: app.live });
   // The card first: a fitted view is centred in the width it leaves.
   app.card.hidden = !state.selected;
@@ -259,36 +265,59 @@ function onHashChange(app) {
 }
 
 // Another scan of the repo, drawn in place: the page stays where it is, zoom
-// and pan too, when the scan still has that place.
+// and pan too, when the scan still has that place. When it does not, the
+// notice that says so stays until the reader goes somewhere: the scans
+// that follow do not take it away. The scan may be of another repo, when
+// umlv --serve was started on one where it had been stopped on another.
 function update(app, data) {
   const before = app.state;
-  app.data = data;
-  Object.assign(app, restore(data, before));
-  return draw(app, app.state === before);
+  const { state, notice } = restore(data, before);
+  Object.assign(app, { data, state, notice: notice || app.notice });
+  app.doc.title = `${data.repo} · umlv`;
+  return draw(app, state === before);
 }
 
 // Says what has changed about following the code: whether scans are still
-// heard of, or what is wrong with them. Before the first draw there is
-// nothing to paint over: that draw will say it.
+// heard of, or what is wrong with them. What has not changed is not
+// painted again: a browser says every few seconds that a server is still
+// away, and a paint takes the reader's selection of text with it. Before
+// the first draw there is nothing to paint over: that draw will say it.
 function tell(app, change) {
+  const news = Object.keys(change).some((key) => app[key] !== change[key]);
   Object.assign(app, change);
-  if (app.view) paint(app);
+  if (app.view && news) paint(app);
 }
 
-// A page that umlv serves says where each scan after its own is told. The
-// browser asks there again by itself when the server has been away.
+// A page that umlv serves says where each scan after its own is told, and
+// which scan it holds. The browser asks there again by itself when the
+// server has been away. A page that is out of sight does not listen: a
+// browser keeps only a few such lines open to one place, and the pages in
+// front need them. Looked at again, it hears of the scans it missed.
 function follow(app, doc) {
   const from = doc.body.dataset.live;
   if (!from) return;
-  const source = new app.win.EventSource(from);
   const away = 'umlv --serve is not answering, so this page no longer follows the code.';
-  source.addEventListener('open', () => tell(app, { live: true, problem: null }));
-  source.addEventListener('error', () => tell(app, { live: false, problem: away }));
-  source.addEventListener('page', (e) => update(app, JSON.parse(e.data)));
-  source.addEventListener('problem', (e) => {
-    const why = JSON.parse(e.data);
-    tell(app, { problem: why && `The scan after this one failed: ${why}` });
-  });
+  let held = doc.body.dataset.scan;
+  let source = null;
+  const hear = () => {
+    source = new app.win.EventSource(`${from}?since=${held}`);
+    source.addEventListener('open', () => tell(app, { live: true, problem: null }));
+    source.addEventListener('error', () => tell(app, { live: false, problem: away }));
+    source.addEventListener('page', (e) => {
+      held = e.lastEventId || held;
+      return update(app, JSON.parse(e.data));
+    });
+    source.addEventListener('problem', (e) => {
+      const why = JSON.parse(e.data);
+      tell(app, { problem: why && `The scan after this one failed: ${why}` });
+    });
+  };
+  const look = () => {
+    if (!doc.hidden && !source) hear();
+    if (doc.hidden && source) source = source.close();
+  };
+  doc.addEventListener('visibilitychange', look);
+  look();
 }
 
 function listen(app, doc) {

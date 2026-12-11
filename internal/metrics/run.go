@@ -1,6 +1,7 @@
 package metrics
 
 import (
+	"context"
 	"errors"
 	"io"
 	"io/fs"
@@ -15,8 +16,8 @@ import (
 // Run runs c in root, streaming the tool's output to out. It removes any old
 // report first, so a run that writes nothing cannot pass off a stale one. A
 // failing test run comes back as *exec.ExitError, and whatever report it
-// wrote is kept.
-func Run(root string, c Command, out io.Writer) error {
+// wrote is kept. The run is stopped when ctx is done.
+func Run(ctx context.Context, root string, c Command, out io.Writer) error {
 	if len(c.Args) == 0 {
 		return errors.New("no coverage command")
 	}
@@ -32,7 +33,7 @@ func Run(root string, c Command, out io.Writer) error {
 	for i, a := range c.Args {
 		args[i] = fill.Replace(a)
 	}
-	cmd := exec.Command(args[0], args[1:]...)
+	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
 	cmd.Dir = root
 	cmd.Env = append(os.Environ(), c.Env...)
 	cmd.Stdout, cmd.Stderr = out, out

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"path"
 	"strings"
+	"sync"
 
 	"github.com/evanw/esbuild/pkg/api"
 
@@ -23,7 +24,7 @@ func Render(p facts.Page) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	js, err := bundle()
+	js, err := bundled()
 	if err != nil {
 		return nil, err
 	}
@@ -43,6 +44,10 @@ func Render(p facts.Page) ([]byte, error) {
 	)
 	return []byte(fill.Replace(string(tmpl))), nil
 }
+
+// bundled is the page code, bundled the first time a page is rendered: it
+// is the same for every page, and takes longer than the rest of a scan.
+var bundled = sync.OnceValues(bundle)
 
 // bundle joins app.js and everything it imports into one script, reading
 // the files from the embedded web.FS rather than from disk.

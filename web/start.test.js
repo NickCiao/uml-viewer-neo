@@ -440,15 +440,16 @@ test('a link opens a proposal, and one to a proposal that is gone opens the code
 });
 
 // A page that umlv --serve serves: its body says where the scans after its
-// own are told, and a stand-in for the browser's EventSource hands the test
-// what the page listens for there.
+// own are told and which scan it holds, and a stand-in for the browser's
+// EventSource hands the test what the page listens for there.
 function servedDom(page, hash) {
   const dom = fakeDom(page, hash);
-  dom.doc.body.dataset.live = 'events?since=abc';
+  Object.assign(dom.doc.body.dataset, { live: 'events', scan: 'abc' });
   dom.sources = [];
   dom.win.EventSource = class {
-    constructor(url) { this.url = url; this.on = {}; dom.sources.push(this); }
+    constructor(url) { this.url = url; this.on = {}; this.closed = false; dom.sources.push(this); }
     addEventListener(type, fn) { this.on[type] = fn; }
+    close() { this.closed = true; }
   };
   // every paint is counted, to tell a draw that painted from one that gave way
   dom.paints = 0;
@@ -548,7 +549,7 @@ test('a served page says when a scan fails and when the server is gone, until it
   assert.deepEqual(notices(dom), [gone]);
 
   source.on.problem({ data: JSON.stringify('.umlv/policy.toml: each of proposals needs a <name>') });
-  assert.deepEqual(notices(dom), [`The scan after this one failed: .umlv/policy.toml: each of proposals needs a &lt;name&gt; ${gone}`]);
+  assert.deepEqual(notices(dom), ['The scan after this one failed: .umlv/policy.toml: each of proposals needs a &lt;name&gt;', gone]);
   assert.match(dom.header.innerHTML, LIVE); // the server is there; it is the scan that is not
   assert.match(dom.diagram.innerHTML, /data-key="cart"/); // and the last good scan stays
 
@@ -556,12 +557,96 @@ test('a served page says when a scan fails and when the server is gone, until it
   assert.deepEqual(notices(dom), [gone]);
 
   source.on.error();
-  assert.deepEqual(notices(dom), [`umlv --serve is not answering, so this page no longer follows the code. ${gone}`]);
+  assert.deepEqual(notices(dom), ['umlv --serve is not answering, so this page no longer follows the code.', gone]);
   assert.doesNotMatch(dom.header.innerHTML, LIVE);
+
+  // the browser says so again every few seconds: nothing is painted for it
+  dom.paints = 0;
+  source.on.error();
+  source.on.error();
+  assert.equal(dom.paints, 0);
 
   source.on.open(); // the browser asks again by itself, and the server is back
   assert.deepEqual(notices(dom), [gone]);
   assert.match(dom.header.innerHTML, LIVE);
+});
+
+test('a served page keeps saying why it moved, scan after scan, until the reader goes somewhere', async () => {
+  const dom = await served(shop, '#f=cart');
+  const [source] = dom.sources;
+  const gone = 'cart/ no longer exists in this scan; showing the top level.';
+  const without = (page) => ({ ...page, modules: page.modules.filter((m) => m.id !== 'src/cart/basket.ts') });
+  await dom.after(() => source.on.page(scan(shop, without)));
+  assert.deepEqual(notices(dom), [gone]);
+  await dom.after(() => source.on.page(scan(shop, (page) => ({ ...without(page), scannedAt: '2026-09-30T20:02:00Z' }))));
+  assert.deepEqual(notices(dom), [gone]);
+  await dom.after(() => dom.header.on.click(at({ folder: '' })));
+  assert.deepEqual(notices(dom), []);
+});
+
+test('a served page takes the name of the repo each scan is of', async () => {
+  const dom = await served(shop);
+  await dom.after(() => dom.sources[0].on.page(scan(shop, (page) => ({ ...page, repo: 'bakery' }))));
+  assert.equal(dom.doc.title, 'bakery · umlv');
+});
+
+test('a served page that is out of sight stops listening, and asks for what it missed when looked at again', async () => {
+  const dom = await served(shop);
+  const [first] = dom.sources;
+  first.on.open();
+  await dom.after(() => first.on.page({ ...scan(shop, (page) => ({ ...page, repo: 'shop again' })), lastEventId: 'def' }));
+
+  dom.doc.hidden = true;
+  dom.doc.on.visibilitychange({});
+  assert.equal(first.closed, true);
+  assert.equal(dom.sources.length, 1);
+  dom.doc.on.visibilitychange({}); // still out of sight
+  assert.equal(dom.sources.length, 1);
+
+  dom.doc.hidden = false;
+  dom.doc.on.visibilitychange({});
+  assert.equal(dom.sources.length, 2);
+  assert.equal(dom.sources[1].url, 'events?since=def'); // the scan it holds now, not the one it was served with
+  assert.equal(dom.sources[1].closed, false);
+  dom.doc.on.visibilitychange({}); // still in sight
+  assert.equal(dom.sources.length, 2);
+});
+
+test('a served page opened out of sight listens once it is looked at', async () => {
+  const dom = servedDom(shop);
+  dom.doc.hidden = true;
+  await start(dom.doc, dom.win);
+  assert.equal(dom.sources.length, 0);
+  dom.doc.hidden = false;
+  dom.doc.on.visibilitychange({});
+  assert.equal(dom.sources.length, 1);
+  assert.equal(dom.sources[0].url, 'events?since=abc');
+});
+
+test('a folder opened as a scan lands is fitted, not seen through the zoom of the view before', async () => {
+  const dom = await served(shop);
+  const [source] = dom.sources;
+  dom.diagram.on.wheel({ ctrlKey: true, deltaY: -200, clientX: 500, clientY: 300, preventDefault() {} });
+  dom.win.location.hash = '#f=cart';
+  const opened = dom.win.on.hashchange({});
+  const landed = source.on.page(scan(shop, (page) => ({ ...page, scannedAt: '2026-09-30T20:01:00Z' })));
+  await Promise.all([opened, landed]);
+  assert.deepEqual(crumbs(dom), ['', 'cart']);
+  assert.deepEqual(dom.box(), fitted(drawn(dom), 1000, 600));
+});
+
+test('a box clicked while the scan that drops it is laid out leaves no card behind', async () => {
+  const dom = await served(shop, '#f=cart');
+  const [source] = dom.sources;
+  const landed = source.on.page(scan(shop, (page) => {
+    page.modules.find((m) => m.id === 'src/cart/basket.ts').tree = ['cart', 'trolley'];
+    return page;
+  }));
+  dom.diagram.on.click(at({ key: 'cart/basket' }));
+  assert.equal(dom.card.hidden, false); // the view on screen still has the box
+  await landed;
+  assert.equal(dom.card.hidden, true);
+  assert.equal(dom.win.history.url, '#f=cart');
 });
 
 test('what a served page hears before it has drawn anything is said when it draws', async () => {

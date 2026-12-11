@@ -22,6 +22,8 @@ import (
 type Language struct {
 	Name    string
 	Markers []string
+	// Endings are those of the names of the files its scanner reads.
+	Endings []string
 	Scan    func(root string) (facts.Scan, error)
 	// Coverage is the command that runs the repo's tests and writes a report.
 	Coverage func(root string) metrics.Command
@@ -36,6 +38,25 @@ type Language struct {
 }
 
 var ErrNoLanguage = errors.New("no language recognised")
+
+// Reads is whether a scan by some of langs reads a file of this name: a
+// marker of one of them, or a source. Any other file, a log say, or a
+// picture, can change without the page changing.
+func Reads(name string, langs []Language) bool {
+	for _, l := range langs {
+		for _, m := range l.Markers {
+			if name == m {
+				return true
+			}
+		}
+		for _, e := range l.Endings {
+			if strings.HasSuffix(name, e) {
+				return true
+			}
+		}
+	}
+	return false
+}
 
 // Source is one language scanned from one folder: Root is that folder
 // relative to the repo, with forward slashes, and "" for the repo itself.

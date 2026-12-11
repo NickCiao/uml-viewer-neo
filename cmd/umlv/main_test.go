@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -82,6 +84,33 @@ func TestScansARepoAndWritesThePageAndData(t *testing.T) {
 	}
 	if len(opened) != 0 {
 		t.Fatal("opened a browser despite --no-open")
+	}
+}
+
+func TestAFileIsWrittenBesideItsPlaceAndMovedIntoIt(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a file that is open cannot be replaced there")
+	}
+	path := filepath.Join(t.TempDir(), ".umlv", "data.json")
+	if err := put(path, []byte("the first scan")); err != nil {
+		t.Fatal(err)
+	}
+	reading, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reading.Close()
+	if err := put(path, []byte("the second")); err != nil {
+		t.Fatal(err)
+	}
+	// Whoever opened the file before still reads all of what it held then.
+	old, _ := io.ReadAll(reading)
+	now, _ := os.ReadFile(path)
+	if string(old) != "the first scan" || string(now) != "the second" {
+		t.Errorf("a reader from before reads %q and one from after %q; want each scan whole", old, now)
+	}
+	if left, _ := filepath.Glob(path + "*"); len(left) != 1 {
+		t.Errorf("files left: %v, want only the one", left)
 	}
 }
 

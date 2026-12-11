@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -27,20 +28,25 @@ func write(t *testing.T, dir, name, text string) {
 
 var clock = time.Date(2026, 9, 30, 20, 0, 0, 0, time.UTC)
 
+// whole is the mark of every file under dir, whatever its name.
+func whole(dir string) string {
+	return Tree(dir, func(string) bool { return true })
+}
+
 func TestTheTreesMarkChangesWhenAFileIsWrittenAddedOrRemoved(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, "shop/orders.go", "package shop")
-	first := Tree(dir)
-	if again := Tree(dir); again != first {
+	first := whole(dir)
+	if again := whole(dir); again != first {
 		t.Fatalf("the mark of an unchanged tree changed: %s then %s", first, again)
 	}
 
 	write(t, dir, "shop/orders.go", "package shop") // the same text, written anew
-	written := Tree(dir)
+	written := whole(dir)
 	write(t, dir, "shop/menu.go", "package shop")
-	added := Tree(dir)
+	added := whole(dir)
 	os.Remove(filepath.Join(dir, "shop/menu.go"))
-	removed := Tree(dir)
+	removed := whole(dir)
 
 	if written == first || added == written || removed == added {
 		t.Errorf("marks: first %s, written %s, added %s, removed %s; each should differ from the one before", first, written, added, removed)
@@ -53,11 +59,11 @@ func TestTheTreesMarkChangesWhenAFileIsWrittenAddedOrRemoved(t *testing.T) {
 func TestTheTreesMarkTellsFilesApartByNameSizeAndTime(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, "shop/orders.go", "package shop")
-	first := Tree(dir)
+	first := whole(dir)
 
 	// A file moved keeps its size and its time of writing.
 	os.Rename(filepath.Join(dir, "shop/orders.go"), filepath.Join(dir, "shop/sales.go"))
-	moved := Tree(dir)
+	moved := whole(dir)
 	if moved == first {
 		t.Error("renaming a file did not change the mark")
 	}
@@ -70,7 +76,7 @@ func TestTheTreesMarkTellsFilesApartByNameSizeAndTime(t *testing.T) {
 	}
 	os.WriteFile(path, []byte("package shop // longer"), 0o644)
 	os.Chtimes(path, st.ModTime(), st.ModTime())
-	if Tree(dir) == moved {
+	if whole(dir) == moved {
 		t.Error("a file of another size, written at the same time, did not change the mark")
 	}
 }
@@ -83,9 +89,9 @@ func TestAFolderWhereAFileIsLookedForCountsAsNoFile(t *testing.T) {
 	if err := os.Symlink(elsewhere, filepath.Join(repo, "linked")); err != nil {
 		t.Skip("no symlinks here:", err)
 	}
-	tree, named := Tree(repo), Files([]string{elsewhere})
+	tree, named := whole(repo), Files([]string{elsewhere})
 	write(t, dir, "elsewhere/b.go", "package elsewhere") // which changes the folder's own time
-	if Tree(repo) != tree {
+	if whole(repo) != tree {
 		t.Error("a file added behind a link to a folder, where no scanner looks, changed the tree's mark")
 	}
 	if Files([]string{elsewhere}) != named {
@@ -101,25 +107,88 @@ func TestTheTreesMarkLeavesOutTheFoldersNobodyEditsByHand(t *testing.T) {
 		dir := t.TempDir()
 		write(t, dir, "crate/Cargo.toml", "[package]")
 		write(t, dir, "tools/py/pyvenv.cfg", "home = /usr/bin")
-		before := Tree(dir)
+		before := whole(dir)
 		write(t, dir, quiet, "x")
-		if after := Tree(dir); after != before {
+		if after := whole(dir); after != before {
 			t.Errorf("writing %s changed the mark", quiet)
 		}
 	}
 	// A folder called target is cargo's only beside a Cargo.toml.
 	dir := t.TempDir()
 	write(t, dir, "internal/target/target.go", "package target")
-	before := Tree(dir)
+	before := whole(dir)
 	write(t, dir, "internal/target/aim.go", "package target")
-	if Tree(dir) == before {
+	if whole(dir) == before {
 		t.Error("a file added to a Go package called target did not change the mark")
+	}
+}
+
+func TestTheTreesMarkTakesInOnlyTheFilesAScanReads(t *testing.T) {
+	dir := t.TempDir()
+	code := func(name string) bool { return strings.HasSuffix(name, ".go") || name == "go.mod" }
+	write(t, dir, "shop/orders.go", "package shop")
+	before := Tree(dir, code)
+	for _, other := range []string{"logs/dev.log", "shop/orders.db", "nohup.out", "shop/notes.go.txt"} {
+		write(t, dir, other, "x")
+		if Tree(dir, code) != before {
+			t.Errorf("writing %s changed the mark", other)
+		}
+	}
+	for _, read := range []string{"go.mod", "shop/.generated.go"} {
+		write(t, dir, read, "x")
+		after := Tree(dir, code)
+		if after == before {
+			t.Errorf("writing %s did not change the mark", read)
+		}
+		before = after
+	}
+}
+
+func TestAVirtualEnvironmentMadeOfTheRepoItselfIsStillWatched(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "pyvenv.cfg", "home = /usr/bin")
+	write(t, dir, "src/shop/checkout.py", "x = 1")
+	before := whole(dir)
+	write(t, dir, "src/shop/checkout.py", "x = 2")
+	if whole(dir) == before {
+		t.Error("with pyvenv.cfg at the top of the repo, a change to its code did not change the mark")
+	}
+}
+
+func TestTheTreesMarkSeesAChangeBehindALinkToAFile(t *testing.T) {
+	dir, elsewhere := t.TempDir(), t.TempDir()
+	write(t, elsewhere, "shared.go", "package shared")
+	if err := os.Symlink(filepath.Join(elsewhere, "shared.go"), filepath.Join(dir, "shared.go")); err != nil {
+		t.Skip("no links here:", err)
+	}
+	before := whole(dir)
+	write(t, elsewhere, "shared.go", "package shared // edited")
+	if whole(dir) == before {
+		t.Error("a change to the file a link leads to did not change the mark")
+	}
+}
+
+func TestTheTreesMarkTellsTimesWithinOneSecondApart(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "shop/orders.go", "package shop")
+	path := filepath.Join(dir, "shop/orders.go")
+	before := whole(dir)
+	later := clock.Add(time.Millisecond)
+	if err := os.Chtimes(path, later, later); err != nil {
+		t.Fatal(err)
+	}
+	st, err := os.Stat(path)
+	if err != nil || !st.ModTime().Equal(later) {
+		t.Skip("this disk does not keep times to the millisecond")
+	}
+	if whole(dir) == before {
+		t.Error("a file written a millisecond later, at the same size, did not change the mark")
 	}
 }
 
 func TestTheTreesMarkOfAFolderThatIsNotThereIsSteady(t *testing.T) {
 	gone := filepath.Join(t.TempDir(), "gone")
-	if a, b := Tree(gone), Tree(gone); a != b || a == "" {
+	if a, b := whole(gone), whole(gone); a != b || a == "" {
 		t.Errorf("marks %q and %q, want one steady mark", a, b)
 	}
 }
@@ -201,6 +270,9 @@ func TestWatchCallsOnceAChangeHasHeldStillForATick(t *testing.T) {
 		{"two changes with a pause between", []string{"a", "b", "b", "b", "c", "c"}, 2},
 		{"a change undone before it held still", []string{"a", "b", "a", "a"}, 0},
 		{"a change undone after it was scanned is another change", []string{"a", "b", "b", "a", "a"}, 2},
+		{"changes undone one after another are not files that will not hold still", []string{"a", "b", "a", "c", "a", "d", "a", "e", "a", "f", "a", "g", "a", "h", "a", "a"}, 0},
+		{"files that will not hold still are scanned as they are, in the end", []string{"a", "b", "c", "d", "e", "f", "g", "h"}, 1},
+		{"and again, for as long as they will not", []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o"}, 2},
 	} {
 		if calls := watch(t, c.seen...); len(calls) != c.calls {
 			t.Errorf("%s: changed was called at %v, want %d calls", c.name, calls, c.calls)

@@ -28,7 +28,7 @@ func TestServesThePageSayingWhereToHearOfTheScansAfterIt(t *testing.T) {
 		if w.Code != 200 || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/html") {
 			t.Errorf("%s: status %d, type %q", path, w.Code, w.Header().Get("Content-Type"))
 		}
-		follow := `<body data-live="events?since=` + s.shown.id + `">`
+		follow := `<body data-live="events" data-scan="` + s.shown.id + `">`
 		if strings.Count(body, follow) != 1 || strings.Count(body, "<body>") != 1 || !strings.HasSuffix(body, `<script>"<body>"</script></body></html>`) {
 			t.Errorf("%s: served %s\nwant the page with its body tag, and only that, saying %s", path, body, follow)
 		}
@@ -38,6 +38,37 @@ func TestServesThePageSayingWhereToHearOfTheScansAfterIt(t *testing.T) {
 	}
 	if w := get(t, s, "http://127.0.0.1:8658/data.json"); w.Code != 404 {
 		t.Errorf("another path: status %d, want 404", w.Code)
+	}
+}
+
+func TestWhatIsServedIsNeverKeptNorLentToAnotherSite(t *testing.T) {
+	s := NewServer()
+	s.Show([]byte(pageHTML), []byte(`{}`))
+	for _, path := range []string{"/", "/events?since=" + s.shown.id, "/nothing"} {
+		r := httptest.NewRequest("GET", "http://127.0.0.1:8658"+path, nil)
+		ctx, cancel := contextDone(r)
+		cancel() // the stream ends at once; its headers are what is asked
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r.WithContext(ctx))
+		for name, want := range map[string]string{
+			"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-origin",
+		} {
+			if got := w.Header().Get(name); got != want {
+				t.Errorf("%s: %s is %q, want %q", path, name, got, want)
+			}
+		}
+	}
+}
+
+func TestOnlyShows(t *testing.T) {
+	s := NewServer()
+	s.Show([]byte(pageHTML), []byte(`{}`))
+	for method, want := range map[string]int{"GET": 200, "HEAD": 200, "POST": 405, "PUT": 405, "DELETE": 405} {
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, httptest.NewRequest(method, "http://127.0.0.1:8658/", nil))
+		if w.Code != want {
+			t.Errorf("%s: status %d, want %d", method, w.Code, want)
+		}
 	}
 }
 
@@ -57,11 +88,13 @@ func TestAnswersOnlyRequestsMadeToThisMachine(t *testing.T) {
 	s := NewServer()
 	s.Show([]byte(pageHTML), []byte(`{}`))
 	for host, want := range map[string]int{
-		"127.0.0.1:8658": 200, "localhost:8658": 200, "localhost": 200, "[::1]:8658": 200,
+		"127.0.0.1:8658": 200, "localhost:8658": 200, "localhost": 200, "[::1]:8658": 200, "LocalHost:8658": 200,
 		"evil.example:8658": 403, "evil.example": 403, "127.0.0.1.evil.example:8658": 403, "10.0.0.7:8658": 403,
+		"localhost.evil.example:8658": 403, "localhost.evil.example": 403, "": 403, ":8658": 403,
 	} {
 		for _, path := range []string{"/", "/events?since=" + s.shown.id} {
-			r := httptest.NewRequest("GET", "http://"+host+path, nil)
+			r := httptest.NewRequest("GET", "http://127.0.0.1:8658"+path, nil)
+			r.Host = host
 			ctx, cancel := contextDone(r)
 			cancel() // the stream ends at once; its status is what is asked
 			w := httptest.NewRecorder()
@@ -171,7 +204,7 @@ func TestAPageIsToldWhenAScanFailsAndWhenThatIsOver(t *testing.T) {
 	if name, _, data := next(); name != "problem" || data != `"policy.toml: line 3:\n\"omit\" is no list"` {
 		t.Errorf("after a failed scan: event %q with %s; want problem with the reason as JSON on one line", name, data)
 	}
-	if got := get(t, s, "http://localhost/").Body.String(); !strings.Contains(got, "since="+s.shown.id) {
+	if got := get(t, s, "http://localhost/").Body.String(); !strings.Contains(got, `data-scan="`+s.shown.id+`"`) {
 		t.Error("after a failed scan the last good page is no longer served")
 	}
 

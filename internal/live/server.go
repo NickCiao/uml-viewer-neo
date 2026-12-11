@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 )
 
@@ -38,11 +39,11 @@ func NewServer() *Server {
 
 // Show gives the server another scan: its page, and the page's data as
 // JSON on one line. The page it serves from then on says where to hear of
-// the scans after this one.
+// the scans after this one, and which scan it holds itself.
 func (s *Server) Show(html, data []byte) {
 	sum := sha256.Sum256(data)
 	id := hex.EncodeToString(sum[:8])
-	follow := []byte(fmt.Sprintf(`<body data-live="events?since=%s">`, id))
+	follow := []byte(fmt.Sprintf(`<body data-live="events" data-scan="%s">`, id))
 	s.change(func(shown *scan) {
 		*shown = scan{html: bytes.Replace(html, body, follow, 1), data: data, id: id}
 	})
@@ -68,13 +69,20 @@ func (s *Server) now() (scan, <-chan struct{}) {
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// What is served is for the page itself: no other site may take it in
+	// as a script or a picture, or have it read as another kind of thing.
+	w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "no-store")
 	switch {
 	case !local(r.Host):
 		http.Error(w, "umlv serves this machine only", http.StatusForbidden)
+	case r.Method != http.MethodGet && r.Method != http.MethodHead:
+		w.Header().Set("Allow", "GET, HEAD")
+		http.Error(w, "umlv only shows", http.StatusMethodNotAllowed)
 	case r.URL.Path == "/" || r.URL.Path == "/index.html":
 		shown, _ := s.now()
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-store")
 		w.Write(shown.html)
 	case r.URL.Path == "/events":
 		s.events(w, r)
@@ -90,7 +98,7 @@ func local(hostport string) bool {
 	if err != nil {
 		host = hostport
 	}
-	return host == "localhost" || net.ParseIP(host).IsLoopback()
+	return strings.EqualFold(host, "localhost") || net.ParseIP(host).IsLoopback()
 }
 
 // events streams what changes to one open page for as long as it listens:
@@ -100,7 +108,6 @@ func local(hostport string) bool {
 // a break the last one it was sent.
 func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-store")
 	held := r.Header.Get("Last-Event-ID")
 	if held == "" {
 		held = r.URL.Query().Get("since")
