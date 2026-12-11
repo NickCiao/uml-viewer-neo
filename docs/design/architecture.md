@@ -285,32 +285,49 @@ one, and the header shows when that report was written.
 
 `umlv --serve` scans once, as any run does, then stays: it serves the page
 at `http://127.0.0.1:8658/`, watches the repo, scans again when a file
-changes, and tells every open copy of the page, which draws the new scan in
+changes, and tells the open copies of the page, which draw the new scan in
 place. You keep the folder, the proposal, the selected box and its card, and
-the zoom and pan, when the new scan still has them; when it does not, the
-page goes where a reloaded link would and says why. The header says `live`
-while the page is being told. Ctrl-C stops it; the page on disk is the last
-scan, as after any run.
+the zoom and pan, when the new scan still has them. When it no longer has
+the folder or the proposal, the page goes where a reloaded link would and
+says why, until you go somewhere yourself; a selected box that is gone
+closes its card. The header says `live` while the page is being told.
 
-**Watching.** Twice a second `umlv` takes a stamp of the repo: the path,
-size and time of writing of every file, leaving out the folders nobody edits
-by hand (those whose names start with a dot, `node_modules`, `__pycache__`,
-`site-packages`, cargo's `target` and Python virtual environments), plus the
-policy and the coverage reports the scan read, wherever they are. When the
-stamp is no longer the scanned one and has held still for one look, it scans
-again, so files saved together are scanned together. In a repo so big that
-a look takes long it looks less often, so that looking never takes more than
-a tenth of the time. It scans the whole repo
-each time: a scan is the only thing that knows what a change means, and it
-is quick, because it reads the code and runs none of it. What is saved
-during a scan is caught by the next look.
+Ctrl-C stops it at once, in the middle of a scan too. A scan that was
+running is given up: its tests are stopped, and nothing of it is written,
+served or opened. So the page on disk is always a scan that finished.
+
+**Watching.** Twice a second `umlv` takes a stamp of the files a scan
+reads: the path, size and time of writing of every source of the languages
+it knows and of the files it knows them by (`go.mod`, `package.json` and
+the like), plus the policy and the coverage reports, wherever they are.
+Other files are not looked at: a log that is written all day changes
+nothing on the page. Nor are the folders nobody edits by hand (those whose
+names start with a dot, `node_modules`, `__pycache__`, `site-packages`,
+cargo's `target` and Python virtual environments). When the stamp is no
+longer the scanned one and has held still for one look, it scans again, so
+files saved together are scanned together; sources that will not hold
+still, because a tool writes them over and over, are scanned as they are
+after six more looks. In a repo so big that a look takes long it looks less
+often, so that looking never takes more than a tenth of the time.
+
+It scans the whole repo each time: a scan is the only thing that knows what
+a change means. A scan reads the code and runs none of it, so in most repos
+it takes well under a second; in a very large one it takes as long as a
+plain run, and the page is that far behind. What is saved during a scan,
+the first one too, is caught by the next look. Only the first scan writes a
+policy where there is none: a later one never does, or switching to a
+branch without a policy would leave a file in git's way.
 
 **Tests run once.** With `--metrics` the first scan runs the tests. The
 scans after it only read the coverage reports again, as a plain run does:
 running a test suite on every save would make the page lag behind the
-editor by minutes. A report is watched like any other file, so run the
-tests yourself (or `umlv --metrics` in another terminal) and the lamps
-follow.
+editor by minutes. The reports are watched where `umlv` reads them, in
+`.umlv/raw/` unless the policy names another place, so `umlv --metrics` in
+another terminal brings the lamps up to date, and so does a test run of
+your own that writes its report there. Between test runs the report is
+older than the code. It tells lines by number, so a function whose lines
+have moved since is scored by what the report says of the lines it is on
+now, until the tests run again; the header gives the time of both.
 
 **Telling the page.** The served page is the page on disk with one mark
 added: where to listen, and which scan it holds. It listens with the
@@ -318,16 +335,21 @@ browser's `EventSource` (server-sent events): one request that stays open,
 on which the server sends the page data of each scan the page does not hold
 yet. The browser asks again by itself after a break, saying the last scan it
 was sent, so a page left open over a restart of `umlv --serve` catches up
-without a reload. A scan that fails (a policy that no longer parses, a
-scanner error) is printed, and told to the open pages, which show it as a
-notice above the last good scan; the next scan that works clears it. If the
-server stops answering, the page says that it no longer follows the code.
+without a reload, and takes the name of another repo if that is what is
+served there now. A browser keeps only six such requests open to one
+place, so a page that is out of sight, in a tab behind another, closes its
+own and asks for what it missed when it is looked at again. A scan that
+fails (a policy that no longer parses, a scanner error) is printed, and
+told to the open pages, which show it as a notice above the last good scan;
+the next scan that works clears it. If the server stops answering, the page
+says that it no longer follows the code.
 
 **Only this machine.** The server listens on 127.0.0.1 alone, and turns
 away any request whose `Host` is not this machine by name or number, so a
 page on another site cannot read your code through the browser by pointing
-a name of its own here. It serves two things, the page and its events, and
-nothing from the disk by path.
+a name of its own here. It serves two things, the page and its events, to
+`GET` alone, marked as not to be kept and not to be taken in by a page from
+elsewhere, and nothing from the disk by path.
 
 ## Decisions
 
@@ -344,10 +366,12 @@ nothing from the disk by path.
 | Fonts | The system's monospaced font | Nothing to embed or license; a fixed-width font also lets layout size boxes from character counts. |
 | Folder grade | Pooled over the functions under it; unmeasured ones left out | Worst-module grades saturate to red in big repos; upstream pools too but counts missing data as red. |
 | One mark per box | A single lamp (C) in version 1 | A permanently dark second lamp for mutation would read as broken; it arrives with mutation testing. |
-| Live rescan: noticing | Look at every file's size and time twice a second; no file-watching library | Works the same on every system and file system, with no dependency and nothing to register per folder; a repo of a few thousand files costs a few milliseconds a look. |
-| Live rescan: scanning | The whole repo again | One code path with a plain run, so a live page can never differ from a fresh one. Scanning only the changed files would need each scanner to know what else a change touches. |
+| Live rescan: noticing | Look at the size and time of every file a scan reads, twice a second; no file-watching library | Works the same on every system, with no dependency and nothing to register per folder; a repo of a few thousand files costs a few milliseconds a look. The price: on a disk that keeps times only to the second, a file saved twice within one second at the same size is seen once. |
+| Live rescan: scanning | The whole repo again | One code path with a plain run, so a live page shows what a fresh run without `--metrics` would. Scanning only the changed files would need each scanner to know what else a change touches. |
 | Live rescan: telling | Server-sent events carrying the whole page data | One-way news is all there is to send. `EventSource` is in every browser, reconnects by itself, and is plain HTTP: no WebSocket library. Sending the data rather than "reload" lets the page keep its zoom and pan. |
 | Live rescan: tests | Run on the first scan only | A test suite takes longer than a save; the reports are watched instead. |
+| Live rescan: stopping | Ctrl-C gives up a running scan and writes nothing of it | A scan cut short has read half of what is there; a page made of it would be wrong, and it would stay on disk. |
+| Output files | Written beside their place, then moved into it | An agent or a script that reads `data.json` while a scan writes it never finds half a file. |
 | Proposals | Written in the policy; regroup folders and nothing else | A proposal is a few lines a person edits, beside `omit` and `levels`, which name folders the same way. The dependency rule stays the policy's: it is a rule about modules, which a proposal does not move, so trying another rule means editing `levels`. Upstream ranks a proposal by the order of its groups instead. |
 
 ## Contracts
@@ -775,7 +799,8 @@ Those tests are what `umlv --metrics` runs to grade the page's code in the
 self-check.
 `--serve` is tested whole: a test starts it on a free port against a copy
 of a sample repo, reads the event stream as a page would, changes files and
-waits for the scans; the page's side runs against a stand-in `EventSource`.
+waits for the scans, and stops it in the middle of one; the page's side runs
+against a stand-in `EventSource`.
 An end-to-end test scans each sample repo and checks that the HTML carries
 its data. The tutorial's example, `examples/bakery`, is a Go module of its
 own, so the self-check skips it, and a test pins its lamps so the tutorial's

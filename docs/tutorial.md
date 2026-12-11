@@ -159,10 +159,13 @@ redraws by itself, in the folder you were in, with the same box selected and the
 word `live` in the header says the page is following the code.
 
 The tests are the slow part, so `--serve --metrics` runs them once, at the start. After that the
-lamps change when the coverage report does: run your tests the way you usually do, with coverage,
-or `umlv --metrics` in another terminal. If a scan fails, say because of a typo in the policy, the
-page keeps the last good picture and says what went wrong until the next scan works. Ctrl-C stops
-it. The page is only served to your own machine.
+lamps change when the coverage report does: run `umlv --metrics` in another terminal when you want
+them fresh. Until you do, the report is older than your code, and a lamp can drift a little as you
+edit, because the report counts lines by number. The header shows when each was made.
+
+If a scan fails, say because of a typo in the policy, the page keeps the last good picture and says
+what went wrong until the next scan works. A tab you leave in the background catches up when you
+come back to it. Ctrl-C stops `umlv --serve`. The page is only served to your own machine.
 
 ## Getting around
 

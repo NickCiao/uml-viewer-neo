@@ -32,7 +32,8 @@ const (
 
 // Lang is TypeScript and JavaScript: recognised by tsconfig.json or package.json.
 var Lang = lang.Language{
-	Name: "typescript", Markers: []string{"tsconfig.json", "package.json"}, Scan: Scan,
+	Name: "typescript", Markers: []string{"tsconfig.json", "package.json"},
+	Endings: []string{".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"}, Scan: Scan,
 	Coverage: coverageCommand, Read: readCoverage, FileIDs: true,
 	CoverageHint: "vitest needs @vitest/coverage-v8 installed (npm install -D @vitest/coverage-v8); jest has coverage built in; Node's own test runner needs Node 20.11 or later.",
 }

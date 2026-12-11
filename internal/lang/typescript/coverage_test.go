@@ -1,6 +1,7 @@
 package typescript
 
 import (
+	"context"
 	"io"
 	"os"
 	"path/filepath"
@@ -353,7 +354,7 @@ func TestRunningNodesOwnRunnerCoversTheSameFunctions(t *testing.T) {
 	if want := nodesCommand + " lib/heads.test.js lib/m.test.js lib/shapes.test.js"; strings.Join(c.Args, " ") != want {
 		t.Fatalf("args = %v", c.Args)
 	}
-	if err := metrics.Run(root, c, io.Discard); err != nil {
+	if err := metrics.Run(context.Background(), root, c, io.Discard); err != nil {
 		t.Fatalf("%v: %v", c.Args, err)
 	}
 	report, err := os.ReadFile(c.ReportIn(root))

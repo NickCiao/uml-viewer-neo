@@ -5,11 +5,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -18,6 +20,9 @@ import (
 	"time"
 
 	"uml-viewer-neo/internal/facts"
+	"uml-viewer-neo/internal/lang"
+	"uml-viewer-neo/internal/lang/golang"
+	"uml-viewer-neo/internal/metrics"
 )
 
 // shared is a buffer two goroutines can use: the server writes, the test reads.
@@ -62,35 +67,99 @@ var servingAt = regexp.MustCompile(`umlv: serving (http://127\.0\.0\.1:\d+/), an
 // looking for changes every few milliseconds, and waits until it says where.
 func served(t *testing.T, args ...string) serving {
 	t.Helper()
+	s := begun(t, fixed, args...)
+	s.wait(t)
+	return *s
+}
+
+// begun starts umlv --serve as served does, with a clock of the test's own,
+// and does not wait for it to say anything. stop ends it, and fails the
+// test when that takes more than a moment.
+func begun(t *testing.T, now func() time.Time, args ...string) *serving {
+	t.Helper()
 	old := tick
 	tick = 5 * time.Millisecond
 	o, err := parseArgs(append([]string{"--serve", "--port", "0"}, args...), io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := serving{out: &shared{}, errOut: &shared{}}
+	s := &serving{out: &shared{}, errOut: &shared{}}
 	var mu sync.Mutex
 	var opened []string
 	s.opened = func() []string { mu.Lock(); defer mu.Unlock(); return append([]string{}, opened...) }
 	open := func(p string) error { mu.Lock(); defer mu.Unlock(); opened = append(opened, p); return nil }
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- serve(ctx, o, s.out, s.errOut, open, fixed) }()
+	go func() { done <- serve(ctx, o, s.out, s.errOut, open, now) }()
 	s.stop = func() error {
 		cancel()
 		select {
 		case err := <-done:
 			done <- err
 			return err
-		case <-time.After(20 * time.Second):
+		case <-time.After(5 * time.Second):
 			t.Fatal("serve did not return when its context was done")
 			return nil
 		}
 	}
 	t.Cleanup(func() { s.stop(); tick = old })
+	return s
+}
+
+// wait waits until umlv says where it serves.
+func (s *serving) wait(t *testing.T) {
+	t.Helper()
 	eventually(t, "umlv says where it serves: "+s.errOut.String(), func() bool { return servingAt.MatchString(s.out.String()) })
 	s.url = servingAt.FindStringSubmatch(s.out.String())[1]
-	return s
+}
+
+// gate is a clock a test can shut. A scan asks the time once it has read
+// the code and before it writes the page: while the gate is shut it waits
+// there, and says so on waiting.
+type gate struct {
+	mu      sync.Mutex
+	shut    chan struct{}
+	waiting chan struct{}
+}
+
+func shutGate() *gate {
+	return &gate{shut: make(chan struct{}), waiting: make(chan struct{}, 16)}
+}
+
+func (g *gate) close() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.shut = make(chan struct{})
+}
+
+func (g *gate) open() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.shut != nil {
+		close(g.shut)
+		g.shut = nil
+	}
+}
+
+func (g *gate) now() time.Time {
+	g.mu.Lock()
+	shut := g.shut
+	g.mu.Unlock()
+	if shut != nil {
+		g.waiting <- struct{}{}
+		<-shut
+	}
+	return fixed()
+}
+
+// reached waits for a scan to come to the gate.
+func (g *gate) reached(t *testing.T) {
+	t.Helper()
+	select {
+	case <-g.waiting:
+	case <-time.After(20 * time.Second):
+		t.Fatal("no scan came as far as asking the time")
+	}
 }
 
 func fetch(t *testing.T, url string) string {
@@ -107,17 +176,34 @@ func fetch(t *testing.T, url string) string {
 	return string(body)
 }
 
-var follows = regexp.MustCompile(`<body data-live="(events\?since=[0-9a-f]+)">`)
+var follows = regexp.MustCompile(`<body data-live="events" data-scan="([0-9a-f]+)">`)
 
 // followed opens the events the served page says to follow, as the page
 // would, and returns a function that reads the next one.
 func followed(t *testing.T, s serving) func() (name, data string) {
 	t.Helper()
+	events := listened(t, s)
+	return func() (string, string) {
+		t.Helper()
+		select {
+		case e := <-events:
+			return e[0], e[1]
+		case <-time.After(20 * time.Second):
+			t.Fatalf("no event came; umlv said %s%s", s.out, s.errOut)
+			return "", ""
+		}
+	}
+}
+
+// listened opens the events the served page says to follow, and returns
+// them as they come: the name and the data of each.
+func listened(t *testing.T, s serving) chan [2]string {
+	t.Helper()
 	m := follows.FindStringSubmatch(fetch(t, s.url))
 	if m == nil {
 		t.Fatal("the served page does not say where to hear of the next scan")
 	}
-	res, err := http.Get(s.url + m[1])
+	res, err := http.Get(s.url + "events?since=" + m[1])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,16 +224,7 @@ func followed(t *testing.T, s serving) func() (name, data string) {
 			}
 		}
 	}()
-	return func() (string, string) {
-		t.Helper()
-		select {
-		case e := <-events:
-			return e[0], e[1]
-		case <-time.After(20 * time.Second):
-			t.Fatalf("no event came; umlv said %s%s", s.out, s.errOut)
-			return "", ""
-		}
-	}
+	return events
 }
 
 func modules(t *testing.T, data string) []string {
@@ -319,6 +396,216 @@ func TestServeWatchesTheReportsOfTheLastScanNotOfTheFirst(t *testing.T) {
 	}
 }
 
+func TestServeStoppedDuringItsFirstScanServesAndOpensNothing(t *testing.T) {
+	dir := copyShop(t)
+	g := shutGate()
+	s := begun(t, g.now, dir)
+	g.reached(t)
+	if err := s.stop(); err != nil { // at once, though the scan is not over
+		t.Errorf("serve returned %v when it was stopped, want nil", err)
+	}
+	g.open()
+	time.Sleep(50 * time.Millisecond) // the scan left behind has nothing more to say
+	if out, errOut := s.out.String(), s.errOut.String(); out != "" || errOut != "" || len(s.opened()) != 0 {
+		t.Errorf("stopped during its first scan, umlv said %q and %q and opened %v; want nothing", out, errOut, s.opened())
+	}
+}
+
+func TestServeStoppedDuringALaterScanStopsAtOnce(t *testing.T) {
+	dir := copyShop(t)
+	g := shutGate()
+	g.open()
+	s := begun(t, g.now, "--no-open", dir)
+	s.wait(t)
+	events := listened(t, *s)
+	g.close()
+	t.Cleanup(g.open)
+	files(t, dir, map[string]string{"internal/till/till.go": "package till\n\nfunc Ring() int { return 1 }\n"})
+	g.reached(t)
+	if err := s.stop(); err != nil {
+		t.Errorf("serve returned %v when it was stopped, want nil", err)
+	}
+	select {
+	case e := <-events:
+		t.Errorf("the open page was told of a %s (%s) as umlv was stopped; want nothing: no scan failed", e[0], e[1])
+	case <-time.After(100 * time.Millisecond):
+	}
+	if got := len(readPage(t, dir).Modules); got != 2 {
+		t.Errorf("the page on disk has %d modules, want the 2 of the last scan that was finished", got)
+	}
+}
+
+func TestAScanWritesNothingOnceItIsStopped(t *testing.T) {
+	for _, when := range []string{"before it began", "while it read the code"} {
+		dir := copyShop(t)
+		ctx, cancel := context.WithCancel(context.Background())
+		now := func() time.Time { cancel(); return fixed() } // asked after the code is read, before the page is written
+		if when == "before it began" {
+			cancel()
+		}
+		o, err := parseArgs([]string{"--no-open", dir}, io.Discard)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = scanned(ctx, o, io.Discard, io.Discard, now)
+		if err == nil {
+			t.Errorf("stopped %s: the scan returned no error", when)
+		}
+		for _, name := range []string{"index.html", "data.json", "index.html.new", "data.json.new"} {
+			if _, err := os.Stat(filepath.Join(dir, ".umlv", name)); err == nil {
+				t.Errorf("stopped %s: the scan wrote .umlv/%s", when, name)
+			}
+		}
+		if _, err := os.Stat(filepath.Join(dir, ".umlv/policy.toml")); err == nil && when == "before it began" {
+			t.Errorf("stopped %s: the scan wrote a policy", when)
+		}
+	}
+}
+
+func TestAScanThatFailsAsTheStopComesIsTakenForStopped(t *testing.T) {
+	failed := errors.New("go list failed: signal: interrupt")
+	ctx, cancel := context.WithCancel(context.Background())
+	_, err := until(ctx, func() (result, error) {
+		time.AfterFunc(10*time.Millisecond, cancel) // umlv hears of the Ctrl-C a moment after its tool died of it
+		return result{}, failed
+	})
+	if !errors.Is(err, errStopped) {
+		t.Errorf("a scan that failed 10 ms before the stop: %v, want it taken for stopped", err)
+	}
+	if _, err := until(context.Background(), func() (result, error) { return result{}, failed }); err != failed {
+		t.Errorf("a scan that failed with no stop coming: %v, want its own error", err)
+	}
+	if r, err := until(context.Background(), func() (result, error) { return result{out: "page"}, nil }); err != nil || r.out != "page" {
+		t.Errorf("a scan that worked: %v and %v, want what it made", r.out, err)
+	}
+	// A scan that ends well just as the stop comes is stopped too, whichever is heard of first.
+	for i := 0; i < 50; i++ {
+		ctx, cancel := context.WithCancel(context.Background())
+		_, err := until(ctx, func() (result, error) { cancel(); return result{out: "page"}, nil })
+		if !errors.Is(err, errStopped) {
+			t.Fatalf("a scan that ended as the stop came: %v, want it taken for stopped", err)
+		}
+	}
+}
+
+func TestAScanLeftBehindByTheStopSaysNothingMore(t *testing.T) {
+	dir := copyShop(t)
+	files(t, dir, map[string]string{".umlv/policy.toml": "[coverage]\ncommand = [\"sleep\", \"30\"]\nreport = \".umlv/none.out\"\n"})
+	s := begun(t, fixed, "--metrics", "--no-open", dir)
+	eventually(t, "the tests are run", func() bool { return strings.Contains(s.errOut.String(), "umlv: running sleep 30") })
+	if err := s.stop(); err != nil {
+		t.Errorf("serve returned %v when it was stopped, want nil", err)
+	}
+	time.Sleep(300 * time.Millisecond) // the tests are stopped, and the scan goes on to its end
+	if out, errOut := s.out.String(), s.errOut.String(); out != "" || strings.Count(errOut, "umlv:") != 1 {
+		t.Errorf("after it was stopped umlv said %q and %q; want nothing but that it ran the tests", out, errOut)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".umlv/index.html")); err == nil {
+		t.Error("a scan that was stopped wrote a page")
+	}
+}
+
+func TestTestsThatDieOfTheStopAreNotSpokenOf(t *testing.T) {
+	died := exec.Command("sh", "-c", "kill -INT $$").Run() // of a signal
+	failed := exec.Command("sh", "-c", "exit 3").Run()     // by themselves
+	stopped, cancel := context.WithCancel(context.Background())
+	cancel()
+	for _, c := range []struct {
+		what string
+		ctx  context.Context
+		err  error
+		ran  bool
+		says string
+	}{
+		{"died of a signal as umlv was stopped", stopped, died, false, ""},
+		{"died of a signal with no stop coming", context.Background(), died, true, "umlv: tests exited with code -1; using whatever report they wrote\n"},
+		{"failed as umlv was stopped", stopped, failed, true, "umlv: tests exited with code 3; using whatever report they wrote\n"},
+		{"passed", stopped, nil, true, ""},
+		{"could not be started", context.Background(), errors.New("no such tool"), false, "umlv: no such tool\n"},
+	} {
+		var said bytes.Buffer
+		if ran := ended(c.ctx, c.err, &said); ran != c.ran || said.String() != c.says {
+			t.Errorf("tests that %s: ran %v, said %q; want %v and %q", c.what, ran, said.String(), c.ran, c.says)
+		}
+	}
+
+	// And umlv may hear of the stop a moment after the tests died of it.
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(10*time.Millisecond, cancel)
+	var said bytes.Buffer
+	dies := metrics.Command{Args: []string{"sh", "-c", "kill -INT $$"}, Report: "r.out"}
+	if runTests(ctx, t.TempDir(), lang.Source{Lang: golang.Lang}, true, dies, &said) || strings.Contains(said.String(), "tests exited") {
+		t.Errorf("tests that died of a signal 10 ms before umlv was stopped: said %q; want only that they were run", said.String())
+	}
+}
+
+func TestServeSeesThePolicyEditedDuringItsFirstScan(t *testing.T) {
+	dir := copyShop(t)
+	if code, _, errOut, _ := umlv(t, "--no-open", dir); code != 0 { // a first run, which writes the policy
+		t.Fatal(errOut)
+	}
+	g := shutGate()
+	s := begun(t, g.now, "--no-open", dir)
+	g.reached(t)
+	os.WriteFile(filepath.Join(dir, ".umlv/policy.toml"), []byte("omit = 3\n"), 0o644)
+	g.open()
+	s.wait(t)
+	eventually(t, "a second scan, which reads the policy as edited: "+s.out.String(), func() bool {
+		return strings.Contains(s.errOut.String(), "policy.toml")
+	})
+}
+
+func TestServeTakesThePolicyItsFirstScanWroteAsRead(t *testing.T) {
+	dir := copyShop(t)
+	s := served(t, "--no-open", dir)
+	if _, err := os.Stat(filepath.Join(dir, ".umlv/policy.toml")); err != nil {
+		t.Fatal("the first scan wrote no policy")
+	}
+	time.Sleep(20 * tick)
+	if out := s.out.String(); strings.Count(out, "umlv: 2 modules") != 1 {
+		t.Errorf("umlv scanned again for the policy it wrote itself:\n%s", out)
+	}
+}
+
+func TestOnlyTheFirstScanOfAServeWritesAPolicy(t *testing.T) {
+	dir := copyShop(t)
+	s := served(t, "--no-open", dir)
+	policy := filepath.Join(dir, ".umlv/policy.toml")
+	if err := os.Remove(policy); err != nil { // as when a branch without one is switched to
+		t.Fatal(err)
+	}
+	eventually(t, "a scan after the policy went", func() bool { return strings.Count(s.out.String(), "umlv: 2 modules") == 2 })
+	if _, err := os.Stat(policy); err == nil {
+		t.Error("a later scan wrote a policy that nobody asked for")
+	}
+}
+
+func TestServeScansOnlyForFilesAScanReads(t *testing.T) {
+	dir := copyShop(t)
+	s := served(t, "--no-open", dir)
+	files(t, dir, map[string]string{"logs/dev.log": "GET /orders 200\n", "notes.txt": "to do\n", "internal/shop.db": "x"})
+	time.Sleep(20 * tick)
+	if out := s.out.String(); strings.Count(out, "umlv: 2 modules") != 1 {
+		t.Errorf("umlv scanned again for files no scan reads:\n%s", out)
+	}
+	files(t, dir, map[string]string{"internal/till/till.go": "package till\n"})
+	eventually(t, "a scan for the new package", func() bool { return strings.Contains(s.out.String(), "umlv: 3 modules") })
+}
+
+func TestServeWithMetricsKeepsSayingWhyNothingIsMeasured(t *testing.T) {
+	dir := copyShop(t)
+	files(t, dir, map[string]string{".umlv/policy.toml": "[coverage]\ncommand = [\"true\"]\nreport = \".umlv/none.out\"\n"})
+	s := served(t, "--metrics", "--no-open", dir)
+	files(t, dir, map[string]string{"internal/till/till.go": "package till\n"})
+	eventually(t, "a second scan", func() bool { return strings.Contains(s.out.String(), "umlv: 3 modules") })
+	if out := s.out.String(); strings.Contains(out, "run with --metrics") || strings.Count(out, "see the warning above") != 2 {
+		t.Errorf("umlv --serve --metrics said:\n%s\nwant no advice to pass --metrics, which was passed", out)
+	}
+	if errOut := s.errOut.String(); strings.Count(errOut, "umlv: running true") != 1 {
+		t.Errorf("the tests ran more or less than once:\n%s", errOut)
+	}
+}
+
 func TestARunThatFailsOpensNothing(t *testing.T) {
 	code, _, errOut, opened := umlv(t, t.TempDir())
 	if code != 1 || len(opened) != 0 {
@@ -354,6 +641,7 @@ func TestPortIsAPortAndGoesWithServe(t *testing.T) {
 	dir := t.TempDir()
 	for _, args := range [][]string{
 		{"--port", "9000", dir},
+		{"--port", "8658", dir},
 		{"--serve", "--port", "70000", dir},
 		{"--serve", "--port", "-1", dir},
 		{"--serve", "--port", "http", dir},

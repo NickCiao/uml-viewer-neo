@@ -19,13 +19,15 @@ import (
 // of a repo put together.
 var skipped = map[string]bool{"node_modules": true, "__pycache__": true, "site-packages": true}
 
-// Tree is a mark of the state of the files under root, which changes
-// whenever one of them is added, removed or written. It leaves out the
-// folders nobody edits by hand: those whose names start with a dot, the
-// packages a tool fetched, cargo's target and a Python virtual environment.
-func Tree(root string) string {
+// Tree is a mark of the state of the files under root that a scan reads,
+// which read tells by their names: it changes whenever one of them is
+// added, removed or written. Any other file, a log that is written all day
+// say, changes nothing. It leaves out the folders nobody edits by hand:
+// those whose names start with a dot, the packages a tool fetched, cargo's
+// target and a Python virtual environment.
+func Tree(root string, read func(name string) bool) string {
 	var lines []string
-	walk(root, &lines)
+	walk(root, read, true, &lines)
 	return mark(lines)
 }
 
@@ -56,9 +58,10 @@ func line(file string) string {
 	return fmt.Sprintf("%s %d %d", file, st.Size(), st.ModTime().UnixNano())
 }
 
-// walk adds a line for each file under dir. A folder that cannot be read
-// adds none: what is in it cannot be scanned either.
-func walk(dir string, lines *[]string) {
+// walk adds a line for each file under dir that a scan reads. A folder that
+// cannot be read adds none: what is in it cannot be scanned either. top is
+// whether dir is the repo itself.
+func walk(dir string, read func(name string) bool, top bool, lines *[]string) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return
@@ -67,16 +70,18 @@ func walk(dir string, lines *[]string) {
 	for _, e := range entries {
 		names[e.Name()] = true
 	}
-	if names["pyvenv.cfg"] {
-		return // a Python virtual environment, whatever it is called
+	if names["pyvenv.cfg"] && !top {
+		return // a Python virtual environment, whatever it is called; one made of the repo itself still has the repo's code
 	}
 	for _, e := range entries {
 		path := filepath.Join(dir, e.Name())
 		switch {
-		case !e.IsDir():
+		case e.IsDir():
+			if watched(e.Name(), names) {
+				walk(path, read, false, lines)
+			}
+		case read(e.Name()):
 			*lines = append(*lines, line(path))
-		case watched(e.Name(), names):
-			walk(path, lines)
 		}
 	}
 }
@@ -94,14 +99,21 @@ func watched(name string, beside map[string]bool) bool {
 // is looked at less often.
 const pace = 10
 
+// patience is how many looks in a row may find the files changed again
+// before they are scanned as they are: files that never hold still, such
+// as one a tool writes every moment, do not keep the page waiting for ever.
+const patience = 6
+
 // Watch calls changed each time the stamp is no longer the one scanned and
 // has then held still from one look to the next, so that files saved
-// together are scanned together. It looks every so often, and less often
-// when a look takes long. scanned is the stamp of the files as the last
-// scan saw them. changed runs on Watch's own goroutine: what is saved while
-// it runs is seen at the next look. Watch returns when ctx is done.
+// together are scanned together; when it will not hold still, it calls
+// changed all the same once its patience is at an end. It looks every so
+// often, and less often when a look takes long. scanned is the stamp of
+// the files as the last scan saw them. changed runs on Watch's own
+// goroutine: what is saved while it runs is seen at the next look. Watch
+// returns when ctx is done.
 func Watch(ctx context.Context, every time.Duration, scanned string, stamp func() string, changed func()) {
-	last, wait := scanned, every
+	last, wait, restless := scanned, every, 0
 	for {
 		select {
 		case <-ctx.Done():
@@ -111,9 +123,14 @@ func Watch(ctx context.Context, every time.Duration, scanned string, stamp func(
 		began := time.Now()
 		now := stamp()
 		wait = max(every, pace*time.Since(began))
-		if now != scanned && now == last {
-			scanned = now
+		switch {
+		case now == scanned:
+			restless = 0
+		case now == last || restless == patience:
+			scanned, restless = now, 0
 			changed()
+		default:
+			restless++
 		}
 		last = now
 	}

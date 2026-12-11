@@ -21,8 +21,8 @@ what to scan, your editor, and a custom coverage command.
 `umlv --serve` keeps the page up to date while you work: it serves it at `http://127.0.0.1:8658/`
 (this machine only; `--port` picks another port), scans again whenever a file changes, and the open
 page redraws in place, keeping your folder, selection and zoom. With `--metrics` the tests run once,
-at the start; after that the lamps follow the coverage report whenever your own test runs rewrite
-it. Ctrl-C stops it.
+at the start; after that the lamps follow the coverage report, which `umlv --metrics` in another
+terminal writes again. Ctrl-C stops it.
 
 To keep `.umlv/` out of every repo's `git status`:
 

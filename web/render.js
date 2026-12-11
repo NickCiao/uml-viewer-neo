@@ -215,7 +215,8 @@ function proposalMark(page) {
 const times = (page) => `<span class="label">scanned</span> ${stamp(page.scannedAt)} · <span class="label">coverage</span> ` +
   (page.coverageAt ? stamp(page.coverageAt) : 'none yet');
 
-export function renderHeader(page, view, notice, ui) {
+// notices is what the page has to say above the diagram: one, several or none.
+export function renderHeader(page, view, notices, ui) {
   const [joins, place] = view.types ? ['uses', 'module'] : ['imports', 'folder'];
   return `<nav class="crumbs">${crumbs(page, view)}</nav>` +
     `<div class="legend">${lampCounts(page, view.counts)}<span>→ ${joins}</span>` +
@@ -223,7 +224,7 @@ export function renderHeader(page, view, notice, ui) {
     `<span><b>3+2</b> partners: used by above, uses below; +n outside this ${place}</span>` +
     `<button data-toggle-arrows>arrows ${ui.arrows ? 'on' : 'off'}</button></div>` +
     `<div class="times">${times(page)}${ui.live ? ' · <span class="label">live</span>' : ''}</div>` + diagrams(page) + proposalMark(page) +
-    (notice ? `<p class="notice">${esc(notice)}</p>` : '');
+    [].concat(notices || []).map((notice) => `<p class="notice">${esc(notice)}</p>`).join('');
 }
 
 export function renderCard(page, view, key) {

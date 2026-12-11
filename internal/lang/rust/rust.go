@@ -20,7 +20,7 @@ import (
 
 // Lang is Rust: recognised by Cargo.toml.
 var Lang = lang.Language{
-	Name: "rust", Markers: []string{"Cargo.toml"}, Scan: Scan,
+	Name: "rust", Markers: []string{"Cargo.toml"}, Endings: []string{".rs"}, Scan: Scan,
 	Coverage: coverageCommand, Read: readCoverage, FileIDs: true,
 	CoverageHint: "Rust coverage needs cargo-llvm-cov (cargo install cargo-llvm-cov).",
 }
