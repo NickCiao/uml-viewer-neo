@@ -1,24 +1,39 @@
 #!/bin/sh
 # Re-shoot the tutorial's screenshots from examples/bakery. Run from the repo root.
+# It drives macOS Chrome; elsewhere, name the browser, and what it needs if
+# anything: as root or in a container, Chromium needs --no-sandbox, as in
+#   CHROME=chromium CHROME_FLAGS=--no-sandbox docs/tutorial/shoot.sh
+# The pictures take the machine's own monospaced font, so shoot all of them
+# on one machine.
 set -e
-CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+CHROME=${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}
+command -v "$CHROME" >/dev/null || { echo "shoot.sh: no browser at $CHROME; set CHROME to one" >&2; exit 1; }
 OUT=docs/tutorial
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
-# A copy with no coverage report gives the first, unmeasured view.
-rsync -a --exclude .umlv examples/bakery/ "$TMP/bakery/"
-go run ./cmd/umlv --no-open "$TMP/bakery"
-go run ./cmd/umlv --metrics --no-open examples/bakery >/dev/null
+# Everything is shot from a copy that starts with no policy and no report.
+# What is lying about in examples/bakery/.umlv, a policy edited while
+# following the tutorial say, then changes no picture.
+cp -R examples/bakery "$TMP/bakery"
+rm -rf "$TMP/bakery/.umlv"
+PAGE="file://$TMP/bakery/.umlv/index.html"
 
 # shot NAME URL HEIGHT: a 1200px-wide window at 2x. The page centres the
 # diagram at full size when it fits, so HEIGHT just trims the empty space.
+# The browser says a good deal as it works; that is shown only when it
+# fails, and a picture is replaced only by one that was shot.
 shot() {
-  "$CHROME" --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=2 \
-    --window-size=1200,"$3" --virtual-time-budget=10000 --screenshot="$PWD/$OUT/$1.png" "$2" 2>/dev/null
+  "$CHROME" $CHROME_FLAGS --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=2 \
+    --window-size=1200,"$3" --virtual-time-budget=10000 --screenshot="$TMP/$1.png" "$2" 2>"$TMP/said" &&
+    [ -s "$TMP/$1.png" ] && mv "$TMP/$1.png" "$OUT/$1.png" ||
+    { cat "$TMP/said" >&2; echo "shoot.sh: the browser did not shoot $1.png" >&2; exit 1; }
 }
-PAGE="file://$PWD/examples/bakery/.umlv/index.html"
-shot unmeasured "file://$TMP/bakery/.umlv/index.html" 600
+
+# First with no tests run, then with them.
+go run ./cmd/umlv --no-open "$TMP/bakery"
+shot unmeasured "$PAGE" 600
+go run ./cmd/umlv --metrics --no-open "$TMP/bakery" >/dev/null
 shot measured "$PAGE" 600
 shot orders "$PAGE#f=orders" 340
 shot card "$PAGE#s=report" 600
