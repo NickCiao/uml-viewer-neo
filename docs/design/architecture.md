@@ -552,6 +552,11 @@ turns its report into the same units, each a span of a file with a weight
 and whether it ran. CRAP is computed from units and function positions only,
 so it never needs to know which tool ran.
 
+A report can say the same thing twice: a Go profile lists each block once
+for each test binary, and an lcov report merged from several can name one
+file in more than one record. A block, a line or a function then counts
+once, and it ran if any of them says it ran.
+
 A line is a coarse unit, and Node's report counts one as run unless code
 that never ran covers the whole of it. `const double = (n) => n * 2` is a
 statement that runs when its file is loaded, so its line counts as run

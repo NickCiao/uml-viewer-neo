@@ -13,6 +13,10 @@ import (
 // are named by their path from root, the folder the tests ran in; those
 // outside it, a dependency's sources, are left out.
 //
+// A report can name one file in more than one record: reports merged into
+// one do. A line then counts once, and ran if any record says it ran; and
+// so does a function.
+//
 // Some reports count a line as run unless code that never ran covers the
 // whole of it: Node's do. The line a function is declared on, and the one
 // it closes on, then read as run once the file is loaded. byFunction says
@@ -25,44 +29,68 @@ func ReadLCOV(data []byte, root string, byFunction bool) (Coverage, error) {
 	if err != nil {
 		return Coverage{}, err
 	}
-	r := &lcov{root: resolved(root), byFunction: byFunction, cov: Coverage{Files: map[string]bool{}}}
-	r.endFile()
+	r := &lcov{root: resolved(root), byFunction: byFunction, of: map[string]*covered{}, named: map[string][]int{}, next: map[string]int{}}
 	lines := bufio.NewScanner(bytes.NewReader(data))
 	lines.Buffer(nil, 1<<24)
 	for lines.Scan() {
 		tag, value, _ := strings.Cut(strings.TrimSpace(lines.Text()), ":")
 		r.record(tag, value)
 	}
-	r.endFile()
-	if r.files == 0 {
+	if r.records == 0 {
 		return Coverage{}, errors.New("lcov report: no SF: records in it")
 	}
-	return r.cov, lines.Err()
+	return r.coverage(), lines.Err()
 }
 
-// lcov is a report being read. file is the one its records are now about,
-// "" for one that is left out; lines are that file's, named the lines the
-// functions by each name start on that are still to be told whether they
-// ran, and ran what was told of those that start on each line.
+// lcov is a report being read: what it says of each file, and the files in
+// the order it first names them. now is the file its records are about,
+// nil for one that is left out. named are the lines the functions by each
+// name start on in this record, and next how many by that name it has
+// told of, since two can share a name.
 type lcov struct {
 	root       string
 	byFunction bool
-	cov        Coverage
-	files      int
-	file       string
-	lines      []Unit
+	records    int
+	of         map[string]*covered
+	files      []string
+	now        *covered
 	named      map[string][]int
-	ran        map[int][]bool
+	next       map[string]int
+}
+
+// covered is what the records about one file say of it, taken together.
+type covered struct {
+	lines tally[int]
+	funcs tally[function]
+}
+
+// function is one a record names: the nth by its name, and the line it
+// starts on.
+type function struct {
+	name string
+	nth  int
+	line int
+}
+
+// tally keeps whether each thing ran, in the order they were first named.
+// A thing named again ran if it was ever said to have.
+type tally[K comparable] struct {
+	order []K
+	ran   map[K]bool
+}
+
+func (t *tally[K]) say(k K, ran bool) {
+	if _, known := t.ran[k]; !known {
+		t.order = append(t.order, k)
+	}
+	t.ran[k] = t.ran[k] || ran
 }
 
 func (r *lcov) record(tag, value string) {
 	switch tag {
 	case "SF":
-		r.endFile()
-		r.files++
-		if rel, inside := r.reported(value); inside {
-			r.file, r.cov.Files[rel] = rel, true
-		}
+		r.records++
+		r.now, r.named, r.next = r.about(value), map[string][]int{}, map[string]int{}
 	case "FN":
 		if line, name, ok := numbered(lastName(value)); ok {
 			r.named[name] = append(r.named[name], line)
@@ -70,22 +98,33 @@ func (r *lcov) record(tag, value string) {
 	case "FNDA":
 		r.told(value)
 	case "DA":
-		if u, ok := r.lineUnit(value); ok {
-			r.lines = append(r.lines, u)
-		}
+		r.counted(value)
 	}
 }
 
-// lineUnit reads the "<line>,<times run>" of a DA record. A checksum may
+// about is what the report has said so far of the file a record names,
+// nil for a file that is left out.
+func (r *lcov) about(file string) *covered {
+	rel, inside := r.reported(file)
+	if !inside {
+		return nil
+	}
+	if r.of[rel] == nil {
+		r.of[rel] = &covered{lines: tally[int]{ran: map[int]bool{}}, funcs: tally[function]{ran: map[function]bool{}}}
+		r.files = append(r.files, rel)
+	}
+	return r.of[rel]
+}
+
+// counted reads the "<line>,<times run>" of a DA record. A checksum may
 // follow the count.
-func (r *lcov) lineUnit(value string) (Unit, bool) {
+func (r *lcov) counted(value string) {
 	line, rest, ok := numbered(value)
 	count, _, _ := strings.Cut(rest, ",")
 	runs, err := strconv.ParseFloat(count, 64)
-	if r.file == "" || !ok || err != nil {
-		return Unit{}, false
+	if r.now != nil && ok && err == nil {
+		r.now.lines.say(line, runs > 0)
 	}
-	return Unit{File: r.file, Line: line, Col: NoCol, Weight: 1, Hit: runs > 0}, true
 }
 
 // numbered splits "<number>,<rest>".
@@ -110,29 +149,44 @@ func lastName(value string) string {
 // function by that name not yet told of, since two can share a name.
 func (r *lcov) told(value string) {
 	count, name, _ := strings.Cut(value, ",")
-	waiting := r.named[name]
+	lines, nth := r.named[name], r.next[name]
 	runs, err := strconv.ParseFloat(count, 64)
-	if len(waiting) == 0 || err != nil {
+	if r.now == nil || nth >= len(lines) || err != nil {
 		return
 	}
-	line := waiting[0]
-	r.named[name], r.ran[line] = waiting[1:], append(r.ran[line], runs > 0)
+	r.next[name]++
+	r.now.funcs.say(function{name: name, nth: nth, line: lines[nth]}, runs > 0)
 }
 
-// endFile turns what was read of one file into units.
-func (r *lcov) endFile() {
-	for _, u := range r.lines {
-		ran := r.ran[u.Line]
-		if !r.byFunction || len(ran) == 0 {
-			r.cov.Units = append(r.cov.Units, u)
+// coverage is the whole report, file by file.
+func (r *lcov) coverage() Coverage {
+	cov := Coverage{Files: map[string]bool{}}
+	for _, file := range r.files {
+		cov.Files[file] = true
+		cov.Units = append(cov.Units, r.units(file, r.of[file])...)
+	}
+	return cov
+}
+
+// units turns what was read of one file into units.
+func (r *lcov) units(file string, c *covered) []Unit {
+	starts := map[int][]bool{}
+	for _, f := range c.funcs.order {
+		starts[f.line] = append(starts[f.line], c.funcs.ran[f])
+	}
+	var units []Unit
+	for _, line := range c.lines.order {
+		u := Unit{File: file, Line: line, Col: NoCol, Weight: 1, Hit: c.lines.ran[line]}
+		if !r.byFunction || len(starts[line]) == 0 {
+			units = append(units, u)
 			continue
 		}
-		for _, hit := range ran {
-			u.Hit, u.Call = hit, true
-			r.cov.Units = append(r.cov.Units, u)
+		for _, called := range starts[line] {
+			u.Hit, u.Call = called, true
+			units = append(units, u)
 		}
 	}
-	r.file, r.lines, r.named, r.ran = "", nil, map[string][]int{}, map[int][]bool{}
+	return units
 }
 
 // reported is a file the report names, as a scan names it: by its path
