@@ -13,9 +13,9 @@ import (
 // are named by their path from root, the folder the tests ran in; those
 // outside it, a dependency's sources, are left out.
 //
-// A report can name one file in more than one record: reports merged into
-// one do. A line then counts once, and ran if any record says it ran; and
-// so does a function.
+// A report can name a line more than once, in one record or in two about
+// the same file: reports joined into one do. The line then counts once, and
+// ran if it is ever said to have. So does a function, see function.
 //
 // Some reports count a line as run unless code that never ran covers the
 // whole of it: Node's do. The line a function is declared on, and the one
@@ -29,7 +29,7 @@ func ReadLCOV(data []byte, root string, byFunction bool) (Coverage, error) {
 	if err != nil {
 		return Coverage{}, err
 	}
-	r := &lcov{root: resolved(root), byFunction: byFunction, of: map[string]*covered{}, named: map[string][]int{}, next: map[string]int{}}
+	r := &lcov{root: resolved(root), byFunction: byFunction, of: map[string]*covered{}}
 	lines := bufio.NewScanner(bytes.NewReader(data))
 	lines.Buffer(nil, 1<<24)
 	for lines.Scan() {
@@ -44,9 +44,9 @@ func ReadLCOV(data []byte, root string, byFunction bool) (Coverage, error) {
 
 // lcov is a report being read: what it says of each file, and the files in
 // the order it first names them. now is the file its records are about,
-// nil for one that is left out. named are the lines the functions by each
-// name start on in this record, and next how many by that name it has
-// told of, since two can share a name.
+// nil for one that is left out. named are the functions this record has
+// named and not yet told of, under the names it gives them, and onLine how
+// many alike it has named on one line.
 type lcov struct {
 	root       string
 	byFunction bool
@@ -54,8 +54,8 @@ type lcov struct {
 	of         map[string]*covered
 	files      []string
 	now        *covered
-	named      map[string][]int
-	next       map[string]int
+	named      map[string][]function
+	onLine     map[function]int
 }
 
 // covered is what the records about one file say of it, taken together.
@@ -64,12 +64,15 @@ type covered struct {
 	funcs tally[function]
 }
 
-// function is one a record names: the nth by its name, and the line it
-// starts on.
+// function is one a file's records name, known by its name, the line it
+// starts on and, of those alike on that line, which it is. Where it stands
+// among all a record lists says nothing: two runs of one Node command list
+// a file's functions in different orders, and each lists only those it
+// came to.
 type function struct {
 	name string
-	nth  int
 	line int
+	nth  int
 }
 
 // tally keeps whether each thing ran, in the order they were first named.
@@ -80,6 +83,9 @@ type tally[K comparable] struct {
 }
 
 func (t *tally[K]) say(k K, ran bool) {
+	if t.ran == nil {
+		t.ran = map[K]bool{}
+	}
 	if _, known := t.ran[k]; !known {
 		t.order = append(t.order, k)
 	}
@@ -87,18 +93,20 @@ func (t *tally[K]) say(k K, ran bool) {
 }
 
 func (r *lcov) record(tag, value string) {
-	switch tag {
-	case "SF":
+	switch {
+	case tag == "SF":
 		r.records++
-		r.now, r.named, r.next = r.about(value), map[string][]int{}, map[string]int{}
-	case "FN":
-		if line, name, ok := numbered(lastName(value)); ok {
-			r.named[name] = append(r.named[name], line)
-		}
-	case "FNDA":
-		r.told(value)
-	case "DA":
+		r.now, r.named, r.onLine = r.about(value), map[string][]function{}, map[function]int{}
+	case r.now == nil:
+		// about a file that is left out, or about none
+	case tag == "DA":
 		r.counted(value)
+	case !r.byFunction:
+		// read by line, a report is not asked about its functions
+	case tag == "FN":
+		r.names(value)
+	case tag == "FNDA":
+		r.told(value)
 	}
 }
 
@@ -110,7 +118,7 @@ func (r *lcov) about(file string) *covered {
 		return nil
 	}
 	if r.of[rel] == nil {
-		r.of[rel] = &covered{lines: tally[int]{ran: map[int]bool{}}, funcs: tally[function]{ran: map[function]bool{}}}
+		r.of[rel] = &covered{}
 		r.files = append(r.files, rel)
 	}
 	return r.of[rel]
@@ -122,9 +130,30 @@ func (r *lcov) counted(value string) {
 	line, rest, ok := numbered(value)
 	count, _, _ := strings.Cut(rest, ",")
 	runs, err := strconv.ParseFloat(count, 64)
-	if r.now != nil && ok && err == nil {
+	if ok && err == nil {
 		r.now.lines.say(line, runs > 0)
 	}
+}
+
+// names reads an FN record, "<line>,<name>".
+func (r *lcov) names(value string) {
+	line, name, ok := numbered(lastName(value))
+	if !ok {
+		return
+	}
+	like := function{name: ownName(name), line: line}
+	r.named[name] = append(r.named[name], function{name: like.name, line: line, nth: r.onLine[like]})
+	r.onLine[like]++
+}
+
+// ownName is the name a report gives a function, or none where the report
+// made one up: Node calls a function without a name "anonymous_" and its
+// number in that run's list, which is another number in the next run.
+func ownName(name string) string {
+	if n, made := strings.CutPrefix(name, "anonymous_"); made && n != "" && strings.Trim(n, "0123456789") == "" {
+		return ""
+	}
+	return name
 }
 
 // numbered splits "<number>,<rest>".
@@ -146,16 +175,17 @@ func lastName(value string) string {
 }
 
 // told reads an FNDA record, "<times run>,<name>": it is about the first
-// function by that name not yet told of, since two can share a name.
+// function the record named so that is not yet told of, since two can
+// share a name.
 func (r *lcov) told(value string) {
 	count, name, _ := strings.Cut(value, ",")
-	lines, nth := r.named[name], r.next[name]
+	waiting := r.named[name]
 	runs, err := strconv.ParseFloat(count, 64)
-	if r.now == nil || nth >= len(lines) || err != nil {
+	if len(waiting) == 0 || err != nil {
 		return
 	}
-	r.next[name]++
-	r.now.funcs.say(function{name: name, nth: nth, line: lines[nth]}, runs > 0)
+	r.named[name] = waiting[1:]
+	r.now.funcs.say(waiting[0], runs > 0)
 }
 
 // coverage is the whole report, file by file.
@@ -177,7 +207,7 @@ func (r *lcov) units(file string, c *covered) []Unit {
 	var units []Unit
 	for _, line := range c.lines.order {
 		u := Unit{File: file, Line: line, Col: NoCol, Weight: 1, Hit: c.lines.ran[line]}
-		if !r.byFunction || len(starts[line]) == 0 {
+		if len(starts[line]) == 0 {
 			units = append(units, u)
 			continue
 		}
