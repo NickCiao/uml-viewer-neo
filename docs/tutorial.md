@@ -17,6 +17,9 @@ Boxes that are folders have names that end in `/ ›`, like `orders/ ›`, is a 
 just placeholders for everything inside of it so that the page doesn't immediately overwhelm you
 with a wall of boxes. You can double-click the box to navigate into the folder.
 
+A `›` with no `/` before it, as on `report ›`, marks a module that opens too. The Arrows section
+below says what is inside.
+
 The "lamps" in this diagram are dark; this just means that umlv hasn't run any tests yet (more on 
 this later in the Lamps section).
 
@@ -114,9 +117,11 @@ Click `report` and a card opens on the right:
 The card starts with the module's grade and the number behind it (μ + σ is the average plus the
 spread). Below that it lists each function with its score (`crap`), its complexity (`cc`, roughly
 the number of paths) and how much of it the tests run (`cov`). A `+` before a name means other
-modules can call it; a `−` means only its own module can. The card shows why `report` is
-red: `Daily` has 16 paths and no test touches it. The path under the name and each function name
-open the code in VS Code, or in whichever editor you set in `.umlv/policy.toml`.
+modules can call it, as with both of `report`'s functions; a `−` means only its own module can.
+The card shows why `report` is red: `Daily` has 16 paths and no test touches it. The path under
+the name and each function name open the code in VS Code, or in whichever editor you set in
+`.umlv/policy.toml`. Under the table, `1 type` and its Open button lead to the package's types,
+as the `›` on the box does.
 
 ## The dependency rule
 
@@ -173,7 +178,8 @@ come back to it. Ctrl-C stops `umlv --serve`. The page is only served to your ow
 - Double-click a folder, or select it and press Enter, to go inside.
 - Escape clears the selection. With nothing selected, it takes you up a folder. The names at the
   top left (`bakery orders/`) take you back up too.
-- Scroll to zoom, drag to pan, and press 0 to fit the diagram back on screen.
+- Scroll or drag to pan. To zoom, pinch, or hold Ctrl or ⌘ while you scroll. Press 0 to fit the
+  diagram back on screen.
 - The `arrows on` button hides the arrows when a view gets busy.
 - The address bar keeps the folder you're in and the box you've selected, so you can bookmark a
   view or send it to someone.

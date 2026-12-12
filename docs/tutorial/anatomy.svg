@@ -5,7 +5,7 @@
   <g opacity="0.55">
     <rect x="262" y="24" width="136" height="40" fill="#2E2924" stroke="#534C43"/>
     <circle cx="284" cy="44" r="6" fill="#E0A030"/>
-    <text x="298" y="49" font-size="15" fill="#E8DCC4">checkout</text>
+    <text x="298" y="49" font-size="15" fill="#E8DCC4">checkout ›</text>
   </g>
   <line x1="330" y1="64" x2="330" y2="132" stroke="#8A8070" stroke-width="1.5"/>
   <polygon points="325,132 335,132 330,140" fill="#8A8070"/>
@@ -13,7 +13,7 @@
   <!-- cart -->
   <rect x="268" y="140" width="124" height="40" fill="#2E2924" stroke="#534C43"/>
   <circle cx="290" cy="160" r="6" fill="#3B8A4E"/>
-  <text x="306" y="165" font-size="15" fill="#E8DCC4">cart</text>
+  <text x="306" y="165" font-size="15" fill="#E8DCC4">cart ›</text>
   <text x="392" y="130" font-size="13" fill="#A89E8C" text-anchor="end">1+2</text>
   <text x="392" y="200" font-size="13" fill="#A89E8C" text-anchor="end">+2</text>
 
