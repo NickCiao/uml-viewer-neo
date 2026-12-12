@@ -148,3 +148,94 @@ func TestReadLCOVByFunctionCountsALineWhereFunctionsStartOnceForEach(t *testing.
 		}
 	}
 }
+
+func TestReadLCOVCountsALineOnceWhenTwoRecordsNameItsFile(t *testing.T) {
+	root := t.TempDir()
+	twice := strings.Join([]string{
+		"SF:src/lib.rs",
+		"DA:3,1", "DA:4,0", "DA:5,0",
+		"end_of_record",
+		"SF:src/money.rs", // another file between the two
+		"DA:1,0",
+		"end_of_record",
+		"SF:/elsewhere/dep.rs", // and one that is left out
+		"DA:4,9",
+		"end_of_record",
+		"SF:" + filepath.Join(root, "src", "lib.rs"), // the same file, named from the top
+		"DA:3,0", "DA:4,2", "DA:5,0", "DA:6,1", // 3 ran in the first, 4 in this one, 5 in neither, 6 is new
+		"DA:6,0", // and a line a record names twice is one line too
+		"end_of_record",
+	}, "\n")
+	once := strings.Join([]string{
+		"SF:src/lib.rs",
+		"DA:3,1", "DA:4,2", "DA:5,0", "DA:6,1",
+		"end_of_record",
+		"SF:src/money.rs",
+		"DA:1,0",
+	}, "\n")
+	got, err := ReadLCOV([]byte(twice), root, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := ReadLCOV([]byte(once), root, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("two records\n got %+v\nwant %+v", got, want)
+	}
+	lib := func(line int, hit bool) Unit { return lineUnit("src/lib.rs", line, hit) }
+	if units := []Unit{lib(3, true), lib(4, true), lib(5, false), lib(6, true), lineUnit("src/money.rs", 1, false)}; !reflect.DeepEqual(got.Units, units) {
+		t.Fatalf("units = %+v", got.Units)
+	}
+	f := facts.Function{Name: "open", File: "src/lib.rs", Start: 2, End: 6, CC: 1}
+	if c := FunctionCoverage(f, got.Units); c != 0.75 {
+		t.Fatalf("coverage = %v", c)
+	}
+}
+
+func TestReadLCOVByFunctionCountsAFunctionOnceWhenTwoRecordsNameItsFile(t *testing.T) {
+	twice := strings.Join([]string{
+		"SF:lib/m.js",
+		"FN:1,first", "FN:5,second", "FN:9,hit", "FN:9,miss", "FN:12,a", "FN:14,a", "FN:16,x", "FN:16,x", "FN:20,gone",
+		"FNDA:1,first", "FNDA:0,second", "FNDA:1,hit", "FNDA:0,miss", "FNDA:0,a", "FNDA:0,a", "FNDA:1,x", "FNDA:0,x", "FNDA:0,gone",
+		"DA:1,1", "DA:2,1", "DA:5,1", "DA:6,0", "DA:9,1", "DA:12,1", "DA:14,1", "DA:16,1",
+		"end_of_record",
+		"SF:lib/other.js", // a file between the two, whose first starts on another line
+		"FN:3,first",
+		"FNDA:0,first",
+		"DA:3,1",
+		"end_of_record",
+		"SF:/elsewhere/dep.js", // and one that is left out, functions and all
+		"FN:1,first",
+		"FNDA:1,first",
+		"DA:1,1",
+		"end_of_record",
+		"SF:lib/m.js",
+		"FN:1,first", "FN:5,second", "FN:9,hit", "FN:9,miss", "FN:12,a", "FN:14,a", "FN:16,x", "FN:16,x", "FN:30,new",
+		// the two on line 9 are told of the other way round, and only the second a ran
+		"FNDA:0,first", "FNDA:2,second", "FNDA:0,miss", "FNDA:5,hit", "FNDA:0,a", "FNDA:3,a", "FNDA:0,x", "FNDA:0,x", "FNDA:1,new",
+		"DA:1,1", "DA:2,0", "DA:5,1", "DA:6,3", "DA:9,1", "DA:12,1", "DA:14,1", "DA:16,1", "DA:30,1",
+	}, "\n")
+	cov, err := ReadLCOV([]byte(twice), t.TempDir(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := func(line int, hit bool) Unit { return lineUnit("lib/m.js", line, hit) }
+	call := func(line int, hit bool) Unit { return callUnit("lib/m.js", line, hit) }
+	want := []Unit{
+		call(1, true), m(2, true), // called in the first record only
+		call(5, true), m(6, true), // and in the second only
+		call(9, true), call(9, false), // each of two on a line is told apart by its name
+		call(12, false), call(14, true), // and each of two by a name by which of them it is,
+		call(16, true), call(16, false), // on one line too
+		call(30, true), // a function only the second record knows; one on a line no record counts adds nothing
+		callUnit("lib/other.js", 3, false),
+	}
+	if !reflect.DeepEqual(cov.Units, want) {
+		t.Fatalf("units\n got %+v\nwant %+v", cov.Units, want)
+	}
+	if want := map[string]bool{"lib/m.js": true, "lib/other.js": true}; !reflect.DeepEqual(cov.Files, want) {
+		t.Fatalf("files = %v", cov.Files)
+	}
+}
