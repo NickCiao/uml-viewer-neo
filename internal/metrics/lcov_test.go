@@ -163,12 +163,12 @@ func TestReadLCOVCountsALineOnceWhenTwoRecordsNameItsFile(t *testing.T) {
 		"end_of_record",
 		"SF:" + filepath.Join(root, "src", "lib.rs"), // the same file, named from the top
 		"DA:3,0", "DA:4,2", "DA:5,0", "DA:6,1", // 3 ran in the first, 4 in this one, 5 in neither, 6 is new
-		"DA:6,0", // and a line a record names twice is one line too
+		"DA:6,0", "DA:7,0", "DA:7,1", // and a line a record names twice is one line too, run if either says so
 		"end_of_record",
 	}, "\n")
 	once := strings.Join([]string{
 		"SF:src/lib.rs",
-		"DA:3,1", "DA:4,2", "DA:5,0", "DA:6,1",
+		"DA:3,1", "DA:4,2", "DA:5,0", "DA:6,1", "DA:7,1",
 		"end_of_record",
 		"SF:src/money.rs",
 		"DA:1,0",
@@ -185,7 +185,7 @@ func TestReadLCOVCountsALineOnceWhenTwoRecordsNameItsFile(t *testing.T) {
 		t.Fatalf("two records\n got %+v\nwant %+v", got, want)
 	}
 	lib := func(line int, hit bool) Unit { return lineUnit("src/lib.rs", line, hit) }
-	if units := []Unit{lib(3, true), lib(4, true), lib(5, false), lib(6, true), lineUnit("src/money.rs", 1, false)}; !reflect.DeepEqual(got.Units, units) {
+	if units := []Unit{lib(3, true), lib(4, true), lib(5, false), lib(6, true), lib(7, true), lineUnit("src/money.rs", 1, false)}; !reflect.DeepEqual(got.Units, units) {
 		t.Fatalf("units = %+v", got.Units)
 	}
 	f := facts.Function{Name: "open", File: "src/lib.rs", Start: 2, End: 6, CC: 1}
@@ -237,5 +237,122 @@ func TestReadLCOVByFunctionCountsAFunctionOnceWhenTwoRecordsNameItsFile(t *testi
 	}
 	if want := map[string]bool{"lib/m.js": true, "lib/other.js": true}; !reflect.DeepEqual(cov.Files, want) {
 		t.Fatalf("files = %v", cov.Files)
+	}
+}
+
+// records is a report as a tool wrote it, set down here on one line.
+func records(written ...string) []byte {
+	return []byte(strings.ReplaceAll(strings.Join(written, " "), " ", "\n"))
+}
+
+func TestReadLCOVByFunctionKnowsAFunctionWhereverARecordListsIt(t *testing.T) {
+	// What Node 22 wrote of lib/m.js, where a and b each hold a "const cb = () => …"
+	// and only b's is called. Two runs of one command, over the tests of both, list
+	// the functions in different orders; a run of b's test alone never comes to a's cb.
+	const lines = "DA:1,1 DA:2,1 DA:3,1 DA:4,1 DA:5,1 DA:6,1 DA:7,1 DA:8,1 DA:9,2 LH:9 LF:9 end_of_record"
+	const branches = "BRDA:1,0,0,2 BRDA:1,1,0,1 BRDA:5,2,0,1 BRDA:6,3,0,1 BRF:4 BRH:4"
+	run := "TN: SF:lib/m.js FN:1,a FN:2,cb FN:5,b FN:6,cb FNDA:1,a FNDA:0,cb FNDA:1,b FNDA:1,cb FNF:4 FNH:3 " + branches + " " + lines
+	again := "TN: SF:lib/m.js FN:1,a FN:5,b FN:6,cb FN:2,cb FNDA:1,a FNDA:1,b FNDA:1,cb FNDA:0,cb FNF:4 FNH:3 " + branches + " " + lines
+	onlyB := "TN: SF:lib/m.js FN:1,a FN:5,b FN:6,cb FNDA:0,a FNDA:1,b FNDA:1,cb FNF:3 FNH:2 BRDA:1,0,0,1 BRDA:5,1,0,1 BRDA:6,2,0,1 BRF:3 BRH:3 " +
+		"DA:1,0 DA:2,0 DA:3,0 DA:4,0 DA:5,1 DA:6,1 DA:7,1 DA:8,1 DA:9,1 LH:5 LF:9 end_of_record"
+
+	m := func(line int, hit bool) Unit { return lineUnit("lib/m.js", line, hit) }
+	call := func(line int, hit bool) Unit { return callUnit("lib/m.js", line, hit) }
+	want := []Unit{call(1, true), call(2, false), m(3, true), m(4, true), call(5, true), call(6, true), m(7, true), m(8, true), m(9, true)}
+	for name, report := range map[string][]byte{
+		"one run":                 records(run),
+		"two runs":                records(run, again),
+		"two runs, the other way": records(again, run),
+		"a run that lists fewer":  records(run, onlyB),
+		"the fewer first":         records(onlyB, run),
+	} {
+		cov, err := ReadLCOV(report, t.TempDir(), true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(cov.Units, want) {
+			t.Errorf("%s: units\n got %+v\nwant %+v", name, cov.Units, want)
+		}
+	}
+}
+
+func TestReadLCOVByFunctionTakesNoNameFromTheNumberNodeGivesAFunctionWithoutOne(t *testing.T) {
+	// What Node 22 wrote of lib/n.js in two runs:
+	//
+	//	function early() { return () => 0; }
+	//	function table() {
+	//	  return [(n) => n + 1, (n) => n - 1];
+	//	}
+	//
+	// One test calls early and the first in the table, the other the second. A
+	// function without a name is called by its number in the run's list, so the
+	// two in the table are 3 and 4 in one run and 2 and 3 in the other.
+	a := "TN: SF:lib/n.js FN:1,early FN:1,anonymous_1 FN:2,table FN:3,anonymous_3 FN:3,anonymous_4 " +
+		"FNDA:1,early FNDA:0,anonymous_1 FNDA:1,table FNDA:1,anonymous_3 FNDA:0,anonymous_4 FNF:5 FNH:3 " +
+		"BRDA:1,0,0,1 BRDA:1,1,0,1 BRDA:2,2,0,1 BRDA:3,3,0,1 BRF:4 BRH:4 DA:1,1 DA:2,1 DA:3,1 DA:4,1 DA:5,1 LH:5 LF:5 end_of_record"
+	b := "TN: SF:lib/n.js FN:1,early FN:2,table FN:3,anonymous_2 FN:3,anonymous_3 " +
+		"FNDA:0,early FNDA:1,table FNDA:0,anonymous_2 FNDA:1,anonymous_3 FNF:4 FNH:2 " +
+		"BRDA:1,0,0,1 BRDA:2,1,0,1 BRDA:3,2,0,1 BRF:3 BRH:3 DA:1,0 DA:2,1 DA:3,1 DA:4,1 DA:5,1 LH:4 LF:5 end_of_record"
+	cov, err := ReadLCOV(records(a, b), t.TempDir(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := func(line int, hit bool) Unit { return lineUnit("lib/n.js", line, hit) }
+	call := func(line int, hit bool) Unit { return callUnit("lib/n.js", line, hit) }
+	// early ran and the one inside it never did; each in the table ran in one of the runs
+	if want := []Unit{call(1, true), call(1, false), call(2, true), call(3, true), call(3, true), n(4, true), n(5, true)}; !reflect.DeepEqual(cov.Units, want) {
+		t.Fatalf("units\n got %+v\nwant %+v", cov.Units, want)
+	}
+	if got := FunctionCoverage(facts.Function{Name: "table", File: "lib/n.js", Start: 2, End: 4}, cov.Units); got != 1 {
+		t.Errorf("table: coverage = %v", got)
+	}
+
+	// only "anonymous_" and a number is a name Node made up: any other is the function's own
+	var named []string
+	for _, name := range []string{"anonymous_7", "anonymous_", "anonymous_x", "anonymous_1a", "anonymous", "404", "anonymous_12"} {
+		named = append(named, "SF:lib/n.js FN:1,"+name+" FNDA:0,"+name+" DA:1,1 end_of_record")
+	}
+	cov, err = ReadLCOV(records(named...), t.TempDir(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []Unit{call(1, false), call(1, false), call(1, false), call(1, false), call(1, false), call(1, false)}; !reflect.DeepEqual(cov.Units, want) {
+		t.Fatalf("names: units = %+v", cov.Units)
+	}
+}
+
+func TestReadLCOVByFunctionTellsARecordOnlyOfItsOwnFunctions(t *testing.T) {
+	// a function one record names and never tells of is not the one the next tells of
+	report := records("SF:a.js FN:3,x DA:3,1 end_of_record", "SF:b.js FN:7,x FNDA:1,x DA:3,1 DA:7,1 end_of_record")
+	cov, err := ReadLCOV(report, t.TempDir(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []Unit{lineUnit("a.js", 3, true), lineUnit("b.js", 3, true), callUnit("b.js", 7, true)}; !reflect.DeepEqual(cov.Units, want) {
+		t.Fatalf("units\n got %+v\nwant %+v", cov.Units, want)
+	}
+	// and a count that is no number tells of none: the next count is the function's
+	cov, err = ReadLCOV(records("SF:a.js FN:3,x FNDA:-,x FNDA:2,x DA:3,1 end_of_record"), t.TempDir(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []Unit{callUnit("a.js", 3, true)}; !reflect.DeepEqual(cov.Units, want) {
+		t.Fatalf("no number: units = %+v", cov.Units)
+	}
+}
+
+func TestReadLCOVKeepsTheOrderAReportNamesThingsIn(t *testing.T) {
+	report := records(
+		"SF:z.js FN:9,later FN:9,first FNDA:1,later FNDA:0,first DA:9,1 DA:2,0 end_of_record",
+		"SF:a.js DA:1,1 end_of_record",
+		"SF:z.js FN:9,first FN:9,later FNDA:0,first FNDA:0,later DA:5,1 DA:2,0 end_of_record",
+	)
+	cov, err := ReadLCOV(report, t.TempDir(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Unit{callUnit("z.js", 9, true), callUnit("z.js", 9, false), lineUnit("z.js", 2, false), lineUnit("z.js", 5, true), lineUnit("a.js", 1, true)}
+	if !reflect.DeepEqual(cov.Units, want) {
+		t.Fatalf("units\n got %+v\nwant %+v", cov.Units, want)
 	}
 }

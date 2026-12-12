@@ -553,9 +553,16 @@ and whether it ran. CRAP is computed from units and function positions only,
 so it never needs to know which tool ran.
 
 A report can say the same thing twice: a Go profile lists each block once
-for each test binary, and an lcov report merged from several can name one
-file in more than one record. A block, a line or a function then counts
-once, and it ran if any of them says it ran.
+for each test binary, and an lcov report joined from several can name one
+file in more than one record. A block or a line then counts once, and it
+ran if any of them says it ran. So does a function, which an lcov report
+knows only by its name and the line it starts on. Where it stands in a
+record's list says nothing: two runs of one Node command list a file's
+functions in different orders, each lists only those it came to, and one
+without a name is called by its number in that run's list. Two of one name
+on one line, or two there without a name, are told apart by their order on
+the line, so when a run lists only one of the two, what ran of it can be
+counted for the other.
 
 A line is a coarse unit, and Node's report counts one as run unless code
 that never ran covers the whole of it. `const double = (n) => n * 2` is a
