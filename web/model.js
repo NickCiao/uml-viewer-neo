@@ -2,7 +2,8 @@
 // folder hotspots and box sizes out. A module that declares types has a view
 // of its own below it, of the same shape. A proposal is the same page with
 // its modules in other folders. No DOM and no layout here. Grades, folders'
-// and types' included, come from the page data.
+// and types' included, come from the page data. How a view is written as a
+// URL fragment, and read from one, is here too, for render.js to make links.
 
 // Box geometry in pixels, shared with render.js. Text is monospaced, so a
 // box's width follows from its character count.

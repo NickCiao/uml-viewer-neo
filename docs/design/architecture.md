@@ -139,7 +139,7 @@ small, so the layout stays compact and does not move when arrows are hidden.
 | Hover an arrow | Name the box it comes from and the box it points to; an arrow to or from a folder also lists the module imports it stands for, up to ten: those that break the dependency rule first, marked ✗, then those that inherit or implement |
 | Arrows switch | Hide every arrow except the selected box's, so a crowded folder becomes a focus mode |
 | Click a name after "grouped" | Open that diagram at its top level: the code as built, or a proposal |
-| Tab | Move through the breadcrumb, the arrows switch and the names after "grouped", then the card's links and buttons. The one that has the keyboard is outlined in cream, and has it still when the page is drawn again, so Tab goes on from there |
+| Tab | Move through the breadcrumb, the arrows switch and the names after "grouped", then the card's links and buttons. The one the keyboard is on is outlined in cream, and the keyboard stays on it when the page is drawn again, so Tab goes on from there. When the new page has no such link, as after going up from the last folder of the breadcrumb, Tab starts again from the top. A link or button the mouse was pressed on is not kept this way |
 | Enter on a link or a button | Follow it or press it. The selected box is not opened as well |
 | Ctrl, ⌘ or Shift with a click on the breadcrumb or a name after "grouped" | The browser opens that view in a new tab or window |
 | Wheel, drag | Pan |
@@ -724,7 +724,7 @@ looks like a warning.
 | Panel | `#2E2924` | Box, card and header fill | |
 | Rule | `#534C43` | Box borders, table rules, the unlit lamp's ring | 2.1:1 on Charcoal |
 | Arrow | `#8A8070` | Arrows and their heads | 4.5:1 on Charcoal |
-| Cream | `#E8DCC4` | Names and body text, the selection border, highlighted arrows | 12.8:1 on Charcoal |
+| Cream | `#E8DCC4` | Names and body text, the selection border, highlighted arrows, the outline of the link or button the keyboard is on | 12.8:1 on Charcoal |
 | Cream dim | `#A89E8C` | Paths, badges, hints, second lines | 5.4:1 on Panel |
 | Brass | `#C9A86A` | Header labels, headings, breadcrumb, the worst row | 6.4:1 on Panel |
 | Lamp green | `#3B8A4E` | Low risk | 3.4:1 on Panel |
@@ -765,10 +765,10 @@ The page's code follows the same one-way rule:
 
 | File | Job | Depends on |
 |---|---|---|
-| `model.js` | Page data and a folder in; boxes, merged arrows, badge counts, folder hotspots and box sizes out | nothing |
+| `model.js` | Page data and a folder in; boxes, merged arrows, badge counts, folder hotspots and box sizes out. Also how a view is written as a URL fragment and read from one | nothing |
 | `layout.js` | Boxes and arrows in; positions and arrow routes out, via ELK.js (asynchronous) | ELK.js |
 | `render.js` | Positions in; SVG for the diagram and HTML for the header and card out | `model.js` |
-| `app.js` | Events, state and the URL fragment; calls the others | all of the above |
+| `app.js` | Events and state, kept in the URL fragment; calls the others | all of the above |
 
 ## Errors
 

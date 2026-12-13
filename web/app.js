@@ -127,17 +127,25 @@ async function draw(app, keep = false) {
 const controls = (app) => [app.header, app.card].flatMap((part) => [...part.querySelectorAll('a, button')]);
 // What tells one of them from the rest: what it is for, or where it leads.
 const mark = (el) => JSON.stringify(Object.keys(el.dataset).length ? { ...el.dataset } : el.getAttribute('href'));
+// Those with one mark, in their order: two functions on one line of a file
+// have one address.
+const marked = (app, held) => controls(app).filter((el) => mark(el) === held);
 
-// A paint writes the header and the card anew, and the link or button that
-// had the keyboard goes with the old ones. This notes which it was, and
+// A paint writes the header and the card anew, and the link or button the
+// keyboard was on goes with the old ones. This notes which it was, and
 // returns what gives the keyboard to the one that took its place, so that
-// Tab goes on from there and not from the top of the page.
+// Tab goes on from there and not from the top of the page. One that only a
+// click of the mouse left the focus on is let go: nobody is typing there,
+// and Enter would press it again.
 function keyboard(app) {
-  const had = controls(app).find((el) => el === app.doc.activeElement);
-  const held = had && mark(had);
+  const had = controls(app).find((el) => el.matches(':focus-visible'));
+  if (!had) return () => {};
+  const held = mark(had);
+  const nth = marked(app, held).indexOf(had);
   return () => {
-    const again = held && controls(app).find((el) => mark(el) === held);
-    if (again) again.focus();
+    const again = marked(app, held)[nth];
+    // without scrolling to it: the card stays where the person scrolled it
+    if (again) again.focus({ preventScroll: true });
   };
 }
 
@@ -194,7 +202,8 @@ function openDiagram(app, id) {
 }
 
 // A click with one of these held asks the browser for a new tab or window.
-const elsewhere = (e) => e.ctrlKey || e.metaKey || e.shiftKey || e.altKey;
+// Alt is not one: with it a browser saves the link's page to a file.
+const elsewhere = (e) => e.ctrlKey || e.metaKey || e.shiftKey;
 
 // The header's links are links, so that Tab reaches them and Enter follows
 // them. A plain click, or Enter, is followed here: the page stays, and its
@@ -227,7 +236,7 @@ function onEscapeKey(app) {
 // button, and does not open the selected box as well.
 function onKey(app, e) {
   if (e.key === 'Escape') onEscapeKey(app);
-  else if (e.key === 'Enter' && !e.target.closest('a, button')) openSelected(app);
+  else if (e.key === 'Enter' && !e.target.closest?.('a, button')) openSelected(app);
   else if (e.key === '0' && svgOf(app)) {
     app.zoomed = null;
     paint(app);
