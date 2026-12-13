@@ -1,6 +1,6 @@
 // render.js: positions in; SVG for the diagram and HTML for the header and
 // card out, as strings. No DOM here, so all of it runs under node --test.
-import { GEOMETRY as G, own, plural, viewAt } from './model.js';
+import { GEOMETRY as G, own, plural, viewAt, formatHash } from './model.js';
 
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESCAPES[c]);
@@ -172,12 +172,23 @@ function stamp(iso) {
 // The trail of folders down to the view. Below a module the trail ends at
 // its types. The module's own place is a folder to go back to only when it
 // has modules under it.
-function crumbs(page, view) {
+function crumbs(page, view, ui) {
+  const diagram = page.proposal ? page.proposal.id : null;
   const folders = view.types && !view.alsoFolder ? view.folder.slice(0, -1) : view.folder;
-  const trail = folders.map((seg, i) => `<a data-folder="${esc(view.folder.slice(0, i + 1).join('/'))}">${esc(seg)}/</a>`);
-  const here = view.types ? [`<span class="here">${esc(view.name)} types</span>`] : [];
-  return [`<a data-folder="">${esc(page.repo)}</a>`, ...trail, ...here].join(' ');
+  const places = [[[], page.repo], ...folders.map((seg, i) => [view.folder.slice(0, i + 1), `${seg}/`])];
+  const trail = places.map(([folder, name], i) => `<a href="${address(ui, diagram, folder)}" data-folder="${esc(folder.join('/'))}"` +
+    `${!view.types && i === places.length - 1 ? HERE : ''}>${esc(name)}</a>`);
+  const here = view.types ? [`<span class="here"${HERE}>${esc(view.name)} types</span>`] : [];
+  return [...trail, ...here].join(' ');
 }
+
+// Marks the link, of a list of them, that leads to where the page is.
+const HERE = ' aria-current="page"';
+
+// Where a link of the header leads, as an address: a folder of a diagram,
+// with nothing selected. That makes it a link to the keyboard, and to a
+// reader who asks for it in a new tab.
+const address = (ui, proposal, folder) => esc(formatHash({ ...ui, proposal, folder, types: false, selected: null }) || '#');
 
 const GRADES = [['red', 'high'], ['amber', 'medium'], ['green', 'low'], ['unlit', 'not measured']];
 function lampCounts(page, counts) {
@@ -193,12 +204,12 @@ function ruleCount(view) {
 
 // The page's diagrams to choose from, when its policy proposes other ways to
 // group the folders: the code as built, then each proposal by name.
-function diagrams(page) {
+function diagrams(page, ui) {
   const all = page.proposals || [];
   if (all.length === 0) return '';
   const shown = page.proposal ? page.proposal.id : '';
-  const link = (id, name) => `<a data-proposal="${esc(id)}"${id === shown ? ' class="here"' : ''}>${esc(name)}</a>`;
-  return `<nav class="diagrams"><span class="label">grouped</span> ${[link('', 'as built'), ...all.map((p) => link(p.id, p.name))].join(' · ')}</nav>`;
+  const link = (id, name) => `<a href="${address(ui, id || null, [])}" data-proposal="${esc(id)}"${id === shown ? ` class="here"${HERE}` : ''}>${esc(name)}</a>`;
+  return `<nav class="diagrams" aria-label="Groupings"><span class="label">grouped</span> ${[link('', 'as built'), ...all.map((p) => link(p.id, p.name))].join(' · ')}</nav>`;
 }
 
 // A proposal is marked as one wherever it is open, so nobody takes its
@@ -218,12 +229,12 @@ const times = (page) => `<span class="label">scanned</span> ${stamp(page.scanned
 // notices is what the page has to say above the diagram: one, several or none.
 export function renderHeader(page, view, notices, ui) {
   const [joins, place] = view.types ? ['uses', 'module'] : ['imports', 'folder'];
-  return `<nav class="crumbs">${crumbs(page, view)}</nav>` +
+  return `<nav class="crumbs" aria-label="Folders">${crumbs(page, view, ui)}</nav>` +
     `<div class="legend">${lampCounts(page, view.counts)}<span>→ ${joins}</span>` +
     (view.isa ? `<span>${ISA_MARK} inherits or implements</span>` : '') + ruleCount(view) +
     `<span><b>3+2</b> partners: used by above, uses below; +n outside this ${place}</span>` +
     `<button data-toggle-arrows>arrows ${ui.arrows ? 'on' : 'off'}</button></div>` +
-    `<div class="times">${times(page)}${ui.live ? ' · <span class="label">live</span>' : ''}</div>` + diagrams(page) + proposalMark(page) +
+    `<div class="times">${times(page)}${ui.live ? ' · <span class="label">live</span>' : ''}</div>` + diagrams(page, ui) + proposalMark(page) +
     [].concat(notices || []).map((notice) => `<p class="notice">${esc(notice)}</p>`).join('');
 }
 

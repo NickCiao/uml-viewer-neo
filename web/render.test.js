@@ -244,6 +244,23 @@ test('an empty folder says so', () => {
   assert.ok(renderDiagram(empty, { width: 0, height: 0, nodes: {}, edges: [] }, on).includes('Nothing to show'));
 });
 
+test('the header\'s links say where they lead, as the address bar would, with nothing selected', () => {
+  const links = (html) => [...html.matchAll(/<a href="([^"]*)" data-(?:folder|proposal)="[^"]*"( class="here")?( aria-current="page")?>([^<]*)</g)]
+    .map(([, href, , here, name]) => `${name} ${href}${here ? ' (here)' : ''}`);
+  // the top leads to the page with nothing after its name: "#", not "", which would load the page again
+  assert.deepEqual(links(renderHeader(page, top, null, on)), ['shop # (here)', 'as built # (here)', 'Sales as one #p=sales-as-one']);
+  assert.deepEqual(links(renderHeader(page, viewAt(page, ['cart']), null, on)).slice(0, 2), ['shop #', 'cart/ #f=cart (here)']);
+  // what the page shows goes with the link, but for the selection: the arrows' switch, and the diagram for a folder
+  const state = { arrows: false, folder: ['cart'], types: false, selected: 'cart/basket', proposal: null, live: true };
+  assert.deepEqual(links(renderHeader(page, viewAt(page, ['cart']), null, state)),
+    ['shop #a=off', 'cart/ #f=cart&amp;a=off (here)', 'as built #a=off (here)', 'Sales as one #p=sales-as-one&amp;a=off']);
+  const sales = proposed(page, 'sales-as-one');
+  assert.deepEqual(links(renderHeader(sales, viewAt(sales, ['sales', 'cart']), null, on)),
+    ['shop #p=sales-as-one', 'sales/ #p=sales-as-one&amp;f=sales', 'cart/ #p=sales-as-one&amp;f=sales%2Fcart (here)', 'as built #', 'Sales as one #p=sales-as-one (here)']);
+  // each list of links says what it is a list of
+  assert.match(renderHeader(page, top, null, on), /^<nav class="crumbs" aria-label="Folders">/);
+});
+
 test('the header has a breadcrumb, a legend with counts, and when it was measured', () => {
   const html = renderHeader(page, viewAt(page, ['cart']), null, on);
   assert.ok(html.includes('data-folder=""') && html.includes('data-folder="cart"'));
@@ -349,12 +366,12 @@ test('source links encode spaces', () => {
 
 test('a page with proposals lists its diagrams in the header, the open one marked', () => {
   const built = renderHeader(page, viewAt(page, []), null, { arrows: true });
-  assert.match(built, /<nav class="diagrams"><span class="label">grouped<\/span> <a data-proposal="" class="here">as built<\/a> · <a data-proposal="sales-as-one">Sales as one<\/a><\/nav>/);
+  assert.match(built, /<nav class="diagrams" aria-label="Groupings"><span class="label">grouped<\/span> <a href="#" data-proposal="" class="here" aria-current="page">as built<\/a> · <a href="#p=sales-as-one" data-proposal="sales-as-one">Sales as one<\/a><\/nav>/);
   assert.doesNotMatch(built, /class="proposal"/);
 
   const sales = proposed(page, 'sales-as-one');
   const open = renderHeader(sales, viewAt(sales, []), null, { arrows: true });
-  assert.match(open, /<a data-proposal="">as built<\/a> · <a data-proposal="sales-as-one" class="here">Sales as one<\/a>/);
+  assert.match(open, /<a href="#" data-proposal="">as built<\/a> · <a href="#p=sales-as-one" data-proposal="sales-as-one" class="here" aria-current="page">Sales as one<\/a>/);
   assert.match(open, /<p class="proposal"><b>Proposal<\/b> Sales as one: the code is not grouped this way. It leaves out 1 module.<\/p>/);
 
   // a proposal that leaves nothing out does not say it does, and its name is text, whatever is in it
@@ -365,7 +382,7 @@ test('a page with proposals lists its diagrams in the header, the open one marke
   const still = { ...page, proposals: [{ id: 'typo', name: 'Typo', trees: {}, omit: ['src/index.ts'], folders: {} }] };
   const idle = renderHeader(proposed(still, 'typo'), viewAt(proposed(still, 'typo'), []), null, { arrows: true });
   assert.match(idle, /<b>Proposal<\/b> Typo: it moves nothing, so these folders are the code's own. It leaves out 1 module.<\/p>/);
-  assert.match(marked, /class="here">a &lt;b&gt; &amp; c<\/a>/);
+  assert.match(marked, /class="here" aria-current="page">a &lt;b&gt; &amp; c<\/a>/);
 
   // a page without proposals has only the one diagram, and no list of them
   for (const none of [{ ...page, proposals: undefined }, { ...page, proposals: [] }]) {

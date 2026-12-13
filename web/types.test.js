@@ -84,18 +84,20 @@ test('the legend knows the hollow triangle when only types have a kind, and coun
 
 test('the trail ends at the module\'s types, and leads back to its folder only when it has one', () => {
   const sql = renderHeader(zoo, typesAt(zoo, ['sql']), null, on);
-  assert.ok(sql.includes('<nav class="crumbs"><a data-folder="">zoo</a> <a data-folder="sql">sql/</a> <span class="here">sql types</span></nav>'));
+  assert.ok(sql.includes('<nav class="crumbs" aria-label="Folders"><a href="#" data-folder="">zoo</a> <a href="#f=sql" data-folder="sql">sql/</a> <span class="here" aria-current="page">sql types</span></nav>'));
+  // the link back to the folder is to the folder, not to the types the page is showing
+  assert.ok(renderHeader(zoo, typesAt(zoo, ['sql']), null, { ...on, folder: ['sql'], types: true }).includes('<a href="#f=sql" data-folder="sql">sql/</a>'));
   const driver = renderHeader(zoo, typesAt(zoo, ['sql', 'driver']), null, on);
-  assert.ok(driver.includes('<a data-folder="">zoo</a> <a data-folder="sql">sql/</a> <span class="here">driver types</span></nav>'));
+  assert.ok(driver.includes('<a href="#" data-folder="">zoo</a> <a href="#f=sql" data-folder="sql">sql/</a> <span class="here" aria-current="page">driver types</span></nav>'));
   const ports = renderHeader(zoo, typesAt(zoo, ['ports']), null, on);
-  assert.ok(ports.includes('<nav class="crumbs"><a data-folder="">zoo</a> <span class="here">ports types</span></nav>'));
+  assert.ok(ports.includes('<nav class="crumbs" aria-label="Folders"><a href="#" data-folder="">zoo</a> <span class="here" aria-current="page">ports types</span></nav>'));
   // the view goes by the name on the module's box, its folder's, whatever the package inside is called
   const cmd = { ...zoo, modules: zoo.modules.map((m) => (m.id === 'zoo/sql/driver' ? { ...m, name: 'main' } : m)) };
-  assert.ok(renderHeader(cmd, typesAt(cmd, ['sql', 'driver']), null, on).includes('<span class="here">driver types</span>'));
+  assert.ok(renderHeader(cmd, typesAt(cmd, ['sql', 'driver']), null, on).includes('<span class="here" aria-current="page">driver types</span>'));
   assert.ok(renderCard(cmd, typesAt(cmd, ['sql', 'driver']), 'Conn').includes('<p class="stats">Type in driver</p>'));
   // a module at the top of the repo has no folder to go by, and goes by its own name
   const flat = { ...zoo, modules: zoo.modules.map((m) => (m.id === 'zoo/ports' ? { ...m, tree: [] } : m)) };
-  assert.ok(renderHeader(flat, typesAt(flat, []), null, on).includes('<nav class="crumbs"><a data-folder="">zoo</a> <span class="here">ports types</span></nav>'));
+  assert.ok(renderHeader(flat, typesAt(flat, []), null, on).includes('<nav class="crumbs" aria-label="Folders"><a href="#" data-folder="">zoo</a> <span class="here" aria-current="page">ports types</span></nav>'));
   // an arrow here is a use, not an import, and what is outside is outside the module
   assert.ok(ports.includes('<span>→ uses</span>') && ports.includes('+n outside this module</span>'));
   assert.ok(ports.includes('inherits or implements'));

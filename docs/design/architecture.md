@@ -139,6 +139,9 @@ small, so the layout stays compact and does not move when arrows are hidden.
 | Hover an arrow | Name the box it comes from and the box it points to; an arrow to or from a folder also lists the module imports it stands for, up to ten: those that break the dependency rule first, marked ✗, then those that inherit or implement |
 | Arrows switch | Hide every arrow except the selected box's, so a crowded folder becomes a focus mode |
 | Click a name after "grouped" | Open that diagram at its top level: the code as built, or a proposal |
+| Tab | Move through the breadcrumb, the arrows switch and the names after "grouped", then the card's links and buttons. The one that has the keyboard is outlined in cream, and has it still when the page is drawn again, so Tab goes on from there |
+| Enter on a link or a button | Follow it or press it. The selected box is not opened as well |
+| Ctrl, ⌘ or Shift with a click on the breadcrumb or a name after "grouped" | The browser opens that view in a new tab or window |
 | Wheel, drag | Pan |
 | ⌘ or Ctrl with the wheel, pinch | Zoom |
 | `0` | Fit to view, as on load and after every drill-down; a big diagram shrinks to the window, a small one stays at 1:1 so text keeps its size |
@@ -372,6 +375,7 @@ elsewhere, and nothing from the disk by path.
 | Live rescan: tests | Run on the first scan only | A test suite takes longer than a save; the reports are watched instead. |
 | Live rescan: stopping | Ctrl-C gives up a running scan and writes nothing of it | A scan cut short has read half of what is there; a page made of it would be wrong, and it would stay on disk. |
 | Output files | Written beside their place, then moved into it | An agent or a script that reads `data.json` while a scan writes it never finds half a file. |
+| Header links | The breadcrumb and the names after "grouped" are links with an address, the one the address bar would show there | Tab, Enter, a new tab and a screen reader's list of links then come from the browser. The page still follows a plain click itself, without adding to the history, so Back leaves the page as it always has. |
 | Proposals | Written in the policy; regroup folders and nothing else | A proposal is a few lines a person edits, beside `omit` and `levels`, which name folders the same way. The dependency rule stays the policy's: it is a rule about modules, which a proposal does not move, so trying another rule means editing `levels`. Upstream ranks a proposal by the order of its groups instead. |
 
 ## Contracts
