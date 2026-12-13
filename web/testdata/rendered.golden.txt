@@ -31,7 +31,7 @@
 <span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time>
 </div>
 <nav class="diagrams" aria-label="Groupings">
-<span class="label">grouped</span> <a href="#" data-proposal="" class="here" aria-current="page">as built</a> · <a href="#p=sales-as-one" data-proposal="sales-as-one">Sales as one</a>
+<span class="label">grouped</span> <a href="#" data-proposal="" class="here" aria-current="true">as built</a> · <a href="#p=sales-as-one" data-proposal="sales-as-one">Sales as one</a>
 </nav>
 
 ## shop: header, arrows off, with a notice
@@ -67,7 +67,7 @@
 <span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time>
 </div>
 <nav class="diagrams" aria-label="Groupings">
-<span class="label">grouped</span> <a href="#a=off" data-proposal="" class="here" aria-current="page">as built</a> · <a href="#p=sales-as-one&amp;a=off" data-proposal="sales-as-one">Sales as one</a>
+<span class="label">grouped</span> <a href="#a=off" data-proposal="" class="here" aria-current="true">as built</a> · <a href="#p=sales-as-one&amp;a=off" data-proposal="sales-as-one">Sales as one</a>
 </nav>
 <p class="notice">gone/ no longer &lt;exists&gt;</p>
 
@@ -817,7 +817,7 @@ checkout → cart/basket</title>
 <span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time>
 </div>
 <nav class="diagrams" aria-label="Groupings">
-<span class="label">grouped</span> <a href="#" data-proposal="" class="here" aria-current="page">as built</a> · <a href="#p=sales-as-one" data-proposal="sales-as-one">Sales as one</a>
+<span class="label">grouped</span> <a href="#" data-proposal="" class="here" aria-current="true">as built</a> · <a href="#p=sales-as-one" data-proposal="sales-as-one">Sales as one</a>
 </nav>
 
 ## shop, cart/: header, arrows off, with a notice
@@ -853,7 +853,7 @@ checkout → cart/basket</title>
 <span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time>
 </div>
 <nav class="diagrams" aria-label="Groupings">
-<span class="label">grouped</span> <a href="#a=off" data-proposal="" class="here" aria-current="page">as built</a> · <a href="#p=sales-as-one&amp;a=off" data-proposal="sales-as-one">Sales as one</a>
+<span class="label">grouped</span> <a href="#a=off" data-proposal="" class="here" aria-current="true">as built</a> · <a href="#p=sales-as-one&amp;a=off" data-proposal="sales-as-one">Sales as one</a>
 </nav>
 <p class="notice">gone/ no longer &lt;exists&gt;</p>
 
@@ -1104,7 +1104,7 @@ checkout → cart/basket</title>
 <span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time>
 </div>
 <nav class="diagrams" aria-label="Groupings">
-<span class="label">grouped</span> <a href="#" data-proposal="">as built</a> · <a href="#p=sales-as-one" data-proposal="sales-as-one" class="here" aria-current="page">Sales as one</a>
+<span class="label">grouped</span> <a href="#" data-proposal="">as built</a> · <a href="#p=sales-as-one" data-proposal="sales-as-one" class="here" aria-current="true">Sales as one</a>
 </nav>
 <p class="proposal">
 <b>Proposal</b> Sales as one: the code is not grouped this way. It leaves out 1 module.</p>
@@ -1142,7 +1142,7 @@ checkout → cart/basket</title>
 <span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time>
 </div>
 <nav class="diagrams" aria-label="Groupings">
-<span class="label">grouped</span> <a href="#a=off" data-proposal="">as built</a> · <a href="#p=sales-as-one&amp;a=off" data-proposal="sales-as-one" class="here" aria-current="page">Sales as one</a>
+<span class="label">grouped</span> <a href="#a=off" data-proposal="">as built</a> · <a href="#p=sales-as-one&amp;a=off" data-proposal="sales-as-one" class="here" aria-current="true">Sales as one</a>
 </nav>
 <p class="proposal">
 <b>Proposal</b> Sales as one: the code is not grouped this way. It leaves out 1 module.</p>
@@ -1498,7 +1498,7 @@ checkout → sales/cart/basket</title>
 <span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time>
 </div>
 <nav class="diagrams" aria-label="Groupings">
-<span class="label">grouped</span> <a href="#" data-proposal="">as built</a> · <a href="#p=sales-as-one" data-proposal="sales-as-one" class="here" aria-current="page">Sales as one</a>
+<span class="label">grouped</span> <a href="#" data-proposal="">as built</a> · <a href="#p=sales-as-one" data-proposal="sales-as-one" class="here" aria-current="true">Sales as one</a>
 </nav>
 <p class="proposal">
 <b>Proposal</b> Sales as one: the code is not grouped this way. It leaves out 1 module.</p>
@@ -1536,7 +1536,7 @@ checkout → sales/cart/basket</title>
 <span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time>
 </div>
 <nav class="diagrams" aria-label="Groupings">
-<span class="label">grouped</span> <a href="#a=off" data-proposal="">as built</a> · <a href="#p=sales-as-one&amp;a=off" data-proposal="sales-as-one" class="here" aria-current="page">Sales as one</a>
+<span class="label">grouped</span> <a href="#a=off" data-proposal="">as built</a> · <a href="#p=sales-as-one&amp;a=off" data-proposal="sales-as-one" class="here" aria-current="true">Sales as one</a>
 </nav>
 <p class="proposal">
 <b>Proposal</b> Sales as one: the code is not grouped this way. It leaves out 1 module.</p>
@@ -1801,7 +1801,7 @@ checkout → sales/cart/basket</title>
 <div class="times">
 <span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> none yet</div>
 <nav class="diagrams" aria-label="Groupings">
-<span class="label">grouped</span> <a href="#" data-proposal="" class="here" aria-current="page">as built</a> · <a href="#p=sales-as-one" data-proposal="sales-as-one">Sales as one</a>
+<span class="label">grouped</span> <a href="#" data-proposal="" class="here" aria-current="true">as built</a> · <a href="#p=sales-as-one" data-proposal="sales-as-one">Sales as one</a>
 </nav>
 
 ## bare shop: card of checkout

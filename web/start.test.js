@@ -20,11 +20,15 @@ const deep = {
 
 // The links and buttons in a piece of HTML, as far as the page asks about
 // them: what each is, what it carries, and its attributes as they are written.
-const controlsIn = (html, focus) => [...html.matchAll(/<(a|button)\b([^>]*)>/g)].map(([, tag, written]) => {
+// focus() is the keyboard coming to one, by Tab or by the page's own doing:
+// the browser then shows where it is, and scrolls there unless told not to.
+const controlsIn = (html, doc) => [...html.matchAll(/<(a|button)\b([^>]*)>/g)].map(([, tag, written]) => {
   const attrs = Object.fromEntries([...written.matchAll(/([\w-]+)(?:="([^"]*)")?/g)].map(([, name, value]) => [name, value ?? '']));
   const dataset = Object.fromEntries(Object.entries(attrs).filter(([name]) => name.startsWith('data-'))
     .map(([name, value]) => [name.slice(5).replace(/-(\w)/g, (_, c) => c.toUpperCase()), value]));
-  const el = { tagName: tag.toUpperCase(), dataset, getAttribute: (name) => (name in attrs ? attrs[name] : null), focus: () => focus(el),
+  const el = { tagName: tag.toUpperCase(), dataset, getAttribute: (name) => (name in attrs ? attrs[name] : null),
+    focus: (how = {}) => Object.assign(doc, { activeElement: el, shown: true, scrolledTo: how.preventScroll ? doc.scrolledTo : el }),
+    matches: (sel) => sel === ':focus-visible' && doc.activeElement === el && doc.shown,
     closest: (sel) => (sel === 'a, button' ? el : null) };
   return el;
 });
@@ -68,7 +72,7 @@ function fakeDom(page, hash = '') {
         set: (v) => {
           if (controls.includes(doc.activeElement)) doc.activeElement = doc.body;
           written = v;
-          controls = controlsIn(v, (el) => { doc.activeElement = el; });
+          controls = controlsIn(v, doc);
         },
       },
       querySelectorAll: { value: (sel) => (sel === 'a, button' ? controls : []) },
@@ -91,6 +95,8 @@ function fakeDom(page, hash = '') {
   });
   return {
     doc, win, header, diagram, card,
+    // A click of the mouse on a link or button: it has the focus, and the browser does not show it.
+    pressed: (el) => Object.assign(doc, { activeElement: el, shown: false }),
     // The header's or the card's link or button that carries the given data, or leads to the given address.
     control: (part, data) => part.querySelectorAll('a, button').find((el) => (
       typeof data === 'string' ? el.getAttribute('href') === data : Object.keys(data).every((name) => el.dataset[name] === data[name]))),
@@ -395,7 +401,7 @@ test('a link to a folder that is gone opens the top with a notice, until another
 
 test('a plain click on a link of the header is followed in the page; one that asks for a new tab is the browser\'s', async () => {
   const dom = await opened(shop, '#f=cart');
-  for (const held of ['ctrlKey', 'metaKey', 'shiftKey', 'altKey']) {
+  for (const held of ['ctrlKey', 'metaKey', 'shiftKey']) {
     for (const link of [{ folder: '' }, { proposal: 'sales-as-one' }]) {
       const click = at(link, { [held]: true });
       dom.header.on.click(click);
@@ -410,7 +416,8 @@ test('a plain click on a link of the header is followed in the page; one that as
   await dom.after(() => dom.header.on.click(up));
   assert.equal(up.prevented, true);
   assert.equal(dom.win.history.url, '#a=off');
-  const other = at({ proposal: 'sales-as-one' });
+  // Alt asks for no new tab: a browser would save the page to a file, so the click is followed here
+  const other = at({ proposal: 'sales-as-one' }, { altKey: true });
   await dom.after(() => dom.header.on.click(other));
   assert.equal(other.prevented, true);
   assert.equal(dom.win.history.url, '#p=sales-as-one&a=off');
@@ -437,6 +444,12 @@ test('Enter on a link or a button is theirs, and does not open the selected box 
   dom.diagram.on.click(at({ key: 'cart' }));
   dom.doc.activeElement = dom.doc.body;
   await dom.after(() => key(dom, 'Enter'));
+  assert.equal(dom.win.history.url, '#f=cart&a=off');
+  // and when a script sends the key to the document, which is inside nothing
+  await dom.after(() => key(dom, 'Escape'));
+  dom.diagram.on.click(at({ key: 'cart' }));
+  assert.equal(dom.win.history.url, '#s=cart&a=off');
+  await dom.after(() => dom.doc.on.keydown({ key: 'Enter', target: {} }));
   assert.equal(dom.win.history.url, '#f=cart&a=off');
 });
 
@@ -482,6 +495,31 @@ test('the link or button that has the keyboard has it still when the page is pai
   toggle();
   assert.equal(has(), dom.control(dom.card, links[1]));
   assert.equal(has().getAttribute('href'), links[1]);
+  // it is given the keyboard where it is: the card is not scrolled back to it
+  dom.doc.scrolledTo = null;
+  toggle();
+  assert.equal(has(), dom.control(dom.card, links[1]));
+  assert.equal(dom.doc.scrolledTo, null);
+
+  // one the mouse was pressed on has the focus, but nobody is typing there: it is let go
+  dom.pressed(dom.control(dom.header, { toggleArrows: '' }));
+  toggle();
+  assert.equal(has(), dom.doc.body);
+});
+
+test('of two links of the card that lead to one place, the one that had the keyboard keeps it', async () => {
+  // two functions on one line of a file
+  const page = structuredClone(shop);
+  const pricing = page.modules.find((m) => m.name === 'pricing');
+  pricing.functions = [1, 1, 2].map((line, i) => ({ ...pricing.functions[0], name: `f${i}`, line }));
+  const dom = await opened(page, '#s=pricing');
+  const links = () => dom.card.querySelectorAll('a, button').filter((el) => /:\d$/.test(el.getAttribute('href') ?? ''));
+  assert.deepEqual(links().map((el) => el.getAttribute('href').slice(-2)), [':1', ':1', ':2']);
+  for (const nth of [1, 0, 2]) {
+    links()[nth].focus();
+    dom.header.on.click(at({ 'toggle-arrows': '' }));
+    assert.equal(dom.doc.activeElement, links()[nth], `link ${nth}`);
+  }
 });
 
 test('the header\'s list opens a proposal at its top, and the code as built again', async () => {

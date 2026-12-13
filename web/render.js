@@ -182,7 +182,8 @@ function crumbs(page, view, ui) {
   return [...trail, ...here].join(' ');
 }
 
-// Marks the link, of a list of them, that leads to where the page is.
+// Marks the folder the page is in. The grouping in use is marked as the
+// one of its list that is on, since its link leads to the grouping's top.
 const HERE = ' aria-current="page"';
 
 // Where a link of the header leads, as an address: a folder of a diagram,
@@ -208,7 +209,7 @@ function diagrams(page, ui) {
   const all = page.proposals || [];
   if (all.length === 0) return '';
   const shown = page.proposal ? page.proposal.id : '';
-  const link = (id, name) => `<a href="${address(ui, id || null, [])}" data-proposal="${esc(id)}"${id === shown ? ` class="here"${HERE}` : ''}>${esc(name)}</a>`;
+  const link = (id, name) => `<a href="${address(ui, id || null, [])}" data-proposal="${esc(id)}"${id === shown ? ' class="here" aria-current="true"' : ''}>${esc(name)}</a>`;
   return `<nav class="diagrams" aria-label="Groupings"><span class="label">grouped</span> ${[link('', 'as built'), ...all.map((p) => link(p.id, p.name))].join(' · ')}</nav>`;
 }
 
