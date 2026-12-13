@@ -310,8 +310,11 @@ test('the wheel pans, and with Ctrl or ⌘ zooms about the pointer; 0 fits the v
   key(dom, 'x');
   assert.deepEqual(dom.box(), out);
 
+  // 0 fits it again, also while a link of the header has the keyboard
+  dom.control(dom.header, { folder: '' }).focus();
   key(dom, '0');
   assert.deepEqual(dom.box(), fit);
+  dom.doc.activeElement = dom.doc.body;
 
   // another view is fitted when it opens, however the one before it was left
   dom.diagram.on.wheel(wheel({ ctrlKey: true, deltaY: -100 }));
@@ -408,8 +411,9 @@ test('a plain click on a link of the header is followed in the page; one that as
       assert.equal(click.prevented, false, held);
     }
   }
-  // the page went nowhere: its next paint is of the folder it was in
-  dom.header.on.click(at({ 'toggle-arrows': '' }));
+  // the page went nowhere: its next paint is of the folder it was in.
+  // The switch is no link: it is pressed whatever is held.
+  dom.header.on.click(at({ 'toggle-arrows': '' }, { ctrlKey: true }));
   assert.equal(dom.win.history.url, '#f=cart&a=off');
 
   const up = at({ folder: '' });
