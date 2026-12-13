@@ -1,27 +1,10 @@
 // app.js: the page's state and events. Everything it draws comes from
 // model, layout and render; the pure helpers below are what the tests check.
-import { viewAt, typesAt, moduleAt, folderExists, proposed } from './model.js';
+import { viewAt, typesAt, moduleAt, folderExists, proposed, parseHash, formatHash } from './model.js';
 import { layout } from './layout.js';
 import { renderDiagram, renderHeader, renderCard } from './render.js';
 
-export function parseHash(hash) {
-  const p = new URLSearchParams(String(hash || '').replace(/^#/, ''));
-  const f = p.get('f') || '';
-  // p names a proposal, by its id. v=types is the view below the module at f: its types.
-  return { proposal: p.get('p') || null, folder: f ? f.split('/') : [], types: p.get('v') === 'types',
-    selected: p.get('s') || null, arrows: p.get('a') !== 'off' };
-}
-
-export function formatHash(state) {
-  const p = new URLSearchParams();
-  if (state.proposal) p.set('p', state.proposal);
-  if (state.folder.length) p.set('f', state.folder.join('/'));
-  if (state.types) p.set('v', 'types');
-  if (state.selected) p.set('s', state.selected);
-  if (!state.arrows) p.set('a', 'off');
-  const s = p.toString();
-  return s ? `#${s}` : '';
-}
+export { parseHash, formatHash };
 
 // Esc closes the card, then goes up a level. Up from a module's types is
 // the folder its box is in: its own place when it has modules under it,
@@ -140,13 +123,33 @@ async function draw(app, keep = false) {
   paint(app);
 }
 
+// The links and buttons of the header and the card.
+const controls = (app) => [app.header, app.card].flatMap((part) => [...part.querySelectorAll('a, button')]);
+// What tells one of them from the rest: what it is for, or where it leads.
+const mark = (el) => JSON.stringify(Object.keys(el.dataset).length ? { ...el.dataset } : el.getAttribute('href'));
+
+// A paint writes the header and the card anew, and the link or button that
+// had the keyboard goes with the old ones. This notes which it was, and
+// returns what gives the keyboard to the one that took its place, so that
+// Tab goes on from there and not from the top of the page.
+function keyboard(app) {
+  const had = controls(app).find((el) => el === app.doc.activeElement);
+  const held = had && mark(had);
+  return () => {
+    const again = held && controls(app).find((el) => mark(el) === held);
+    if (again) again.focus();
+  };
+}
+
 function paint(app) {
   const { page, view, state } = app;
   const notices = [app.problem, app.notice].filter(Boolean);
+  const keep = keyboard(app);
   app.header.innerHTML = renderHeader(page, view, notices, { ...state, live: app.live });
   // The card first: a fitted view is centred in the width it leaves.
   app.card.hidden = !state.selected;
   app.card.innerHTML = state.selected ? renderCard(page, view, state.selected) : '';
+  keep();
   app.diagram.innerHTML = renderDiagram(view, app.pos, state);
   const svg = svgOf(app);
   if (svg) {
@@ -190,12 +193,20 @@ function openDiagram(app, id) {
   return open(app, []);
 }
 
+// A click with one of these held asks the browser for a new tab or window.
+const elsewhere = (e) => e.ctrlKey || e.metaKey || e.shiftKey || e.altKey;
+
+// The header's links are links, so that Tab reaches them and Enter follows
+// them. A plain click, or Enter, is followed here: the page stays, and its
+// history gains nothing. One that asks for a new tab is the browser's.
 function onHeaderClick(app, e) {
   const crumb = e.target.closest('[data-folder]');
   const diagram = e.target.closest('[data-proposal]');
-  if (crumb) open(app, crumb.dataset.folder ? crumb.dataset.folder.split('/') : []);
-  else if (diagram) openDiagram(app, diagram.dataset.proposal);
-  else if (e.target.closest('[data-toggle-arrows]')) set(app, { arrows: !app.state.arrows });
+  if (e.target.closest('[data-toggle-arrows]')) return set(app, { arrows: !app.state.arrows });
+  if (!(crumb || diagram) || elsewhere(e)) return undefined;
+  e.preventDefault();
+  if (diagram) return openDiagram(app, diagram.dataset.proposal);
+  return open(app, crumb.dataset.folder ? crumb.dataset.folder.split('/') : []);
 }
 
 function onCardClick(app, e) {
@@ -212,9 +223,11 @@ function onEscapeKey(app) {
   else set(app, next);
 }
 
+// Enter on a link or a button is theirs: it follows the link or presses the
+// button, and does not open the selected box as well.
 function onKey(app, e) {
   if (e.key === 'Escape') onEscapeKey(app);
-  else if (e.key === 'Enter') openSelected(app);
+  else if (e.key === 'Enter' && !e.target.closest('a, button')) openSelected(app);
   else if (e.key === '0' && svgOf(app)) {
     app.zoomed = null;
     paint(app);

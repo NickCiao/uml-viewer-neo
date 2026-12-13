@@ -18,6 +18,17 @@ const deep = {
     { id: `a/b/${name}`, tree: ['a', 'b', name], name, source: `a/b/${name}.js`, grade: 'unlit', functions: [], uses: [] })),
 };
 
+// The links and buttons in a piece of HTML, as far as the page asks about
+// them: what each is, what it carries, and its attributes as they are written.
+const controlsIn = (html, focus) => [...html.matchAll(/<(a|button)\b([^>]*)>/g)].map(([, tag, written]) => {
+  const attrs = Object.fromEntries([...written.matchAll(/([\w-]+)(?:="([^"]*)")?/g)].map(([, name, value]) => [name, value ?? '']));
+  const dataset = Object.fromEntries(Object.entries(attrs).filter(([name]) => name.startsWith('data-'))
+    .map(([name, value]) => [name.slice(5).replace(/-(\w)/g, (_, c) => c.toUpperCase()), value]));
+  const el = { tagName: tag.toUpperCase(), dataset, getAttribute: (name) => (name in attrs ? attrs[name] : null), focus: () => focus(el),
+    closest: (sel) => (sel === 'a, button' ? el : null) };
+  return el;
+});
+
 // A stand-in for the few parts of the DOM that start() touches. The stage is
 // 1000 by 600 pixels and an open card covers 380 of its width.
 function fakeDom(page, hash = '') {
@@ -46,10 +57,28 @@ function fakeDom(page, hash = '') {
     set innerHTML(v) { html = v; svg = svgFrom(v); },
     querySelector: (sel) => (sel === 'svg' ? svg : null),
   });
-  const header = listening({ innerHTML: '' });
-  const card = listening({ innerHTML: '', hidden: true, offsetWidth: 380 });
+  // Setting the header's HTML, or the card's, makes new links and buttons,
+  // and the one that had the keyboard is gone: the body has it then.
+  const part = (more) => {
+    let written = '';
+    let controls = [];
+    return listening(Object.defineProperties(more, {
+      innerHTML: {
+        get: () => written,
+        set: (v) => {
+          if (controls.includes(doc.activeElement)) doc.activeElement = doc.body;
+          written = v;
+          controls = controlsIn(v, (el) => { doc.activeElement = el; });
+        },
+      },
+      querySelectorAll: { value: (sel) => (sel === 'a, button' ? controls : []) },
+    }));
+  };
+  const header = part({});
+  const card = part({ hidden: true, offsetWidth: 380 });
   const els = { data: { textContent: JSON.stringify(page) }, header, diagram, card };
-  const doc = listening({ getElementById: (id) => els[id], body: { dataset: {} } });
+  const body = { dataset: {}, closest: () => null };
+  const doc = listening({ getElementById: (id) => els[id], body, activeElement: body });
   let painted = () => {};
   const win = listening({
     location: { hash, pathname: '/index.html' },
@@ -62,6 +91,9 @@ function fakeDom(page, hash = '') {
   });
   return {
     doc, win, header, diagram, card,
+    // The header's or the card's link or button that carries the given data, or leads to the given address.
+    control: (part, data) => part.querySelectorAll('a, button').find((el) => (
+      typeof data === 'string' ? el.getAttribute('href') === data : Object.keys(data).every((name) => el.dataset[name] === data[name]))),
     svg: () => svg,
     // The diagram's viewBox, as numbers.
     box: () => svg.getAttribute('viewBox').split(' ').map(Number),
@@ -74,15 +106,19 @@ function fakeDom(page, hash = '') {
   };
 }
 
-// An event on the element with the given data attributes, or on nothing when there are none.
+// An event on the element with the given data attributes, or on nothing when
+// there are none. It notes whether the page kept the browser from acting on it.
 const at = (data = {}, more = {}) => ({
   detail: 1, ...more,
+  prevented: false,
+  preventDefault() { this.prevented = true; },
   target: { closest: (sel) => {
     const name = /^\[data-(.+)\]$/.exec(sel)[1];
     return name in data ? { dataset: { [name]: data[name] } } : null;
   } },
 });
-const key = (dom, name) => dom.doc.on.keydown({ key: name });
+// A key, pressed where the keyboard is: on the body unless a link or button has it.
+const key = (dom, name) => dom.doc.on.keydown({ key: name, target: dom.doc.activeElement });
 // The diagram's own viewBox, as it was drawn before it was fitted to the stage.
 const drawn = (dom) => /viewBox="([^"]*)"/.exec(dom.diagram.innerHTML)[1].split(' ').map(Number);
 const crumbs = (dom) => [...dom.header.innerHTML.matchAll(/data-folder="([^"]*)"/g)].map((m) => m[1]);
@@ -196,7 +232,7 @@ test('a module that declares types opens into them, by Enter or by its card', as
   dom.diagram.on.click(at({ key: 'sql' }));
   assert.match(dom.card.innerHTML, /<button data-types="sql">Open<\/button>/);
   await dom.after(() => dom.card.on.click(at({ types: 'sql' })));
-  assert.match(dom.header.innerHTML, /<span class="here">sql types<\/span>/);
+  assert.match(dom.header.innerHTML, /<span class="here" aria-current="page">sql types<\/span>/);
   assert.equal(dom.win.history.url, '#f=sql&v=types');
   assert.match(dom.diagram.innerHTML, /data-key="Store"/);
 
@@ -355,6 +391,97 @@ test('a link to a folder that is gone opens the top with a notice, until another
   assert.deepEqual(crumbs(dom), ['', 'cart']);
   assert.match(dom.card.innerHTML, /basket<\/h2>/);
   assert.doesNotMatch(dom.header.innerHTML, /class="notice"/);
+});
+
+test('a plain click on a link of the header is followed in the page; one that asks for a new tab is the browser\'s', async () => {
+  const dom = await opened(shop, '#f=cart');
+  for (const held of ['ctrlKey', 'metaKey', 'shiftKey', 'altKey']) {
+    for (const link of [{ folder: '' }, { proposal: 'sales-as-one' }]) {
+      const click = at(link, { [held]: true });
+      dom.header.on.click(click);
+      assert.equal(click.prevented, false, held);
+    }
+  }
+  // the page went nowhere: its next paint is of the folder it was in
+  dom.header.on.click(at({ 'toggle-arrows': '' }));
+  assert.equal(dom.win.history.url, '#f=cart&a=off');
+
+  const up = at({ folder: '' });
+  await dom.after(() => dom.header.on.click(up));
+  assert.equal(up.prevented, true);
+  assert.equal(dom.win.history.url, '#a=off');
+  const other = at({ proposal: 'sales-as-one' });
+  await dom.after(() => dom.header.on.click(other));
+  assert.equal(other.prevented, true);
+  assert.equal(dom.win.history.url, '#p=sales-as-one&a=off');
+  // what is no link of the page's is left to the browser
+  const [button, background] = [at({ 'toggle-arrows': '' }), at()];
+  dom.header.on.click(button);
+  dom.header.on.click(background);
+  assert.deepEqual([button.prevented, background.prevented], [false, false]);
+});
+
+test('Enter on a link or a button is theirs, and does not open the selected box as well', async () => {
+  const dom = await opened(shop);
+  dom.diagram.on.click(at({ key: 'cart' }));
+  for (const [part, data] of [[dom.header, { toggleArrows: '' }], [dom.header, { folder: '' }], [dom.card, { open: 'cart' }]]) {
+    dom.control(part, data).focus();
+    key(dom, 'Enter');
+  }
+  // nothing was opened: the next paint is of the top, with the box still selected
+  dom.header.on.click(at({ 'toggle-arrows': '' }));
+  assert.equal(dom.win.history.url, '#s=cart&a=off');
+  // the other keys are the page's wherever the keyboard is, and Enter is when no link or button has it
+  key(dom, 'Escape');
+  assert.equal(dom.win.history.url, '#a=off');
+  dom.diagram.on.click(at({ key: 'cart' }));
+  dom.doc.activeElement = dom.doc.body;
+  await dom.after(() => key(dom, 'Enter'));
+  assert.equal(dom.win.history.url, '#f=cart&a=off');
+});
+
+test('the link or button that has the keyboard has it still when the page is painted anew', async () => {
+  const dom = await opened(shop, '#f=cart');
+  const has = () => dom.doc.activeElement;
+  const toggle = () => dom.header.on.click(at({ 'toggle-arrows': '' }));
+  toggle();
+  assert.equal(has(), dom.doc.body); // nothing had it, and nothing is given it
+
+  // the switch, pressed: a new button is in its place, and has the keyboard
+  const pressed = dom.control(dom.header, { toggleArrows: '' });
+  pressed.focus();
+  toggle();
+  assert.notEqual(has(), pressed);
+  assert.equal(has(), dom.control(dom.header, { toggleArrows: '' }));
+
+  // a link is known by what it is for: where it leads changes with the switch
+  dom.control(dom.header, { folder: 'cart' }).focus();
+  assert.equal(has().getAttribute('href'), '#f=cart');
+  toggle();
+  assert.equal(has(), dom.control(dom.header, { folder: 'cart' }));
+  assert.equal(has().getAttribute('href'), '#f=cart&amp;a=off');
+  // followed, the link to the top is there again; the one to the folder left behind is not
+  dom.control(dom.header, { folder: '' }).focus();
+  await dom.after(() => dom.header.on.click(at({ folder: '' })));
+  assert.equal(has(), dom.control(dom.header, { folder: '' }));
+  dom.diagram.on.click(at({ key: 'cart' }));
+  await dom.after(() => dom.card.on.click(at({ open: 'cart' })));
+  dom.control(dom.header, { folder: 'cart' }).focus();
+  await dom.after(() => dom.header.on.click(at({ folder: '' })));
+  assert.equal(has(), dom.doc.body);
+
+  // in the card too: a button by what it is for, and a link, which carries nothing, by where it leads
+  dom.diagram.on.click(at({ key: 'cart' }));
+  dom.control(dom.card, { open: 'cart' }).focus();
+  toggle();
+  assert.equal(has(), dom.control(dom.card, { open: 'cart' }));
+  dom.diagram.on.click(at({ key: 'pricing' }));
+  const links = dom.card.querySelectorAll('a, button').filter((el) => el.tagName === 'A').map((el) => el.getAttribute('href'));
+  assert.ok(links.length > 1 && links[1] !== links[0], `${links}`);
+  dom.control(dom.card, links[1]).focus();
+  toggle();
+  assert.equal(has(), dom.control(dom.card, links[1]));
+  assert.equal(has().getAttribute('href'), links[1]);
 });
 
 test('the header\'s list opens a proposal at its top, and the code as built again', async () => {

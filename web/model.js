@@ -374,3 +374,23 @@ export function viewAt(page, folder) {
   for (const a of arrows) a.imports.sort(byName);
   return { folder: [...folder], boxes: list, libraries, arrows, counts: tally(list), ...pageWide(page) };
 }
+
+// What the page shows, as the address bar keeps it, and back again.
+export function parseHash(hash) {
+  const p = new URLSearchParams(String(hash || '').replace(/^#/, ''));
+  const f = p.get('f') || '';
+  // p names a proposal, by its id. v=types is the view below the module at f: its types.
+  return { proposal: p.get('p') || null, folder: f ? f.split('/') : [], types: p.get('v') === 'types',
+    selected: p.get('s') || null, arrows: p.get('a') !== 'off' };
+}
+
+export function formatHash(state) {
+  const p = new URLSearchParams();
+  if (state.proposal) p.set('p', state.proposal);
+  if (state.folder.length) p.set('f', state.folder.join('/'));
+  if (state.types) p.set('v', 'types');
+  if (state.selected) p.set('s', state.selected);
+  if (!state.arrows) p.set('a', 'off');
+  const s = p.toString();
+  return s ? `#${s}` : '';
+}

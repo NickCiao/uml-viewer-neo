@@ -181,5 +181,8 @@ come back to it. Ctrl-C stops `umlv --serve`. The page is only served to your ow
 - Scroll or drag to pan. To zoom, pinch, or hold Ctrl or ⌘ while you scroll. Press 0 to fit the
   diagram back on screen.
 - The `arrows on` button hides the arrows when a view gets busy.
+- The header works from the keyboard too. Tab moves through the folder names, the `arrows on`
+  button and the names after "grouped"; the one you are on is outlined, and Enter follows it.
+  Hold Ctrl or ⌘ as you click a name to open it in a new tab.
 - The address bar keeps the folder you're in and the box you've selected, so you can bookmark a
   view or send it to someone.

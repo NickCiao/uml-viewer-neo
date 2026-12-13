@@ -1,6 +1,6 @@
 ## shop: header
-<nav class="crumbs">
-<a data-folder="">shop</a>
+<nav class="crumbs" aria-label="Folders">
+<a href="#" data-folder="" aria-current="page">shop</a>
 </nav>
 <div class="legend">
 <span>
@@ -30,13 +30,13 @@
 <div class="times">
 <span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time>
 </div>
-<nav class="diagrams">
-<span class="label">grouped</span> <a data-proposal="" class="here">as built</a> · <a data-proposal="sales-as-one">Sales as one</a>
+<nav class="diagrams" aria-label="Groupings">
+<span class="label">grouped</span> <a href="#" data-proposal="" class="here" aria-current="page">as built</a> · <a href="#p=sales-as-one" data-proposal="sales-as-one">Sales as one</a>
 </nav>
 
 ## shop: header, arrows off, with a notice
-<nav class="crumbs">
-<a data-folder="">shop</a>
+<nav class="crumbs" aria-label="Folders">
+<a href="#a=off" data-folder="" aria-current="page">shop</a>
 </nav>
 <div class="legend">
 <span>
@@ -66,8 +66,8 @@
 <div class="times">
 <span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time>
 </div>
-<nav class="diagrams">
-<span class="label">grouped</span> <a data-proposal="" class="here">as built</a> · <a data-proposal="sales-as-one">Sales as one</a>
+<nav class="diagrams" aria-label="Groupings">
+<span class="label">grouped</span> <a href="#a=off" data-proposal="" class="here" aria-current="page">as built</a> · <a href="#p=sales-as-one&amp;a=off" data-proposal="sales-as-one">Sales as one</a>
 </nav>
 <p class="notice">gone/ no longer &lt;exists&gt;</p>
 
@@ -785,8 +785,8 @@ checkout → cart/basket</title>
 </ul>
 
 ## shop, cart/: header
-<nav class="crumbs">
-<a data-folder="">shop</a> <a data-folder="cart">cart/</a>
+<nav class="crumbs" aria-label="Folders">
+<a href="#" data-folder="">shop</a> <a href="#f=cart" data-folder="cart" aria-current="page">cart/</a>
 </nav>
 <div class="legend">
 <span>
@@ -816,13 +816,13 @@ checkout → cart/basket</title>
 <div class="times">
 <span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time>
 </div>
-<nav class="diagrams">
-<span class="label">grouped</span> <a data-proposal="" class="here">as built</a> · <a data-proposal="sales-as-one">Sales as one</a>
+<nav class="diagrams" aria-label="Groupings">
+<span class="label">grouped</span> <a href="#" data-proposal="" class="here" aria-current="page">as built</a> · <a href="#p=sales-as-one" data-proposal="sales-as-one">Sales as one</a>
 </nav>
 
 ## shop, cart/: header, arrows off, with a notice
-<nav class="crumbs">
-<a data-folder="">shop</a> <a data-folder="cart">cart/</a>
+<nav class="crumbs" aria-label="Folders">
+<a href="#a=off" data-folder="">shop</a> <a href="#f=cart&amp;a=off" data-folder="cart" aria-current="page">cart/</a>
 </nav>
 <div class="legend">
 <span>
@@ -852,8 +852,8 @@ checkout → cart/basket</title>
 <div class="times">
 <span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time>
 </div>
-<nav class="diagrams">
-<span class="label">grouped</span> <a data-proposal="" class="here">as built</a> · <a data-proposal="sales-as-one">Sales as one</a>
+<nav class="diagrams" aria-label="Groupings">
+<span class="label">grouped</span> <a href="#a=off" data-proposal="" class="here" aria-current="page">as built</a> · <a href="#p=sales-as-one&amp;a=off" data-proposal="sales-as-one">Sales as one</a>
 </nav>
 <p class="notice">gone/ no longer &lt;exists&gt;</p>
 
@@ -1072,8 +1072,8 @@ checkout → cart/basket</title>
 </ul>
 
 ## shop as proposed: header
-<nav class="crumbs">
-<a data-folder="">shop</a>
+<nav class="crumbs" aria-label="Folders">
+<a href="#p=sales-as-one" data-folder="" aria-current="page">shop</a>
 </nav>
 <div class="legend">
 <span>
@@ -1103,15 +1103,15 @@ checkout → cart/basket</title>
 <div class="times">
 <span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time>
 </div>
-<nav class="diagrams">
-<span class="label">grouped</span> <a data-proposal="">as built</a> · <a data-proposal="sales-as-one" class="here">Sales as one</a>
+<nav class="diagrams" aria-label="Groupings">
+<span class="label">grouped</span> <a href="#" data-proposal="">as built</a> · <a href="#p=sales-as-one" data-proposal="sales-as-one" class="here" aria-current="page">Sales as one</a>
 </nav>
 <p class="proposal">
 <b>Proposal</b> Sales as one: the code is not grouped this way. It leaves out 1 module.</p>
 
 ## shop as proposed: header, arrows off, with a notice
-<nav class="crumbs">
-<a data-folder="">shop</a>
+<nav class="crumbs" aria-label="Folders">
+<a href="#p=sales-as-one&amp;a=off" data-folder="" aria-current="page">shop</a>
 </nav>
 <div class="legend">
 <span>
@@ -1141,8 +1141,8 @@ checkout → cart/basket</title>
 <div class="times">
 <span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time>
 </div>
-<nav class="diagrams">
-<span class="label">grouped</span> <a data-proposal="">as built</a> · <a data-proposal="sales-as-one" class="here">Sales as one</a>
+<nav class="diagrams" aria-label="Groupings">
+<span class="label">grouped</span> <a href="#a=off" data-proposal="">as built</a> · <a href="#p=sales-as-one&amp;a=off" data-proposal="sales-as-one" class="here" aria-current="page">Sales as one</a>
 </nav>
 <p class="proposal">
 <b>Proposal</b> Sales as one: the code is not grouped this way. It leaves out 1 module.</p>
@@ -1466,8 +1466,8 @@ checkout → sales/cart/basket</title>
 </ul>
 
 ## shop as proposed, sales/: header
-<nav class="crumbs">
-<a data-folder="">shop</a> <a data-folder="sales">sales/</a>
+<nav class="crumbs" aria-label="Folders">
+<a href="#p=sales-as-one" data-folder="">shop</a> <a href="#p=sales-as-one&amp;f=sales" data-folder="sales" aria-current="page">sales/</a>
 </nav>
 <div class="legend">
 <span>
@@ -1497,15 +1497,15 @@ checkout → sales/cart/basket</title>
 <div class="times">
 <span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time>
 </div>
-<nav class="diagrams">
-<span class="label">grouped</span> <a data-proposal="">as built</a> · <a data-proposal="sales-as-one" class="here">Sales as one</a>
+<nav class="diagrams" aria-label="Groupings">
+<span class="label">grouped</span> <a href="#" data-proposal="">as built</a> · <a href="#p=sales-as-one" data-proposal="sales-as-one" class="here" aria-current="page">Sales as one</a>
 </nav>
 <p class="proposal">
 <b>Proposal</b> Sales as one: the code is not grouped this way. It leaves out 1 module.</p>
 
 ## shop as proposed, sales/: header, arrows off, with a notice
-<nav class="crumbs">
-<a data-folder="">shop</a> <a data-folder="sales">sales/</a>
+<nav class="crumbs" aria-label="Folders">
+<a href="#p=sales-as-one&amp;a=off" data-folder="">shop</a> <a href="#p=sales-as-one&amp;f=sales&amp;a=off" data-folder="sales" aria-current="page">sales/</a>
 </nav>
 <div class="legend">
 <span>
@@ -1535,8 +1535,8 @@ checkout → sales/cart/basket</title>
 <div class="times">
 <span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time>
 </div>
-<nav class="diagrams">
-<span class="label">grouped</span> <a data-proposal="">as built</a> · <a data-proposal="sales-as-one" class="here">Sales as one</a>
+<nav class="diagrams" aria-label="Groupings">
+<span class="label">grouped</span> <a href="#a=off" data-proposal="">as built</a> · <a href="#p=sales-as-one&amp;a=off" data-proposal="sales-as-one" class="here" aria-current="page">Sales as one</a>
 </nav>
 <p class="proposal">
 <b>Proposal</b> Sales as one: the code is not grouped this way. It leaves out 1 module.</p>
@@ -1785,8 +1785,8 @@ checkout → sales/cart/basket</title>
 </ul>
 
 ## bare shop: header
-<nav class="crumbs">
-<a data-folder="">shop</a>
+<nav class="crumbs" aria-label="Folders">
+<a href="#" data-folder="" aria-current="page">shop</a>
 </nav>
 <div class="legend">
 <span>
@@ -1800,8 +1800,8 @@ checkout → sales/cart/basket</title>
 </div>
 <div class="times">
 <span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> none yet</div>
-<nav class="diagrams">
-<span class="label">grouped</span> <a data-proposal="" class="here">as built</a> · <a data-proposal="sales-as-one">Sales as one</a>
+<nav class="diagrams" aria-label="Groupings">
+<span class="label">grouped</span> <a href="#" data-proposal="" class="here" aria-current="page">as built</a> · <a href="#p=sales-as-one" data-proposal="sales-as-one">Sales as one</a>
 </nav>
 
 ## bare shop: card of checkout
@@ -1854,8 +1854,8 @@ checkout → sales/cart/basket</title>
 </ul>
 
 ## zoo: header
-<nav class="crumbs">
-<a data-folder="">zoo</a>
+<nav class="crumbs" aria-label="Folders">
+<a href="#" data-folder="" aria-current="page">zoo</a>
 </nav>
 <div class="legend">
 <span>
@@ -1882,8 +1882,8 @@ checkout → sales/cart/basket</title>
 </div>
 
 ## zoo: header, arrows off, with a notice
-<nav class="crumbs">
-<a data-folder="">zoo</a>
+<nav class="crumbs" aria-label="Folders">
+<a href="#a=off" data-folder="" aria-current="page">zoo</a>
 </nav>
 <div class="legend">
 <span>
@@ -2250,8 +2250,8 @@ sql → ports (implements)</title>
 </ul>
 
 ## zoo, sql/: header
-<nav class="crumbs">
-<a data-folder="">zoo</a> <a data-folder="sql">sql/</a>
+<nav class="crumbs" aria-label="Folders">
+<a href="#" data-folder="">zoo</a> <a href="#f=sql" data-folder="sql" aria-current="page">sql/</a>
 </nav>
 <div class="legend">
 <span>
@@ -2278,8 +2278,8 @@ sql → ports (implements)</title>
 </div>
 
 ## zoo, sql/: header, arrows off, with a notice
-<nav class="crumbs">
-<a data-folder="">zoo</a> <a data-folder="sql">sql/</a>
+<nav class="crumbs" aria-label="Folders">
+<a href="#a=off" data-folder="">zoo</a> <a href="#f=sql&amp;a=off" data-folder="sql" aria-current="page">sql/</a>
 </nav>
 <div class="legend">
 <span>
@@ -2558,8 +2558,8 @@ sql → ports (implements)</title>
 </ul>
 
 ## zoo, types of ports: header
-<nav class="crumbs">
-<a data-folder="">zoo</a> <span class="here">ports types</span>
+<nav class="crumbs" aria-label="Folders">
+<a href="#" data-folder="">zoo</a> <span class="here" aria-current="page">ports types</span>
 </nav>
 <div class="legend">
 <span>
@@ -2586,8 +2586,8 @@ sql → ports (implements)</title>
 </div>
 
 ## zoo, types of ports: header, arrows off, with a notice
-<nav class="crumbs">
-<a data-folder="">zoo</a> <span class="here">ports types</span>
+<nav class="crumbs" aria-label="Folders">
+<a href="#a=off" data-folder="">zoo</a> <span class="here" aria-current="page">ports types</span>
 </nav>
 <div class="legend">
 <span>
@@ -2941,8 +2941,8 @@ sql → ports (implements)</title>
 </ul>
 
 ## zoo, types of sql: header
-<nav class="crumbs">
-<a data-folder="">zoo</a> <a data-folder="sql">sql/</a> <span class="here">sql types</span>
+<nav class="crumbs" aria-label="Folders">
+<a href="#" data-folder="">zoo</a> <a href="#f=sql" data-folder="sql">sql/</a> <span class="here" aria-current="page">sql types</span>
 </nav>
 <div class="legend">
 <span>
@@ -2969,8 +2969,8 @@ sql → ports (implements)</title>
 </div>
 
 ## zoo, types of sql: header, arrows off, with a notice
-<nav class="crumbs">
-<a data-folder="">zoo</a> <a data-folder="sql">sql/</a> <span class="here">sql types</span>
+<nav class="crumbs" aria-label="Folders">
+<a href="#a=off" data-folder="">zoo</a> <a href="#f=sql&amp;a=off" data-folder="sql">sql/</a> <span class="here" aria-current="page">sql types</span>
 </nav>
 <div class="legend">
 <span>
@@ -3529,8 +3529,8 @@ sql → ports (implements)</title>
 </ul>
 
 ## zoo, types of sql/driver: header
-<nav class="crumbs">
-<a data-folder="">zoo</a> <a data-folder="sql">sql/</a> <span class="here">driver types</span>
+<nav class="crumbs" aria-label="Folders">
+<a href="#" data-folder="">zoo</a> <a href="#f=sql" data-folder="sql">sql/</a> <span class="here" aria-current="page">driver types</span>
 </nav>
 <div class="legend">
 <span>
@@ -3557,8 +3557,8 @@ sql → ports (implements)</title>
 </div>
 
 ## zoo, types of sql/driver: header, arrows off, with a notice
-<nav class="crumbs">
-<a data-folder="">zoo</a> <a data-folder="sql">sql/</a> <span class="here">driver types</span>
+<nav class="crumbs" aria-label="Folders">
+<a href="#a=off" data-folder="">zoo</a> <a href="#f=sql&amp;a=off" data-folder="sql">sql/</a> <span class="here" aria-current="page">driver types</span>
 </nav>
 <div class="legend">
 <span>
