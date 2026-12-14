@@ -173,11 +173,7 @@ func TestRegroupedLeavesOutAProposalThatPutsTwoModulesInOnePlace(t *testing.T) {
 	at := func(id, place string) facts.Module {
 		return facts.Module{ID: id, Path: place, Name: filepath.Base(place)}
 	}
-	// twin is two modules the scan itself has on one place, as a Go root
-	// package named like a folder beside it is.
-	scan := facts.Scan{Modules: []facts.Module{
-		at("a", "a/util"), at("b", "b/util"), at("core", "shared/core"), at("twin", "twin"), at("twin (b)", "twin"), at("c", "x/twin"),
-	}}
+	scan := facts.Scan{Modules: []facts.Module{at("a", "a/util"), at("b", "b/util"), at("core", "shared/core")}}
 	for name, c := range map[string]struct {
 		groups map[string][]string
 		omit   []string
@@ -186,15 +182,12 @@ func TestRegroupedLeavesOutAProposalThatPutsTwoModulesInOnePlace(t *testing.T) {
 		"two moved to one place":          {map[string][]string{"shared": {"a/util", "b/util"}}, nil, `a/util and b/util would both be at shared/util`},
 		"one moved onto one that stayed":  {map[string][]string{"b": {"a/util"}}, nil, `a/util and b/util would both be at b/util`},
 		"one moved onto one further down": {map[string][]string{"a": {"b/util"}}, nil, `a/util and b/util would both be at a/util`},
-		"one moved beside the scan's two": {map[string][]string{"shared": {"twin", "x/twin"}}, nil, `twin and x/twin would both be at shared/twin`},
 		// one of the two left out, or moved elsewhere, and there is room
 		"one of them left out":                {map[string][]string{"shared": {"a/util", "b/util"}}, []string{"b"}, ""},
 		"one moved to where one left out was": {map[string][]string{"b": {"a/util"}}, []string{"b/util"}, ""},
 		"each in its own group":               {map[string][]string{"shared": {"a/util"}, "shared/b": {"b/util"}}, nil, ""},
 		"a move to where it was":              {map[string][]string{"a": {"a/util"}, "shared": {"shared/core"}}, nil, ""},
-		// two the scan itself has in one place are not the proposal's doing, moved or not
-		"nothing moved":           {nil, nil, ""},
-		"the scan's two together": {map[string][]string{"shared": {"twin"}}, nil, ""},
+		"nothing moved":                       {nil, nil, ""},
 	} {
 		p := Policy{Proposals: []Proposal{{Name: "P", Groups: c.groups, Omit: c.omit}, {Name: "Another"}}}
 		after, got := p.Regrouped(scan)
@@ -210,13 +203,8 @@ func TestRegroupedLeavesOutAProposalThatPutsTwoModulesInOnePlace(t *testing.T) {
 			t.Errorf("%s: %+v\n  notes %q\n   want %q", name, got, after.Notes, note)
 		}
 	}
-	// the scan's two, moved together, are both moved
-	_, got := Policy{Proposals: []Proposal{{Name: "P", Groups: map[string][]string{"shared": {"twin"}}}}}.Regrouped(scan)
-	if want := map[string]string{"twin": "shared/twin", "twin (b)": "shared/twin"}; !reflect.DeepEqual(got[0].Places, want) {
-		t.Errorf("places = %v, want %v", got[0].Places, want)
-	}
 	// a move to where the module already is moves nothing
-	_, got = Policy{Proposals: []Proposal{{Name: "P", Groups: map[string][]string{"a": {"a/util"}}}}}.Regrouped(scan)
+	_, got := Policy{Proposals: []Proposal{{Name: "P", Groups: map[string][]string{"a": {"a/util"}}}}}.Regrouped(scan)
 	if len(got[0].Places) != 0 {
 		t.Fatalf("places = %v", got[0].Places)
 	}

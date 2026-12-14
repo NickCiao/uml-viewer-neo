@@ -651,7 +651,11 @@ language:
   have, are told apart: the later one has its folder added, `app (b)`, and a
   note says so.
 - Two modules on one place in the tree both show: a file beside a Go package
-  of the same name goes by its file name, `page.ts`.
+  of the same name goes by its file name, `page.ts`. One source can have two
+  there as well, since the module at the top of the repo goes by its name and
+  a folder or file beside it can have the same one. The top module then makes
+  way: it goes by its file's name, `__init__.py`, or with no one file of its
+  own by `shop (root)`, and that is the name a policy has for it.
 - An import one source could only call a library becomes an arrow when
   another source has what it means: a Go import path that is a module's ID,
   a package name another TypeScript source goes by, or a relative import

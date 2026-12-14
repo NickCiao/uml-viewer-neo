@@ -90,7 +90,8 @@ func (m Module) Source() string {
 }
 
 // Place is the module's path in the folder tree. The repo's root module has
-// an empty Path and goes under its name.
+// an empty Path and goes under its name, until a scan has another module
+// there: lang.Merge then gives it a Path of its own.
 func (m Module) Place() string {
 	if m.Path == "" {
 		return m.Name

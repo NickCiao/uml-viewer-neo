@@ -271,12 +271,17 @@ func (s Source) Placed(cov metrics.Coverage) metrics.Coverage {
 //     added to its ID, in its own scan too, so that each is scored by itself.
 //   - Two modules on one place in the folder tree, as a Go package "page"
 //     and a file "page.ts" beside it are, both show: the one with a file
-//     goes by its file name.
+//     goes by its file name. One scan can have two there as well, when
+//     the repo's root module has the name of a folder beside it.
 //   - An import one source could only call a library is pointed at the
 //     module it means when another source has it: a Go import path that is
 //     a module's ID, or a package name another source goes by.
 func Merge(sources []Source, scans []*facts.Scan) facts.Scan {
 	if len(scans) == 1 {
+		places := map[string]int{}
+		for i := range scans[0].Modules {
+			settle(scans[0].Modules, i, places)
+		}
 		return *scans[0]
 	}
 	out := facts.Scan{Modules: []facts.Module{}}
@@ -363,26 +368,57 @@ func rename(refs []facts.TypeRef, renamed map[string]string) {
 }
 
 // settle finds the module at index i a place of its own in the folder
-// tree. When its place is taken, the one of the two with a file goes by its
-// file name, extension and all; of two with none, the later is numbered.
+// tree. When another module has its place, one of the two gives way and
+// goes by something else it has.
 func settle(modules []facts.Module, i int, places map[string]int) {
 	m := &modules[i]
 	if j, taken := places[m.Place()]; taken {
-		switch other := &modules[j]; {
-		case m.File != "":
-			m.Path = m.Place() + path.Ext(m.File)
-		case other.File != "":
-			delete(places, other.Place())
-			other.Path = other.Place() + path.Ext(other.File)
-			places[other.Place()] = j
+		if other := &modules[j]; givesWay(other, m) {
+			places[m.Place()] = i
+			m, i = other, j
 		}
-		base := m.Place()
-		for n := 2; places[m.Place()] != i; n++ {
-			if _, still := places[m.Place()]; !still {
-				break
-			}
-			m.Path = fmt.Sprintf("%s (%d)", base, n)
+		aside(m)
+	}
+	claim(m, i, places)
+}
+
+// givesWay is whether the module that has a place gives it up to the one
+// that comes for it, and not the other way round. The repo's root module
+// does: its place is only its name, where the other's is a path, with what
+// is in that folder below it. Otherwise the one with a file does, and of
+// two with a file, or two with none, the one that came later.
+func givesWay(has, comes *facts.Module) bool {
+	if root := has.Path == ""; root != (comes.Path == "") {
+		return root
+	}
+	return has.File != "" && comes.File == ""
+}
+
+// aside gives a module whose place another has one by something else it
+// has. One with a file goes by its place and the file's extension, as
+// "page.ts" beside a package "page"; the root module, whose place says
+// nothing of its file, by the file's own name, as "__init__.py", and with
+// no file by its name and "(root)". Any other is left for claim to number.
+func aside(m *facts.Module) {
+	switch root := m.Path == ""; {
+	case root && m.File != "":
+		m.Path = path.Base(m.File)
+	case root:
+		m.Path = m.Name + " (root)"
+	case m.File != "":
+		m.Path = m.Place() + path.Ext(m.File)
+	}
+}
+
+// claim takes the module's place for it, numbering the module while the
+// place is another's.
+func claim(m *facts.Module, i int, places map[string]int) {
+	base := m.Place()
+	for n := 2; ; n++ {
+		if _, taken := places[m.Place()]; !taken {
+			break
 		}
+		m.Path = fmt.Sprintf("%s (%d)", base, n)
 	}
 	places[m.Place()] = i
 }

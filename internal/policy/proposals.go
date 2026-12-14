@@ -244,10 +244,9 @@ func (pr Proposal) over(modules []facts.Module) (facts.Regrouping, []string, err
 }
 
 // clash is the error of two modules the regrouping brings together on one
-// place. Two the scan itself has on one place are not its doing, wherever
-// it puts them: one name covers both, so they go together.
+// place. A scan has no two there by itself.
 func clash(modules []facts.Module, r facts.Regrouping) error {
-	at := map[string]facts.Module{}
+	at := map[string]string{}
 	for _, m := range modules {
 		if r.Omit[m.ID] {
 			continue
@@ -256,14 +255,10 @@ func clash(modules []facts.Module, r facts.Regrouping) error {
 		if !isMoved {
 			to = m.Place()
 		}
-		first, taken := at[to]
-		if !taken {
-			at[to] = m
-			continue
+		if first, taken := at[to]; taken {
+			return fmt.Errorf("%s and %s would both be at %s; put them in different groups, or leave one out", first, m.Place(), to)
 		}
-		if first.Place() != m.Place() {
-			return fmt.Errorf("%s and %s would both be at %s; put them in different groups, or leave one out", first.Place(), m.Place(), to)
-		}
+		at[to] = m.Place()
 	}
 	return nil
 }
