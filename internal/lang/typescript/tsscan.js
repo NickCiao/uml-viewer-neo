@@ -260,9 +260,35 @@ function main() {
     return n;
   }
 
+  // The lines of a file that hold code: some part of a token is on them.
+  // Any other line is empty or all comment. Only what spans lines is opened,
+  // so most of a file is not read a second time. Null when TypeScript will
+  // not list the tokens of a node, which it can refuse for broken code.
+  function codeLines(sf) {
+    const lines = new Set();
+    const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+    const open = [sf];
+    try {
+      while (open.length > 0) {
+        const node = open.pop();
+        if (ts.isJSDoc(node)) continue;
+        const from = lineOf(node.getStart(sf));
+        const to = lineOf(node.getEnd());
+        const parts = from === to ? [] : node.getChildren(sf);
+        for (const part of parts) open.push(part);
+        // one token, however many lines it is on: the text of a template is code
+        for (let line = from; parts.length === 0 && line <= to; line++) lines.add(line);
+      }
+    } catch (_) {
+      return null;
+    }
+    return lines;
+  }
+
   function functionsOf(file, sf) {
     const K = ts.SyntaxKind;
     const out = [];
+    const code = codeLines(sf);
     const isFn = (n) => n && (n.kind === K.ArrowFunction || n.kind === K.FunctionExpression);
     const nameOf = (n) => (n && n.name && n.name.getText(sf)) || null;
     const flags = (n) => ts.getCombinedModifierFlags(n);
@@ -318,9 +344,15 @@ function main() {
       // Coverage counts from the body. `const f = () => ...` is itself a
       // statement that runs at import, on the same line as a one-line body.
       const body = sf.getLineAndCharacterOfPosition(fn.body.getStart(sf));
+      // Node's report counts a line of comment, and an empty one, as run.
+      const blank = [];
+      for (let line = start.line + 1; code && line <= end.line + 1; line++) {
+        if (!code.has(line)) blank.push(line);
+      }
       out.push({
         name, file: rel(file), start: start.line + 1, end: end.line + 1,
         cover_start: body.line + 1, cover_col: body.character, cc: complexity(fn), exported,
+        ...(blank.length > 0 && { blank }),
       });
     }
 
