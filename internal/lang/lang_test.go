@@ -301,6 +301,15 @@ func TestMergeKeepsAModuleScannedTwiceOnceAndShowsTwoOnOnePlace(t *testing.T) {
 	if got := merge([]Source{goSrc}, goScan); !reflect.DeepEqual(got, goScan) {
 		t.Fatalf("one scan: %+v", got)
 	}
+	// a place a file's new name would take is taken already: the file is numbered from there
+	taken := facts.Scan{Lang: "typescript", Modules: []facts.Module{
+		{ID: "internal/page.ts.js", Path: "internal/page.ts", File: "internal/page.ts.js"},
+		{ID: "internal/page.ts", Path: "internal/page", File: "internal/page.ts"}}}
+	for _, got := range []map[string]string{places(merge([]Source{goSrc, tsSrc}, goScan, taken)), places(merge([]Source{tsSrc, goSrc}, taken, goScan))} {
+		if want := map[string]string{"m/internal/page": "internal/page", "internal/page.ts.js": "internal/page.ts", "internal/page.ts": "internal/page.ts (2)"}; !reflect.DeepEqual(got, want) {
+			t.Fatalf("places = %v", got)
+		}
+	}
 	// a shortened place gets the extension, not the whole file path, so it stays beside its siblings
 	short := facts.Scan{Lang: "typescript", Modules: []facts.Module{{ID: "web/src/internal/page.ts", Path: "internal/page", File: "web/src/internal/page.ts"}}}
 	if got := places(merge([]Source{goSrc, tsSrc}, goScan, short)); got["web/src/internal/page.ts"] != "internal/page.ts" {
@@ -311,6 +320,69 @@ func TestMergeKeepsAModuleScannedTwiceOnceAndShowsTwoOnOnePlace(t *testing.T) {
 	b := facts.Scan{Lang: "go", Modules: []facts.Module{{ID: "two/shop", Path: "shop", Dir: "shop/nested"}, {ID: "three/shop", Path: "shop", Dir: "shop/other"}}}
 	if got, want := places(merge([]Source{goSrc, goSrc}, a, b)), map[string]string{"one/shop": "shop", "two/shop": "shop (2)", "three/shop": "shop (3)"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("places = %v", got)
+	}
+}
+
+func TestMergeGivesTheRootModuleAnotherPlaceWhenItsNameIsAFolders(t *testing.T) {
+	// the root module has no path, and goes by its name: here the name of the folder beside it
+	root := facts.Module{ID: "m", Name: "shop", Lang: "go"}
+	folder := facts.Module{ID: "m/shop", Path: "shop", Name: "shop", Dir: "shop", Lang: "go"}
+	below := facts.Module{ID: "m/shop/cart", Path: "shop/cart", Name: "cart", Dir: "shop/cart", Lang: "go"}
+	want := map[string]string{"m": "shop (root)", "m/shop": "shop", "m/shop/cart": "shop/cart"}
+	// in one scan, whichever of the two comes first, and in two
+	for name, got := range map[string]facts.Scan{
+		"root first":  merge([]Source{goSrc}, facts.Scan{Lang: "go", Modules: []facts.Module{root, folder, below}}),
+		"root last":   merge([]Source{goSrc}, facts.Scan{Lang: "go", Modules: []facts.Module{folder, below, root}}),
+		"two sources": merge([]Source{goSrc, goSrc}, facts.Scan{Lang: "go", Modules: []facts.Module{root}}, facts.Scan{Lang: "go", Modules: []facts.Module{folder, below}}),
+	} {
+		if !reflect.DeepEqual(places(got), want) {
+			t.Errorf("%s: places = %v", name, places(got))
+		}
+	}
+	// the scan handed in is the one changed: what is made of it later names the same places
+	one := facts.Scan{Lang: "go", Modules: []facts.Module{root, folder}}
+	if got := merge([]Source{goSrc}, one); got.Modules[0].Place() != "shop (root)" || got.Prefix != one.Prefix {
+		t.Fatalf("one scan: %+v", got)
+	}
+
+	// a root module with a file goes by the file's own name: its place and the extension would name another file
+	initPy := facts.Module{ID: "__init__.py", Name: "shop", File: "__init__.py"}
+	shopPy := facts.Module{ID: "shop.py", Path: "shop", Name: "shop", File: "shop.py"}
+	pkg := facts.Module{ID: "shop/__init__.py", Path: "shop", Name: "shop", File: "shop/__init__.py"}
+	for name, c := range map[string]struct {
+		modules []facts.Module
+		want    map[string]string
+	}{
+		"a file of its name, root first":   {[]facts.Module{initPy, shopPy}, map[string]string{"__init__.py": "__init__.py", "shop.py": "shop"}},
+		"a file of its name, root last":    {[]facts.Module{shopPy, initPy}, map[string]string{"__init__.py": "__init__.py", "shop.py": "shop"}},
+		"a folder of its name, root first": {[]facts.Module{initPy, pkg}, map[string]string{"__init__.py": "__init__.py", "shop/__init__.py": "shop"}},
+		"a folder of its name, root last":  {[]facts.Module{pkg, initPy}, map[string]string{"__init__.py": "__init__.py", "shop/__init__.py": "shop"}},
+		// two root modules, of two languages: neither has a path, and the one with a file gives way
+		"two roots, the file last":  {[]facts.Module{root, initPy}, map[string]string{"m": "shop", "__init__.py": "__init__.py"}},
+		"two roots, the file first": {[]facts.Module{initPy, root}, map[string]string{"m": "shop", "__init__.py": "__init__.py"}},
+		// and of two with none the later does, as any two do
+		"two roots, no file": {[]facts.Module{root, {ID: "n", Name: "shop"}}, map[string]string{"m": "shop", "n": "shop (root)"}},
+		// the place it would go by is taken as well: it is numbered from there
+		"its new place taken": {[]facts.Module{{ID: "odd", Path: "shop (root)", Name: "x", Dir: "odd"}, root, folder},
+			map[string]string{"odd": "shop (root)", "m": "shop (root) (2)", "m/shop": "shop"}},
+		// one with its file in a folder the tree leaves out goes by the file's name alone
+		"its file in a folder": {[]facts.Module{{ID: "src/index.ts", Name: "shop", File: "src/index.ts"}, folder},
+			map[string]string{"src/index.ts": "index.ts", "m/shop": "shop"}},
+		// of two files on one place the later makes way
+		"two files": {[]facts.Module{{ID: "page.ts", Path: "page", File: "page.ts"}, {ID: "page.js", Path: "page", File: "page.js"}},
+			map[string]string{"page.ts": "page", "page.js": "page.js"}},
+		// who has a place is kept as modules make way: a third comes for the place the second took from the first
+		"a third for the place": {[]facts.Module{initPy, shopPy, folder},
+			map[string]string{"__init__.py": "__init__.py", "shop.py": "shop.py", "m/shop": "shop"}},
+		// and a third for the place the first went to
+		"a third for the new place": {[]facts.Module{initPy, folder, {ID: "odd", Path: "__init__.py", Name: "x", Dir: "odd"}},
+			map[string]string{"__init__.py": "__init__.py.py", "m/shop": "shop", "odd": "__init__.py"}},
+		// a root module whose name nothing else has stays where it is
+		"nothing in its way": {[]facts.Module{root, below}, map[string]string{"m": "shop", "m/shop/cart": "shop/cart"}},
+	} {
+		if got := places(merge([]Source{goSrc}, facts.Scan{Modules: c.modules})); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: places = %v, want %v", name, got, c.want)
+		}
 	}
 }
 
