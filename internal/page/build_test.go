@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 
 	"uml-viewer-neo/internal/facts"
@@ -114,6 +115,76 @@ func TestBuildCarriesScoresAndLeavesUnmeasuredModulesUnlit(t *testing.T) {
 	cart := find(p, "src/cart/index.ts")
 	if cart.Grade != facts.Unlit || cart.Stats != nil {
 		t.Fatalf("cart = %+v", cart)
+	}
+}
+
+func TestBuildGradesNothingThatHasAFunctionChangedSinceTheTests(t *testing.T) {
+	// A Go package of two files, of which extra.go has changed since the tests ran: its functions
+	// have no score. Till has a method in each file, Log its one in extra.go, Coin its one in till.go.
+	fn := func(name, file string) facts.Function {
+		return facts.Function{Name: name, File: "shop/till/" + file, CC: 1}
+	}
+	scan := facts.Scan{Modules: []facts.Module{
+		{ID: "m/shop/till", Path: "shop/till", Name: "till", Dir: "shop/till",
+			Types:     []facts.Type{{Name: "Till", File: "shop/till/till.go"}, {Name: "Log", File: "shop/till/extra.go"}, {Name: "Coin", File: "shop/till/till.go"}},
+			Functions: []facts.Function{fn("Till.Add", "till.go"), fn("Till.Sum", "extra.go"), fn("Log.Write", "extra.go"), fn("Coin.Value", "till.go"), fn("Open", "till.go")}},
+		{ID: "m/shop/cart", Path: "shop/cart", Name: "cart", Dir: "shop/cart",
+			Functions: []facts.Function{{Name: "Count", File: "shop/cart/cart.go", CC: 1}}},
+	}}
+	one := facts.FunctionScore{Coverage: 1, CRAP: 1}
+	scores := facts.Scores{
+		"m/shop/till": {Grade: facts.Green, Stats: &facts.Stats{Mu: 1, Max: 1}, Functions: map[string]facts.FunctionScore{"Till.Add": one, "Coin.Value": one, "Open": one}},
+		"m/shop/cart": {Grade: facts.Green, Stats: &facts.Stats{Mu: 1, Max: 1}, Functions: map[string]facts.FunctionScore{"Count": one}},
+	}
+	grades := func(p facts.Page) map[string]facts.Grade {
+		till := find(p, "m/shop/till")
+		out := map[string]facts.Grade{"till": till.Grade, "(functions)": till.Funcs.Grade, "cart": find(p, "m/shop/cart").Grade}
+		for _, pt := range till.Types {
+			out[pt.Name] = pt.Grade
+		}
+		return out
+	}
+
+	// The three functions left are all green. A lamp lit by them alone would say the package is,
+	// and a red one could turn green for a file being saved.
+	p := Build(scan, scores, Options{Stale: []string{"shop/till/extra.go"}})
+	want := map[string]facts.Grade{"till": facts.Unlit, "Till": facts.Unlit, "Log": facts.Unlit, "Coin": facts.Green, "(functions)": facts.Green, "cart": facts.Green}
+	if got := grades(p); !reflect.DeepEqual(got, want) {
+		t.Fatalf("grades = %v, want %v", got, want)
+	}
+	till := find(p, "m/shop/till")
+	if till.Stats != nil || till.Types[0].Stats != nil || till.Functions[0].CRAP == nil || till.Functions[1].CRAP != nil {
+		t.Fatalf("till = %+v: no stats where there is no grade, and each function as it was scored", till)
+	}
+	// nor is the folder graded: the cart's one function would pass for all that is in it
+	if shop, graded := p.Folders["shop"]; graded {
+		t.Fatalf("folder shop = %+v, though a file under it has changed", shop)
+	}
+	// the page is told which files, under the name the page reads
+	if data, _ := json.Marshal(p); !strings.Contains(string(data), `"stale":["shop/till/extra.go"]`) {
+		t.Fatalf("the page data does not name the changed file: %s", data)
+	}
+
+	// A proposal's folders are graded the same way: one that leaves the package out has nothing
+	// changed in the folder, and one that moves the cart away takes its grade along.
+	p = Build(scan, scores, Options{Stale: []string{"shop/till/extra.go"}, Proposals: []facts.Regrouping{
+		{ID: "without", Name: "without", Omit: map[string]bool{"m/shop/till": true}},
+		{ID: "apart", Name: "apart", Places: map[string]string{"m/shop/cart": "sold/cart"}},
+	}})
+	without, apart := p.Proposals[0].Folders, p.Proposals[1].Folders
+	if without["shop"].Functions != 1 || len(apart) != 1 || apart["sold"].Functions != 1 {
+		t.Fatalf("folders of the proposals: without the package %v, with the cart apart %v", without, apart)
+	}
+
+	// With nothing changed, a function that has no score is only one the report left out: the rest
+	// grade the package, as they always have.
+	p = Build(scan, scores, Options{})
+	want = map[string]facts.Grade{"till": facts.Green, "Till": facts.Green, "Log": facts.Unlit, "Coin": facts.Green, "(functions)": facts.Green, "cart": facts.Green}
+	if got := grades(p); !reflect.DeepEqual(got, want) || p.Stale != nil || p.Folders["shop"].Functions != 4 {
+		t.Fatalf("with nothing changed: grades = %v, want %v; stale %v; folder %+v", got, want, p.Stale, p.Folders["shop"])
+	}
+	if data, _ := json.Marshal(p); strings.Contains(string(data), "stale") {
+		t.Fatalf("the page data speaks of changed files when none has: %s", data)
 	}
 }
 

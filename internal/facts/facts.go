@@ -151,11 +151,16 @@ type Scores map[string]ModuleScore
 // Page is the document embedded in index.html and written to data.json.
 // model.js is its only reader in the page. Levels is how many levels the
 // policy's dependency rule has, 0 when it has none. Proposals are the
-// policy's other ways to group the modules, each a tree of its own.
+// policy's other ways to group the modules, each a tree of its own. Stale
+// is the files that hold something else than they did when the tests that
+// wrote their coverage report ran: the report tells lines by number, so
+// their functions are left unmeasured until the tests run again, and
+// nothing that has one of them is graded.
 type Page struct {
 	Repo         string            `json:"repo"`
 	ScannedAt    string            `json:"scannedAt"`
 	CoverageAt   string            `json:"coverageAt,omitempty"`
+	Stale        []string          `json:"stale,omitempty"`
 	EditorPrefix string            `json:"editorPrefix"`
 	Bands        map[string]string `json:"bands,omitempty"`
 	Levels       int               `json:"levels,omitempty"`
@@ -235,7 +240,8 @@ type FolderScore struct {
 }
 
 // Folders is keyed by folder path ("orders", "orders/cart"). A folder
-// missing from it has nothing measured under it and is unlit.
+// missing from it is unlit: nothing under it was measured, or a file
+// under it has changed since the tests ran.
 type Folders map[string]FolderScore
 
 // Regrouping is a proposal of the policy, resolved against a scan: the

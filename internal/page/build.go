@@ -14,10 +14,11 @@ import (
 // Libraries, EditorPrefix, Levels, Ranks and Proposals are the policy,
 // already resolved: Ranks is each ranked module's level, 1 for the
 // outermost of Levels. Bands describes each grade's cut-off in words for
-// the card.
+// the card. Stale is the files with functions that are not scored because
+// they have changed since the tests ran: nothing that has one is graded.
 type Options struct {
 	Repo, ScannedAt, CoverageAt, EditorPrefix string
-	Libraries                                 []string
+	Stale, Libraries                          []string
 	Bands                                     map[string]string
 	Levels                                    int
 	Ranks                                     map[string]int
@@ -35,9 +36,12 @@ func Build(scan facts.Scan, scores facts.Scores, o Options) facts.Page {
 			declared[facts.TypeRef{Module: m.ID, Type: t.Name}] = true
 		}
 	}
-	used := map[string]bool{}
+	used, changed := map[string]bool{}, map[string]bool{}
+	for _, file := range o.Stale {
+		changed[file] = true
+	}
 	p := facts.Page{
-		Repo: o.Repo, ScannedAt: o.ScannedAt, CoverageAt: o.CoverageAt,
+		Repo: o.Repo, ScannedAt: o.ScannedAt, CoverageAt: o.CoverageAt, Stale: o.Stale,
 		EditorPrefix: o.EditorPrefix, Bands: o.Bands, Levels: o.Levels, Notes: scan.Notes,
 		Modules: []facts.PageModule{}, Libraries: []facts.Library{},
 	}
@@ -48,16 +52,16 @@ func Build(scan facts.Scan, scores facts.Scores, o Options) facts.Page {
 			Functions: functions(m, score), Uses: uses(m, ids, o.Libraries, used),
 		}
 		pm.Breaks, pm.Kinds = breaks(pm, o.Ranks), kinds(m, ids)
-		if measured {
+		if measured && !changedIn(pm.Functions, changed) {
 			pm.Grade, pm.Stats = score.Grade, score.Stats
 		}
-		pm.Types, pm.Funcs = types(m, pm.Functions, measured, declared)
+		pm.Types, pm.Funcs = types(m, pm.Functions, measured, declared, changed)
 		p.Modules = append(p.Modules, pm)
 	}
 	sort.Slice(p.Modules, func(i, j int) bool { return p.Modules[i].ID < p.Modules[j].ID })
-	p.Folders = metrics.Folders(p.Modules)
+	p.Folders = metrics.Folders(p.Modules, changed)
 	for _, r := range o.Proposals {
-		p.Proposals = append(p.Proposals, proposal(p.Modules, r))
+		p.Proposals = append(p.Proposals, proposal(p.Modules, r, changed))
 	}
 	for _, l := range o.Libraries {
 		if used[l] {
@@ -85,7 +89,7 @@ func functions(m facts.Module, score facts.ModuleScore) []facts.PageFunction {
 // proposal is the page's modules as r groups them: the tree of each one it
 // moves, the ones it leaves out, and its folders graded as the page's own
 // are, each from the measured functions under it.
-func proposal(modules []facts.PageModule, r facts.Regrouping) facts.Proposal {
+func proposal(modules []facts.PageModule, r facts.Regrouping, changed map[string]bool) facts.Proposal {
 	out := facts.Proposal{ID: r.ID, Name: r.Name, Trees: map[string][]string{}}
 	var kept []facts.PageModule
 	for _, m := range modules {
@@ -99,7 +103,7 @@ func proposal(modules []facts.PageModule, r facts.Regrouping) facts.Proposal {
 		}
 		kept = append(kept, m)
 	}
-	out.Folders = metrics.Folders(kept)
+	out.Folders = metrics.Folders(kept, changed)
 	return out
 }
 
@@ -151,7 +155,7 @@ func kinds(m facts.Module, ids map[string]bool) map[string]string {
 // types gives a module's types as the page sees them, each graded on its
 // methods, and the module's other functions graded together. A module that
 // declares no types has neither: there is nothing below it to open.
-func types(m facts.Module, fns []facts.PageFunction, measured bool, declared map[facts.TypeRef]bool) ([]facts.PageType, *facts.PageFuncs) {
+func types(m facts.Module, fns []facts.PageFunction, measured bool, declared map[facts.TypeRef]bool, changed map[string]bool) ([]facts.PageType, *facts.PageFuncs) {
 	if len(m.Types) == 0 {
 		return nil, nil
 	}
@@ -167,21 +171,35 @@ func types(m facts.Module, fns []facts.PageFunction, measured bool, declared map
 	out := make([]facts.PageType, 0, len(m.Types))
 	for _, t := range m.Types {
 		pt := facts.PageType{Name: t.Name, Interface: t.Interface, File: t.File, Line: t.Line, Uses: onPage(t.Uses, declared)}
-		pt.Grade, pt.Stats = pooled(methods[t.Name], measured)
+		pt.Grade, pt.Stats = pooled(methods[t.Name], measured, changed)
 		out = append(out, pt)
 	}
 	funcs := &facts.PageFuncs{Uses: onPage(m.FuncUses, declared)}
 	if len(others) == 0 && len(funcs.Uses) == 0 {
 		return out, nil
 	}
-	funcs.Grade, funcs.Stats = pooled(others, measured)
+	funcs.Grade, funcs.Stats = pooled(others, measured, changed)
 	return out, funcs
 }
 
+// changedIn is whether any of the functions is in a file that has changed
+// since the tests ran. What has one is not graded: the functions left
+// would pass for all of them, and a lamp could turn green for a file
+// being saved.
+func changedIn(fns []facts.PageFunction, changed map[string]bool) bool {
+	for _, f := range fns {
+		if changed[f.File] {
+			return true
+		}
+	}
+	return false
+}
+
 // pooled grades some of a module's functions taken together, as a module
-// is graded: unlit when the module was not measured or none of them was,
-// and green with no stats when there are none to measure.
-func pooled(fns []facts.PageFunction, measured bool) (facts.Grade, *facts.Stats) {
+// is graded: unlit when the module was not measured, none of them was, or
+// one of them has changed since, and green with no stats when there are
+// none to measure.
+func pooled(fns []facts.PageFunction, measured bool, changed map[string]bool) (facts.Grade, *facts.Stats) {
 	var craps []float64
 	for _, f := range fns {
 		if f.CRAP != nil {
@@ -189,7 +207,7 @@ func pooled(fns []facts.PageFunction, measured bool) (facts.Grade, *facts.Stats)
 		}
 	}
 	switch {
-	case !measured || (len(craps) == 0 && len(fns) > 0):
+	case !measured || changedIn(fns, changed) || (len(craps) == 0 && len(fns) > 0):
 		return facts.Unlit, nil
 	case len(fns) == 0:
 		return facts.Green, nil

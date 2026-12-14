@@ -195,18 +195,44 @@ func Score(scan facts.Scan, cov *Coverage) facts.Scores {
 	return scores
 }
 
+// scored is the scores of a module's measured functions.
+func scored(m facts.PageModule) []float64 {
+	var craps []float64
+	for _, f := range m.Functions {
+		if f.CRAP != nil {
+			craps = append(craps, *f.CRAP)
+		}
+	}
+	return craps
+}
+
+// holding is the folders that hold a function of one of the files. A
+// module's own place is among them: it is a folder too when other modules
+// sit under it.
+func holding(modules []facts.PageModule, files map[string]bool) map[string]bool {
+	out := map[string]bool{}
+	for _, m := range modules {
+		if !slices.ContainsFunc(m.Functions, func(f facts.PageFunction) bool { return files[f.File] }) {
+			continue
+		}
+		for depth := 1; depth <= len(m.Tree); depth++ {
+			out[strings.Join(m.Tree[:depth], "/")] = true
+		}
+	}
+	return out
+}
+
 // Folders grades every folder from all the measured functions under it, so a
 // big folder's lamp says how much of its code is risky rather than taking
-// its one worst module. Unmeasured functions are left out of the pool.
-func Folders(modules []facts.PageModule) facts.Folders {
+// its one worst module. Unmeasured functions are left out of the pool. A
+// folder that holds a function of a file in changed, one that has changed
+// since the tests ran, has no grade, as a module that holds one has none:
+// the functions left would pass for all of them, and the lamp could turn
+// green for a file being saved.
+func Folders(modules []facts.PageModule, changed map[string]bool) facts.Folders {
 	pools, folders := map[string][]float64{}, map[string]bool{}
 	for _, m := range modules {
-		var craps []float64
-		for _, f := range m.Functions {
-			if f.CRAP != nil {
-				craps = append(craps, *f.CRAP)
-			}
-		}
+		craps := scored(m)
 		// Depth len(m.Tree) is the module's own path, which is a folder too
 		// when other modules sit under it (a Go package with sub-packages).
 		for depth := 1; depth <= len(m.Tree); depth++ {
@@ -214,6 +240,9 @@ func Folders(modules []facts.PageModule) facts.Folders {
 			pools[key] = append(pools[key], craps...)
 			folders[key] = folders[key] || depth < len(m.Tree)
 		}
+	}
+	for key := range holding(modules, changed) {
+		delete(pools, key)
 	}
 	out := facts.Folders{}
 	for key, craps := range pools {

@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -311,10 +312,11 @@ func TestServeRunsTheTestsOnceAndThenReadsTheirReportWheneverItIsWritten(t *test
 	}
 	next := followed(t, s)
 
-	// The report is written anew with nothing covered, as another test run might.
-	reports, _ := filepath.Glob(filepath.Join(dir, ".umlv/raw/*"))
-	if len(reports) != 1 {
-		t.Fatalf("reports in .umlv/raw: %v, want one", reports)
+	// The report is written anew with nothing covered, as another test run might. Beside it is
+	// what umlv keeps of its own run, which says nothing of this one.
+	reports, _ := filepath.Glob(filepath.Join(dir, ".umlv/raw/*.out"))
+	if kept, _ := filepath.Glob(filepath.Join(dir, ".umlv/raw/*")); len(reports) != 1 || len(kept) != 2 {
+		t.Fatalf("in .umlv/raw: %v, want one report and what umlv keeps of the run", kept)
 	}
 	report, _ := os.ReadFile(reports[0])
 	os.WriteFile(reports[0], regexp.MustCompile(`(?m) \d+$`).ReplaceAll(report, []byte(" 0")), 0o644)
@@ -393,6 +395,53 @@ func TestServeWatchesTheReportsOfTheLastScanNotOfTheFirst(t *testing.T) {
 	json.Unmarshal([]byte(data), &p)
 	if name != "page" || p.CoverageAt == "" {
 		t.Errorf("after the report the policy names was written: event %q, coverage measured at %q; want a page that read it", name, p.CoverageAt)
+	}
+}
+
+func TestServeLeavesAFileChangedSinceTheTestsUnscoredUntilTheyRunAgain(t *testing.T) {
+	dir := copyShop(t)
+	tested(t, dir)
+	s := served(t, "--no-open", dir)
+	next := followed(t, s)
+	page := func(when string) facts.Page {
+		t.Helper()
+		name, data := next()
+		var p facts.Page
+		if json.Unmarshal([]byte(data), &p); name != "page" {
+			t.Fatalf("%s: event %q, want a page", when, name)
+		}
+		return p
+	}
+	if !strings.Contains(s.out.String(), "2 green, 0 unlit") || strings.Contains(s.errOut.String(), "changed") {
+		t.Fatalf("the first scan said %s%s", s.out, s.errOut)
+	}
+
+	// Three lines added at the top of cart.go: every line the report names is another now.
+	cart := filepath.Join(dir, "internal/cart/cart.go")
+	text, _ := os.ReadFile(cart)
+	os.WriteFile(cart, append([]byte("// one\n// two\n// three\n"), text...), 0o644)
+	p := page("after the edit")
+	if m := byID(p)["github.com/acme/shop/internal/cart"]; !slices.Equal(p.Stale, []string{"internal/cart/cart.go"}) || m.Grade != facts.Unlit {
+		t.Fatalf("after the edit: stale %v, cart %+v", p.Stale, m)
+	}
+	if !strings.Contains(s.errOut.String(), cartStale) {
+		t.Errorf("after the edit umlv said %s", s.errOut)
+	}
+
+	// The tests run again, in another terminal. Their report goes and comes back, and then what
+	// umlv keeps of the run: the page follows, and ends with the file scored.
+	if code, _, errOut, _ := umlv(t, "--metrics", "--no-open", dir); code != 0 {
+		t.Fatalf("the tests, run again: exit %d: %s", code, errOut)
+	}
+	for pages := 1; ; pages++ {
+		p = page("after the tests ran again")
+		m := byID(p)["github.com/acme/shop/internal/cart"]
+		if p.Stale == nil && m.Grade != facts.Unlit {
+			break
+		}
+		if pages == 6 {
+			t.Fatalf("after the tests ran again: stale %v, cart %+v", p.Stale, m)
+		}
 	}
 }
 
