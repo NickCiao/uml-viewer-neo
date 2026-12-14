@@ -224,8 +224,20 @@ function proposalMark(page) {
   return `<p class="proposal"><b>Proposal</b> ${esc(name)}: ${says}${left}</p>`;
 }
 
+// A file that has changed since the tests ran is not scored by them: their
+// report tells lines by number, and the file may have other code on them now.
+const isStale = (page, f) => (page.stale || []).includes(f.file);
+
+// The header counts those files beside the time of the coverage they have
+// changed since: the ones with functions on this page, as a proposal can
+// leave modules out.
+function staleCount(page) {
+  const files = new Set(page.modules.flatMap((m) => m.functions).filter((f) => isStale(page, f)).map((f) => f.file));
+  return files.size ? ` · <span class="stale">${plural(files.size, 'file')} changed since</span>` : '';
+}
+
 const times = (page) => `<span class="label">scanned</span> ${stamp(page.scannedAt)} · <span class="label">coverage</span> ` +
-  (page.coverageAt ? stamp(page.coverageAt) : 'none yet');
+  (page.coverageAt ? stamp(page.coverageAt) : 'none yet') + staleCount(page);
 
 // notices is what the page has to say above the diagram: one, several or none.
 export function renderHeader(page, view, notices, ui) {
@@ -290,12 +302,24 @@ function moduleSection(page, m, title) {
 }
 
 // The grade of a module, or of a type or the other functions inside one,
-// with the functions it was read from, worst first.
+// with the functions it was read from, worst first. One with a function
+// that has changed since the tests ran has no grade: the rest of its
+// functions are listed with their scores all the same.
 function gradeSection(page, m, title) {
-  if (m.grade === 'unlit') return `<p>${title}: not measured</p>`;
+  const stale = staleLine(page, m.functions);
+  if (m.grade === 'unlit') return `<p>${title}: not measured</p>` + stale + (stale ? functionTable(page, m.functions) : '');
   if (!m.stats) return `<p>${title}: ${m.grade} (no functions to score)</p>`;
   return `<p>${title}: ${m.grade} (μ + σ = ${fmt(m.stats.mu + m.stats.sigma)}; ${m.grade} is ${bandOf(page, m.grade)})</p>` +
     statsLine(m.stats) + functionTable(page, m.functions);
+}
+
+// What a card says of the functions that have changed since the tests
+// ran, and what measures them again.
+function staleLine(page, functions) {
+  const n = functions.filter((f) => isStale(page, f)).length;
+  if (n === 0) return '';
+  const what = n === functions.length ? 'Changed' : `${n} of ${functions.length} functions changed`;
+  return `<p class="stale">${what} since the tests last ran, so there is no grade. Run <code>umlv --metrics</code> to measure again.</p>`;
 }
 
 function functionTable(page, functions) {
@@ -307,12 +331,14 @@ function functionTable(page, functions) {
 
 const orDash = (value, show) => (value != null ? show(value) : '–');
 
-// The first row is the worst function, when it has a score at all.
+// The first row is the worst function, when it has a score at all. One
+// whose file has changed since the tests ran says so where its coverage would be.
 function functionRow(page, f, top) {
+  const covered = isStale(page, f) ? 'changed' : orDash(f.coverage, (c) => `${Math.round(c * 100)}%`);
   return `<tr${top && f.crap != null ? ' class="worst"' : ''}>` +
     `<td>${visibility(f)} <a href="${link(page, f.file, f.line)}">${esc(f.name)}</a></td>` +
     `<td>${orDash(f.crap, fmt)}</td><td>${f.cc}</td>` +
-    `<td>${orDash(f.coverage, (c) => `${Math.round(c * 100)}%`)}</td></tr>`;
+    `<td>${covered}</td></tr>`;
 }
 
 // The UML mark for whether other modules can call a function.
@@ -320,8 +346,13 @@ const visibility = (f) => f.exported
   ? '<span class="vis" title="exported">+</span>'
   : '<span class="vis" title="not exported">−</span>';
 
+// The functions of the modules in a folder, its own module's among them.
+const inside = (page, key) => page.modules.filter((m) => `${m.tree.join('/')}/`.startsWith(`${key}/`)).flatMap((m) => m.functions);
+
+// A folder that holds a function changed since the tests ran has no grade,
+// as a module that holds one has none.
 function folderGrade(page, b) {
-  if (!b.pool) return '<p>Grade: not measured</p>';
+  if (!b.pool) return '<p>Grade: not measured</p>' + staleLine(page, inside(page, b.key));
   const s = b.pool.stats;
   return `<p>Grade: ${b.grade} (μ + σ = ${fmt(s.mu + s.sigma)} over all ${b.pool.functions} measured functions inside; ` +
     `${b.grade} is ${bandOf(page, b.grade)})</p>` + statsLine(s);
@@ -333,7 +364,7 @@ function folderSection(page, b) {
   const worst = b.worst ? `<p>Worst module: ${esc(b.worst.label)}, ${b.worst.grade} (μ + σ = ${fmt(b.worst.score)})</p>` : '';
   const measured = b.measured === b.modules
     ? `<p>${b.measured} of ${b.modules} measured</p>`
-    : `<p>${b.measured} of ${b.modules} modules measured; the grade covers only those</p>`;
+    : `<p>${b.measured} of ${b.modules} modules measured${b.pool ? '; the grade covers only those' : ''}</p>`;
   return folderGrade(page, b) + worst + measured + `<button data-open="${esc(b.key)}">Open</button>` +
     `<h3>Contents</h3><ul>${items}</ul>`;
 }

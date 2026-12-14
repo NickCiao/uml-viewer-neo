@@ -17,7 +17,8 @@ umlv --metrics --no-open <repo>   # also runs the repo's tests with coverage: ca
 
 - Always pass `--no-open`; without it a browser opens on the human's screen.
 - `--metrics` runs the repo's own test suite. Do it only when running tests is acceptable here.
-  A plain run reuses the last coverage report, so grades survive between runs.
+  A plain run reuses the last coverage report, so grades survive between runs, except for files
+  that have changed since those tests ran (`stale` below).
 - Stdout is one summary line: how many modules, and how many of each grade. When imports break the
   policy's dependency rule, a line on stderr says how many.
 - It writes only inside `<repo>/.umlv/` and does not git-ignore it. Keep it out of commits.
@@ -38,7 +39,7 @@ umlv --metrics --no-open <repo>   # also runs the repo's tests with coverage: ca
 | `modules[].lang` | `go`, `typescript`, `python` or `rust` |
 | `modules[].tree` | Array: the module's place in the folder tree, ending with its own name, e.g. `["cart","basket"]` for `src/cart/basket.ts`. Not the file path |
 | `modules[].source` | Repo-relative file, or directory for a Go package |
-| `modules[].grade` | `green`, `amber`, `red`, or `unlit` (not measured) |
+| `modules[].grade` | `green`, `amber`, `red`, or `unlit` (not measured, or a file of it has changed since the tests ran) |
 | `modules[].stats` | `mu`, `sigma`, `max` of the module's function CRAP scores; absent when unlit, or when the module has no functions (then green) |
 | `modules[].functions[]` | `name`, `file`, `line`, `exported` (other modules can call it), `cc`, and when measured `coverage` (0 to 1) and `crap`. A `name` is the module's only one by that name: two that would share one have where they start added, as in `init (a.go:3)` |
 | `modules[].uses` | IDs of the modules it imports, and `lib:<name>` for libraries listed in the policy |
@@ -46,8 +47,9 @@ umlv --metrics --no-open <repo>   # also runs the repo's tests with coverage: ca
 | `modules[].types[]` | Go only: the types the package declares. `name`, `file`, `line`, `interface` (true or absent), `grade` and `stats` over its methods (the functions named `<name>.<method>`), and `uses`: the project types it names, each `{module, type}` plus `kind` (`"implements"` or `"inherits"`) when it is more than a use. Read from syntax, not type-checked |
 | `modules[].funcs` | Go only, beside `types`: `grade`, `stats` and `uses` for the package's functions that are no type's methods |
 | `levels`, `modules[].level`, `modules[].breaks` | Only when the policy sets `levels` (the dependency rule): how many levels there are, the module's level counted from the outside in (absent when unranked), and the IDs in `uses` that sit in a level further out, which the rule forbids. The policy names levels by folder as in `tree` (`"internal/lang"`) or by repo path, never by `id` |
-| `folders` | Keyed by folder path (`"cart"`, `"internal/lang"`): `grade`, `stats` and `functions`, pooled over every measured function under the folder; absent when nothing under it was measured |
+| `folders` | Keyed by folder path (`"cart"`, `"internal/lang"`): `grade`, `stats` and `functions`, pooled over every measured function under the folder; absent when nothing under it was measured, or when a file under it is in `stale` |
 | `coverageAt` | When the coverage report was written, the oldest when several languages each have one; absent means never measured |
+| `stale` | Optional: repo-relative source files that have changed since the tests behind the report ran. Their functions have no `coverage` or `crap`. A module with such a function is `unlit` and has no `stats`, though its other functions keep their scores; so is a Go type with such a method, and a folder with such a function anywhere under it is not in `folders`. Absent when no file has. Known only when `umlv --metrics` ran those tests itself |
 | `bands` | Each grade's cut-off on μ + σ, in words |
 | `proposals[]` | Only when the policy has `[[proposals]]`: other ways to group the folders, which the code does not have. `id` (the name as the page's link carries it, `#p=<id>`), `name`, `trees` (for each module the proposal moves, by `id`, its `tree` there), `omit` (IDs of the modules it leaves out; absent when none) and `folders` (as the top-level `folders`, for the proposal's own tree). A module not in `trees` or `omit` is where `modules[].tree` says |
 | `notes` | Optional: what the scan or the policy left out, names in the policy's `omit`, `levels` or `proposals` that matched nothing, and proposals left off the page (also on stderr as `umlv: note:`) |
@@ -71,8 +73,10 @@ jq -r --arg id src/shapes.ts '.modules[] | select((.kinds // {})[$id]) | "\(.kin
 # Go: the types that implement an interface, as "module.Type"
 jq -r --arg m example.com/shop/ports --arg t Repo '.modules[] | .id as $id | (.types // [])[]
   | select(any(.uses[]?; .module == $m and .type == $t and .kind == "implements")) | "\($id).\(.name)"' "$D"
-# Never measured
+# Never measured, or not graded because a file changed since the tests ran
 jq -r '.modules[] | select(.grade == "unlit") | .id' "$D"
+# The files that changed since the tests ran
+jq -r '(.stale // [])[]' "$D"
 # Imports that break the dependency rule (needs levels in the policy)
 jq -r '.modules[] | .id as $from | (.breaks // [])[] | "\($from) -> \(.)"' "$D"
 ```
@@ -84,9 +88,12 @@ jq -r '.modules[] | .id as $from | (.breaks // [])[] | "\($from) -> \(.)"' "$D"
 - A module's grade reads μ + σ of its functions' CRAP (cut-offs in `bands`), so one very bad
   function can make a module red. A folder's grade pools all the functions under it, so a red
   module can sit inside a green folder: look at the modules, not just the folders.
-- `unlit` means not measured: no coverage report yet, or none covers the module's files. It is not a
-  bad grade. Say so when you report.
-- Grades are only as fresh as `coverageAt`. If the code changed since, re-run with `--metrics`.
+- `unlit` means not measured: no coverage report yet, none covers the module's files, or one of its
+  files is in `stale`. It is not a bad grade. Say so when you report.
+- Grades are as fresh as `coverageAt`. A file changed since then is in `stale`, and its module and
+  the folders it is in are `unlit` until `--metrics` runs again. `umlv` knows what changed only for tests it ran itself with
+  `--metrics`: with a report from elsewhere `stale` is absent, so treat the grades of files edited
+  after `coverageAt` as out of date.
 - `uses` counts type-only imports too. Libraries appear only if listed in `.umlv/policy.toml`.
 - Folders and modules listed under `omit` in `.umlv/policy.toml` are absent from `data.json`
   altogether, grades included; stderr says how many were left out.

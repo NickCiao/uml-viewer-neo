@@ -2,6 +2,8 @@ package metrics
 
 import (
 	"math"
+	"reflect"
+	"sort"
 	"strings"
 	"testing"
 
@@ -234,7 +236,7 @@ func TestFoldersPoolEveryMeasuredFunctionUnderThem(t *testing.T) {
 		{Tree: []string{"a", "b", "z"}, Functions: []facts.PageFunction{{Name: "unmeasured"}}},
 		{Tree: []string{"top"}, Functions: fns(5)},
 	}
-	got := Folders(modules)
+	got := Folders(modules, nil)
 	a, ok := got["a"]
 	if !ok || a.Grade != facts.Green || a.Functions != 21 || a.Stats.Max != 20 || !near(a.Stats.Mu, 40.0/21) {
 		t.Fatalf("a = %+v %+v", a, a.Stats)
@@ -244,5 +246,47 @@ func TestFoldersPoolEveryMeasuredFunctionUnderThem(t *testing.T) {
 	}
 	if len(got) != 1 {
 		t.Fatalf("only folders get a score, got %v", got)
+	}
+}
+
+func TestAFolderThatHoldsAFileChangedSinceTheTestsHasNoGrade(t *testing.T) {
+	in := func(file string, craps ...float64) []facts.PageFunction {
+		out := fns(craps...)
+		for i := range out {
+			out[i].File = file
+		}
+		return out
+	}
+	modules := []facts.PageModule{
+		{Tree: []string{"a", "x", "p"}, Functions: in("a/x/p/p.go", 1)},
+		{Tree: []string{"a", "x", "q"}, Functions: append(in("a/x/q/q.go", 1), facts.PageFunction{Name: "new", File: "a/x/q/new.go"})},
+		{Tree: []string{"a", "y", "r"}, Functions: in("a/y/r/r.go", 2)},
+		{Tree: []string{"b"}, Functions: in("b/b.go", 3)}, // a module that is a folder too
+		{Tree: []string{"b", "s"}, Functions: in("b/s/s.go", 3)},
+	}
+	graded := func(changed ...string) []string {
+		files := map[string]bool{}
+		for _, file := range changed {
+			files[file] = true
+		}
+		var out []string
+		for folder := range Folders(modules, files) {
+			out = append(out, folder)
+		}
+		sort.Strings(out)
+		return out
+	}
+	// The functions left under a/x are all green: lit by them the folder would say all of it is,
+	// and so would the folder it is in. The folder beside it holds nothing changed.
+	if got := graded("a/x/q/new.go"); !reflect.DeepEqual(got, []string{"a/y", "b"}) {
+		t.Fatalf("with a file of a/x/q changed, graded = %v", got)
+	}
+	// a module's own file changes the folder the module is
+	if got := graded("b/b.go"); !reflect.DeepEqual(got, []string{"a", "a/x", "a/y"}) {
+		t.Fatalf("with the file of b changed, graded = %v", got)
+	}
+	// a file with no function on the page changes no folder
+	if got := graded("a/x/notes.go"); !reflect.DeepEqual(got, []string{"a", "a/x", "a/y", "b"}) {
+		t.Fatalf("with nothing of theirs changed, graded = %v", got)
 	}
 }

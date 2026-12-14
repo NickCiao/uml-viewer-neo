@@ -19,6 +19,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--cream); outline
 .times { margin-left: auto; font-size: 12px; color: var(--cream-dim); }
 .label { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--brass); }
 .notice { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--brass); }
+/* Scores that are missing because the code is newer than the tests: brass, as a notice is. */
+.stale { color: var(--brass); }
+#card .stale { font-size: 12px; }
 .diagrams { flex-basis: 100%; font-size: 12px; color: var(--cream-dim); }
 .diagrams a { color: var(--brass); cursor: pointer; text-decoration: none; }
 .diagrams a.here { color: var(--cream); }

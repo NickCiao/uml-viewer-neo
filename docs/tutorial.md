@@ -164,9 +164,14 @@ redraws by itself, in the folder you were in, with the same box selected and the
 word `live` in the header says the page is following the code.
 
 The tests are the slow part, so `--serve --metrics` runs them once, at the start. After that the
-lamps change when the coverage report does: run `umlv --metrics` in another terminal when you want
-them fresh. Until you do, the report is older than your code, and a lamp can drift a little as you
-edit, because the report counts lines by number. The header shows when each was made.
+report is older than whatever you change, and it counts lines by number, so `umlv` does not score
+a file you have changed since by it: the functions in that file go unscored, the lamps of its
+module and of the folders it is in go out, and the header says `1 file changed since` beside the
+time of the coverage. The card of the module lists its functions, with `changed` on the ones that
+are waiting. Run `umlv --metrics` in another terminal when you want the lamps back: the page takes
+up the new report by itself. A plain `umlv` treats an old report the same way. `umlv` knows what
+changed because it remembers each file as it was when it ran the tests, so let it run them: a
+report from a test run of your own is taken as it is.
 
 If a scan fails, say because of a typo in the policy, the page keeps the last good picture and says
 what went wrong until the next scan works. A tab you leave in the background catches up when you

@@ -305,6 +305,79 @@ test('a function that was not measured shows dashes, and is not marked as the wo
     '<a href="vscode://file/repo/src/checkout.ts:30">later</a></td><td>–</td><td>3</td><td>–</td></tr></tbody>'));
 });
 
+const STALE = ' since the tests last ran, so there is no grade. Run <code>umlv --metrics</code> to measure again.</p>';
+const bare = ({ name, file, line, exported, cc }) => ({ name, file, line, exported, cc });
+
+test('code that has changed since the tests ran is not scored, and the header and its card say so', () => {
+  const late = structuredClone(page);
+  late.stale = ['src/checkout.ts'];
+  const checkout = late.modules.find((m) => m.id === 'src/checkout.ts');
+  Object.assign(checkout, { grade: 'unlit', stats: undefined, functions: checkout.functions.map(bare) });
+  const view = viewAt(late, []);
+  assert.ok(renderHeader(late, view, null, on).includes('</time> · <span class="stale">1 file changed since</span>'));
+  // the card says why there is no grade, and lists the functions: each says it has changed
+  const html = renderCard(late, view, 'checkout');
+  assert.ok(html.includes(`<p>Grade: not measured</p><p class="stale">Changed${STALE}<h3>Functions</h3>`), html);
+  assert.equal(html.match(/<td>changed<\/td>/g).length, checkout.functions.length);
+  // a module that was only never measured says no such thing and lists nothing, and nor does a page with nothing changed
+  for (const none of [[], undefined]) {
+    const never = renderCard({ ...late, stale: none }, view, 'checkout');
+    assert.ok(!never.includes('stale') && !never.includes('<h3>Functions</h3>') && never.includes('<p>Grade: not measured</p>'));
+  }
+  assert.ok(!renderHeader(page, top, null, on).includes('stale') && !renderCard(page, top, 'checkout').includes('stale'));
+});
+
+test('the header counts the changed files that have functions on the page it heads', () => {
+  const late = structuredClone(page);
+  const [first, second] = late.modules.filter((m) => m.functions.length > 0);
+  late.stale = [first.functions[0].file, second.functions[0].file, 'src/nowhere.ts'];
+  const count = (p) => (renderHeader(p, viewAt(p, []), null, on).match(/<span class="stale">([^<]*)<\/span>/) || [])[1];
+  assert.equal(count(late), '2 files changed since');
+  // a page without one of the modules, as a proposal that leaves it out is, counts what is left
+  assert.equal(count({ ...late, modules: late.modules.filter((m) => m !== second) }), '1 file changed since');
+  assert.equal(count({ ...late, modules: late.modules.filter((m) => m !== first && m !== second) }), undefined);
+});
+
+test('a module with some of its code changed since the tests has no grade, and its card says how much changed', () => {
+  // as a Go package of several files is, when one of them is edited: the rest would pass for all of it
+  const part = structuredClone(page);
+  part.stale = ['src/late.ts'];
+  const checkout = part.modules.find((m) => m.id === 'src/checkout.ts');
+  const scoredRows = checkout.functions.length;
+  checkout.functions.push({ name: 'late', file: 'src/late.ts', line: 3, exported: true, cc: 2 });
+  Object.assign(checkout, { grade: 'unlit', stats: undefined });
+  const html = renderCard(part, viewAt(part, []), 'checkout');
+  assert.ok(html.includes(`<p>Grade: not measured</p><p class="stale">1 of ${scoredRows + 1} functions changed${STALE}<h3>Functions</h3>`), html);
+  // its row says why it has no score, where one never measured has a dash; the others keep their scores
+  assert.ok(html.includes('>late</a></td><td>–</td><td>2</td><td>changed</td></tr>'));
+  assert.equal(html.match(/<td>\d+%<\/td>/g).length, scoredRows);
+  assert.ok(!renderCard({ ...part, stale: [] }, viewAt(part, []), 'checkout').includes('changed'));
+  checkout.functions.push({ name: 'later', file: 'src/late.ts', line: 9, exported: true, cc: 1 });
+  assert.ok(renderCard(part, viewAt(part, []), 'checkout').includes(`<p class="stale">2 of ${scoredRows + 2} functions changed since`));
+});
+
+test('a folder that holds code changed since the tests has no grade, and its card says how much of it changed', () => {
+  // as the page is told when one file of the basket's has changed: no grade for the basket, and none for the folder it is in
+  const part = structuredClone(page);
+  part.stale = ['src/cart/late.ts'];
+  const basket = part.modules.find((m) => m.id === 'src/cart/basket.ts');
+  basket.functions.push({ name: 'late', file: 'src/cart/late.ts', line: 3, exported: true, cc: 2 });
+  Object.assign(basket, { grade: 'unlit', stats: undefined });
+  part.folders = {};
+  // a folder whose name only starts as this one's does is not in it
+  part.modules.push({ id: 'src/carton/box.ts', tree: ['carton', 'box'], name: 'box', source: 'src/carton/box.ts', grade: 'unlit', uses: [],
+    functions: [{ name: 'fold', file: 'src/cart/late.ts', line: 9, exported: true, cc: 1 }] });
+  const html = renderCard(part, viewAt(part, []), 'cart');
+  assert.ok(html.includes(`<p>Grade: not measured</p><p class="stale">1 of ${basket.functions.length} functions changed${STALE}`), html);
+  // with no grade, the count of its measured modules speaks of none
+  assert.ok(html.includes('<p>0 of 2 modules measured</p><button'), html);
+  // the folder's own module is in it too
+  part.modules.find((m) => m.id === 'src/cart/index.ts').functions.push({ name: 'own', file: 'src/cart/late.ts', line: 5, exported: true, cc: 1 });
+  assert.ok(renderCard(part, viewAt(part, []), 'cart').includes(`<p>Grade: not measured</p><p class="stale">2 of ${basket.functions.length + 1} functions changed`));
+  // a folder that was only never measured says no such thing
+  assert.ok(!renderCard({ ...part, stale: [] }, viewAt(part, []), 'cart').includes('stale'));
+});
+
 test('a module card marks each function + when other modules can call it, − when not, and says so', () => {
   const html = renderCard(page, top, 'checkout');
   assert.ok(html.includes('<td><span class="vis" title="exported">+</span> <a href="vscode://file/repo/src/checkout.ts:9">run</a></td>'));
@@ -337,7 +410,7 @@ test('a folder with nothing measured inside names no worst module, and lists wha
   const more = { ...page, modules: [...page.modules, module('saw'), module('vice')] };
   const html = renderCard(more, viewAt(more, []), 'tools');
   assert.equal(html, '<h2><span class="lamp-dot lamp-unlit"></span>tools/</h2><p>Grade: not measured</p>' +
-    '<p>0 of 2 modules measured; the grade covers only those</p><button data-open="tools">Open</button>' +
+    '<p>0 of 2 modules measured</p><button data-open="tools">Open</button>' +
     '<h3>Contents</h3><ul><li><span class="lamp-dot lamp-unlit"></span>saw</li><li><span class="lamp-dot lamp-unlit"></span>vice</li></ul>');
 });
 

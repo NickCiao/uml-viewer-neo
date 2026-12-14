@@ -1853,6 +1853,208 @@ checkout → sales/cart/basket</title>
 <li>shop</li>
 </ul>
 
+## shop, checkout changed: header
+<nav class="crumbs" aria-label="Folders">
+<a href="#" data-folder="" aria-current="page">shop</a>
+</nav>
+<div class="legend">
+<span>
+<span class="lamp-dot lamp-red">
+</span>0 high</span> · <span>
+<span class="lamp-dot lamp-amber">
+</span>1 medium</span> · <span>
+<span class="lamp-dot lamp-green">
+</span>1 low</span> · <span>
+<span class="lamp-dot lamp-unlit">
+</span>2 not measured</span>
+<span>→ imports</span>
+<span>
+<svg class="isa-mark" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+<path class="arrow" d="M0,6 H15"/>
+<path class="isa" d="M15,1 L25,6 L15,11 z"/>
+</svg> inherits or implements</span>
+<span>
+<svg class="bad-mark" width="24" height="8" viewBox="0 0 24 8" aria-hidden="true">
+<path class="arrow bad" d="M0,4 H17"/>
+<path class="head-bad" d="M16,0 L24,4 L16,8 z"/>
+</svg> 1 import breaks the dependency rule</span>
+<span>
+<b>3+2</b> partners: used by above, uses below; +n outside this folder</span>
+<button data-toggle-arrows>arrows on</button>
+</div>
+<div class="times">
+<span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time> · <span class="stale">1 file changed since</span>
+</div>
+<nav class="diagrams" aria-label="Groupings">
+<span class="label">grouped</span> <a href="#" data-proposal="" class="here" aria-current="true">as built</a> · <a href="#p=sales-as-one" data-proposal="sales-as-one">Sales as one</a>
+</nav>
+
+## shop, checkout changed: card of checkout
+<h2>
+<span class="lamp-dot lamp-unlit">
+</span>checkout</h2>
+<a class="path" href="vscode://file/repo/src/checkout.ts">src/checkout.ts</a>
+<p class="stats">Level 1 of 3, counted from the outside in</p>
+<p>Grade: not measured</p>
+<p class="stale">Changed since the tests last ran, so there is no grade. Run <code>umlv --metrics</code> to measure again.</p>
+<h3>Functions</h3>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>crap</th>
+<th>cc</th>
+<th>cov</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/repo/src/checkout.ts:9">run</a>
+</td>
+<td>–</td>
+<td>5</td>
+<td>changed</td>
+</tr>
+<tr>
+<td>
+<span class="vis" title="not exported">−</span> <a href="vscode://file/repo/src/checkout.ts:19">neverCalled</a>
+</td>
+<td>–</td>
+<td>1</td>
+<td>changed</td>
+</tr>
+</tbody>
+</table>
+<p class="hint">+ callable from other modules · − not</p>
+<h3>Uses</h3>
+<ul>
+<li>cart</li>
+<li>zod</li>
+<li>pricing <span class="kind">inherits</span>
+</li>
+</ul>
+<h3>Used by</h3>
+<ul>
+<li>shop</li>
+</ul>
+
+## shop, part of basket changed: header
+<nav class="crumbs" aria-label="Folders">
+<a href="#" data-folder="">shop</a> <a href="#f=cart" data-folder="cart" aria-current="page">cart/</a>
+</nav>
+<div class="legend">
+<span>
+<span class="lamp-dot lamp-red">
+</span>0 high</span> · <span>
+<span class="lamp-dot lamp-amber">
+</span>0 medium</span> · <span>
+<span class="lamp-dot lamp-green">
+</span>0 low</span> · <span>
+<span class="lamp-dot lamp-unlit">
+</span>2 not measured</span>
+<span>→ imports</span>
+<span>
+<svg class="isa-mark" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+<path class="arrow" d="M0,6 H15"/>
+<path class="isa" d="M15,1 L25,6 L15,11 z"/>
+</svg> inherits or implements</span>
+<span>
+<svg class="bad-mark" width="24" height="8" viewBox="0 0 24 8" aria-hidden="true">
+<path class="arrow bad" d="M0,4 H17"/>
+<path class="head-bad" d="M16,0 L24,4 L16,8 z"/>
+</svg> 1 import breaks the dependency rule</span>
+<span>
+<b>3+2</b> partners: used by above, uses below; +n outside this folder</span>
+<button data-toggle-arrows>arrows on</button>
+</div>
+<div class="times">
+<span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time> · <span class="stale">1 file changed since</span>
+</div>
+<nav class="diagrams" aria-label="Groupings">
+<span class="label">grouped</span> <a href="#" data-proposal="" class="here" aria-current="true">as built</a> · <a href="#p=sales-as-one" data-proposal="sales-as-one">Sales as one</a>
+</nav>
+
+## shop, part of basket changed: card of cart/basket
+<h2>
+<span class="lamp-dot lamp-unlit">
+</span>basket</h2>
+<a class="path" href="vscode://file/repo/src/cart/basket.ts">src/cart/basket.ts</a>
+<p class="stats">Level 2 of 3, counted from the outside in</p>
+<p>Grade: not measured</p>
+<p class="stale">1 of 3 functions changed since the tests last ran, so there is no grade. Run <code>umlv --metrics</code> to measure again.</p>
+<h3>Functions</h3>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>crap</th>
+<th>cc</th>
+<th>cov</th>
+</tr>
+</thead>
+<tbody>
+<tr class="worst">
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/repo/src/cart/basket.ts:8">Basket.full</a>
+</td>
+<td>9.0</td>
+<td>9</td>
+<td>100%</td>
+</tr>
+<tr>
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/repo/src/cart/basket.ts:4">Basket.add</a>
+</td>
+<td>4.1</td>
+<td>3</td>
+<td>50%</td>
+</tr>
+<tr>
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/repo/src/cart/more.ts:2">more</a>
+</td>
+<td>–</td>
+<td>2</td>
+<td>changed</td>
+</tr>
+</tbody>
+</table>
+<p class="hint">+ callable from other modules · − not</p>
+<h3>Used by</h3>
+<ul>
+<li>cart</li>
+<li class="off">checkout (outside)</li>
+<li class="off">pricing (outside) <span class="kind">implements</span> · <span class="bad">
+<span class="x">✗</span> breaks the dependency rule</span>
+</li>
+</ul>
+
+## shop, part of basket changed, from the top: card of cart
+<h2>
+<span class="lamp-dot lamp-unlit">
+</span>cart/</h2>
+<a class="path" href="vscode://file/repo/src/cart/index.ts">src/cart/index.ts</a>
+<p class="stats">This module's level: 2 of 3, counted from the outside in</p>
+<p>This module: not measured</p>
+<p>Grade: not measured</p>
+<p class="stale">1 of 3 functions changed since the tests last ran, so there is no grade. Run <code>umlv --metrics</code> to measure again.</p>
+<p>0 of 2 modules measured</p>
+<button data-open="cart">Open</button>
+<h3>Contents</h3>
+<ul>
+<li>
+<span class="lamp-dot lamp-unlit">
+</span>basket</li>
+</ul>
+<h3>Used by</h3>
+<ul>
+<li>checkout</li>
+<li>pricing <span class="kind">implements</span> · <span class="bad">
+<span class="x">✗</span> breaks the dependency rule</span>
+</li>
+</ul>
+
 ## zoo: header
 <nav class="crumbs" aria-label="Folders">
 <a href="#" data-folder="" aria-current="page">zoo</a>

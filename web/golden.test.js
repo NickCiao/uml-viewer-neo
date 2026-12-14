@@ -46,12 +46,22 @@ function everything() {
   // the shop with nothing measured, no levels, no bands and nothing inherited
   const bare = { ...shop, coverageAt: undefined, levels: 0, bands: undefined, modules: shop.modules.map((m) => ({ ...m, kinds: undefined })) };
   const sales = proposed(shop, 'sales-as-one');
+  // the shop with checkout changed since the tests ran: nothing of it is scored
+  const late = { ...shop, stale: ['src/checkout.ts'], modules: shop.modules.map((m) => (m.id === 'src/checkout.ts'
+    ? { ...m, grade: 'unlit', stats: undefined, functions: m.functions.map((f) => ({ ...f, coverage: undefined, crap: undefined })) } : m)) };
+  // and with one file of the basket's two changed: the other's function keeps its score, and neither the basket nor
+  // the folder it is in has a grade
+  const part = { ...shop, stale: ['src/cart/more.ts'], folders: {}, modules: shop.modules.map((m) => (m.id === 'src/cart/basket.ts'
+    ? { ...m, grade: 'unlit', stats: undefined, functions: [...m.functions, { name: 'more', file: 'src/cart/more.ts', line: 2, exported: true, cc: 2 }] } : m)) };
   return [
     ...drawings('shop', shop, viewAt(shop, [])),
     ...drawings('shop, cart/', shop, viewAt(shop, ['cart'])),
     ...drawings('shop as proposed', sales, viewAt(sales, [])),
     ...drawings('shop as proposed, sales/', sales, viewAt(sales, ['sales'])),
     ...drawings('bare shop', bare, viewAt(bare, [])).filter(([name]) => /header$|card of checkout$/.test(name)),
+    ...drawings('shop, checkout changed', late, viewAt(late, [])).filter(([name]) => /header$|card of checkout$/.test(name)),
+    ...drawings('shop, part of basket changed', part, viewAt(part, ['cart'])).filter(([name]) => /header$|card of cart\/basket$/.test(name)),
+    ...drawings('shop, part of basket changed, from the top', part, viewAt(part, [])).filter(([name]) => /card of cart$/.test(name)),
     ...drawings('zoo', zoo, viewAt(zoo, [])),
     ...drawings('zoo, sql/', zoo, viewAt(zoo, ['sql'])),
     ...drawings('zoo, types of ports', zoo, typesAt(zoo, ['ports'])),

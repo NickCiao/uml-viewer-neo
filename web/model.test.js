@@ -272,6 +272,8 @@ test('a proposal is the same page with its modules in other folders', () => {
   });
   assert.equal(sales.folders, page.proposals[0].folders);
   assert.equal(sales.repo, page.repo);
+  // what the page knows of files changed since the tests ran, a proposal knows too
+  assert.deepEqual(proposed({ ...page, stale: ['src/checkout.ts'] }, 'sales-as-one').stale, ['src/checkout.ts']);
   assert.equal(JSON.stringify(page), before); // the page as built is left as it was
   assert.equal(proposed(page, 'no-such'), null);
   assert.equal(proposed({ ...page, proposals: undefined }, 'sales-as-one'), null);
