@@ -213,6 +213,13 @@ func TestRegroupedLeavesOutAProposalThatPutsTwoModulesInOnePlace(t *testing.T) {
 	if len(after.Notes) != 2 || !strings.Contains(after.Notes[0], `Nothing matches "nowhere"`) || !strings.Contains(after.Notes[1], "is not shown") {
 		t.Errorf("notes = %q", after.Notes)
 	}
+	// two that came on one place are told of as any two are, moved or not: a scan leaves none
+	// there, and a page with one drawn over the other is not a proposal to show
+	twins := facts.Scan{Modules: []facts.Module{at("one", "shop"), at("two", "shop")}}
+	after, got = Policy{Proposals: []Proposal{{Name: "P"}}}.Regrouped(twins)
+	if len(got) != 0 || len(after.Notes) != 1 || !strings.Contains(after.Notes[0], "shop and shop would both be at shop") {
+		t.Errorf("of two on one place: %+v, notes %q", got, after.Notes)
+	}
 }
 
 func TestTheDefaultPolicyShowsHowToWriteAProposalButHasNone(t *testing.T) {

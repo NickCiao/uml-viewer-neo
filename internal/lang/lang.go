@@ -272,17 +272,18 @@ func (s Source) Placed(cov metrics.Coverage) metrics.Coverage {
 //   - Two modules on one place in the folder tree, as a Go package "page"
 //     and a file "page.ts" beside it are, both show: the one with a file
 //     goes by its file name. One scan can have two there as well, when
-//     the repo's root module has the name of a folder beside it.
+//     the repo's root module has the name of a folder or a file beside it:
+//     a note says where a root module that made way went.
 //   - An import one source could only call a library is pointed at the
 //     module it means when another source has it: a Go import path that is
 //     a module's ID, or a package name another source goes by.
 func Merge(sources []Source, scans []*facts.Scan) facts.Scan {
 	if len(scans) == 1 {
-		places := map[string]int{}
-		for i := range scans[0].Modules {
-			settle(scans[0].Modules, i, places)
+		s, places := scans[0], map[string]int{}
+		for i := range s.Modules {
+			s.Notes = append(s.Notes, settle(s.Modules, i, places)...)
 		}
-		return *scans[0]
+		return *s
 	}
 	out := facts.Scan{Modules: []facts.Module{}}
 	var names []string
@@ -305,7 +306,7 @@ func Merge(sources []Source, scans []*facts.Scan) facts.Scan {
 			ids[m.ID] = len(out.Modules)
 			m.Imports = append([]facts.Import{}, m.Imports...)
 			out.Modules = append(out.Modules, m)
-			settle(out.Modules, len(out.Modules)-1, places)
+			out.Notes = append(out.Notes, settle(out.Modules, len(out.Modules)-1, places)...)
 		}
 	}
 	for i := range out.Modules {
@@ -369,29 +370,58 @@ func rename(refs []facts.TypeRef, renamed map[string]string) {
 
 // settle finds the module at index i a place of its own in the folder
 // tree. When another module has its place, one of the two gives way and
-// goes by something else it has.
-func settle(modules []facts.Module, i int, places map[string]int) {
+// goes by something else it has. The repo's root module is the one a
+// policy is most likely to name, so when it is the one, a note says what
+// it goes by.
+func settle(modules []facts.Module, i int, places map[string]int) (notes []string) {
 	m := &modules[i]
-	if j, taken := places[m.Place()]; taken {
-		if other := &modules[j]; givesWay(other, m) {
-			places[m.Place()] = i
-			m, i = other, j
-		}
-		aside(m)
+	j, taken := places[m.Place()]
+	if !taken {
+		places[m.Place()] = i
+		return nil
 	}
+	if other := &modules[j]; givesWay(other, m) {
+		places[m.Place()] = i
+		m, i = other, j
+	}
+	root, was := m.Path == "", m.Place()
+	aside(m)
 	claim(m, i, places)
+	if !root {
+		return nil
+	}
+	return []string{fmt.Sprintf("The repo's top module shares the place %q with another module, and goes by %q, on the page and in the policy.", was, m.Place())}
 }
 
 // givesWay is whether the module that has a place gives it up to the one
-// that comes for it, and not the other way round. The repo's root module
-// does: its place is only its name, where the other's is a path, with what
-// is in that folder below it. Otherwise the one with a file does, and of
-// two with a file, or two with none, the one that came later.
+// that comes for it, and not the other way round. The one with the
+// lesser standing does. Of two that stand alike the one with a file does,
+// and of two with a file, or two with none, the one that came later.
 func givesWay(has, comes *facts.Module) bool {
-	if root := has.Path == ""; root != (comes.Path == "") {
-		return root
+	if h, c := standing(has), standing(comes); h != c {
+		return h < c
 	}
 	return has.File != "" && comes.File == ""
+}
+
+// How well a module stands on its place, the best last.
+const (
+	asFile   = iota // a plain file has its file's name to go by instead
+	asRoot          // the repo's root module has only its name, and a policy may have it by that
+	asFolder        // a folder's place is its path, with what is in the folder below it
+)
+
+// standing is how well a module stands on its place: as a folder, which a
+// Go package is and the file that stands for one, as the repo's root
+// module, or as a plain file.
+func standing(m *facts.Module) int {
+	switch {
+	case m.Path == "":
+		return asRoot
+	case m.File == "" || standsForFolder(m.File):
+		return asFolder
+	}
+	return asFile
 }
 
 // aside gives a module whose place another has one by something else it
