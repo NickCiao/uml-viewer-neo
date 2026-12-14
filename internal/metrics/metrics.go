@@ -77,10 +77,14 @@ func covers(f facts.Function, u Unit) bool {
 	if from == 0 {
 		from, col = f.Start, 0
 	}
-	if u.File != f.File || u.Line > f.End || slices.Contains(f.Blank, u.Line) {
+	if u.File != f.File || u.Line < from || u.Line > f.End {
 		return false
 	}
-	return u.Line > from || (u.Line == from && (u.Col == NoCol || u.Col >= col))
+	if u.Line == from && u.Col != NoCol && u.Col < col {
+		return false
+	}
+	_, blank := slices.BinarySearch(f.Blank, u.Line)
+	return !blank
 }
 
 // neverCalled is whether the report names the functions that start where f

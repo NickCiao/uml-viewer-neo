@@ -53,7 +53,7 @@ func TestCoverageLeavesOutTheLinesThatHoldNoCode(t *testing.T) {
 		{File: "m.js", Line: 2, Col: NoCol, Weight: 1, Hit: false}, // a comment
 		{File: "m.js", Line: 3, Col: NoCol, Weight: 1, Hit: true},
 		{File: "m.js", Line: 4, Col: NoCol, Weight: 1, Hit: false},
-		{File: "m.js", Line: 5, Col: NoCol, Weight: 1, Hit: false}, // and another
+		{File: "m.js", Line: 5, Col: 0, Weight: 1, Hit: false}, // and another, in a report that names columns
 		{File: "m.js", Line: 6, Col: NoCol, Weight: 1, Hit: true},
 	}
 	if got := FunctionCoverage(noted, units); got != 0.75 {

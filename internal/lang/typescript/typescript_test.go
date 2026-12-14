@@ -397,6 +397,38 @@ func TestScanSaysWhichLinesOfAFunctionHoldNoCode(t *testing.T) {
 		"b.js": "export function g() {\r\n  // one\r\n  return 1;\r\n}\r\n",
 		// a function never closed ends with its last statement, whatever comes after
 		"c.js": "export function open() {\n  return 1;\n  // the end",
+		// a token that ends alone on a line; an empty line after a function is not one of its lines
+		"d.js": strings.Join([]string{
+			"export function t() {", // 1
+			"  // a comment",
+			"  const s = `a",
+			"b",
+			"`", // 5
+			"  const c = \"x\\",
+			"y\"",
+			"  return s + c",
+			"}",
+			"", // 10
+			"export function u() {",
+			"",
+			"  return 1;",
+			"}",
+		}, "\n"),
+		// the text between tags is code on each of its lines
+		"e.jsx": strings.Join([]string{
+			"export function V() {", // 1
+			"  return (",
+			"    <p>",
+			"      some text",
+			"      and more", // 5
+			"    </p>",
+			"  );",
+			"}",
+		}, "\n"),
+		// a line end that a report by LF does not count: the lines after it have other numbers there
+		"f.js": "const sep = \"a\u2028b\";\nexport function p() {\n  // a comment\n  return 1;\n}\n",
+		"g.js": "// one\r// two\nexport function q() {\n  // a comment\n  return 1;\n}\n",
+		"h.js": "/* \u2029 */\nexport function r() {\n\n  return 1;\n}\n",
 	})
 	scan, err := Scan(root)
 	if err != nil {
@@ -408,7 +440,10 @@ func TestScanSaysWhichLinesOfAFunctionHoldNoCode(t *testing.T) {
 			got[f.Name] = f.Blank
 		}
 	}
-	want := map[string][]int{"f": {3, 4, 5, 6, 11, 13, 15}, "none": nil, "K.m": {32}, "g": {2}, "open": nil}
+	want := map[string][]int{
+		"f": {3, 4, 5, 6, 11, 13, 15}, "none": nil, "K.m": {32}, "g": {2}, "open": nil,
+		"t": {2}, "u": {12}, "V": nil, "p": nil, "q": nil, "r": nil,
+	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("blank = %v, want %v", got, want)
 	}
