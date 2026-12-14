@@ -312,7 +312,9 @@ func scores(t *testing.T, root string, report []byte) map[string]map[string]floa
 // loaded; functions that share a line share what ran of them. In shapes.js,
 // no function but outer is ever called, though Node counts the line each
 // closes on as run, and the lines of an arrow function's parameters, and of
-// a body that is one expression: none is covered at all.
+// a body that is one expression: none is covered at all. In notes.js, two
+// functions alike but for their comments and empty lines, which Node counts
+// as it counts the code around them, read alike.
 var nodetestCoverage = map[string]map[string]float64{
 	// The report says nothing of the line unseenHead starts on, so its lines say how much of it ran.
 	"lib/heads.js": {"unseenHead": 0.6, "pair.first": 0, "pair.second": 1},
@@ -320,6 +322,7 @@ var nodetestCoverage = map[string]map[string]float64{
 		"used": 1, "unused": 0, "multi": 0.75, "never": 0, "twice": 0.5,
 		"obj.hit": 1.0 / 3, "obj.miss": 1.0 / 3, "obj.both": 1.0 / 3, "K.a": 0.5, "K.b": 0.5,
 	},
+	"lib/notes.js": {"plain": 2.0 / 3, "noted": 2.0 / 3},
 	"lib/shapes.js": {
 		"braces": 0, "nextLine": 0, "spread": 0, "table.method": 0, "table.prop": 0, "table.404": 0, "expr": 0, "Fields.held": 0,
 		"outer": 0.6,
@@ -351,7 +354,7 @@ func TestRunningNodesOwnRunnerCoversTheSameFunctions(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := Lang.Coverage(root)
-	if want := nodesCommand + " lib/heads.test.js lib/m.test.js lib/shapes.test.js"; strings.Join(c.Args, " ") != want {
+	if want := nodesCommand + " lib/heads.test.js lib/m.test.js lib/notes.test.js lib/shapes.test.js"; strings.Join(c.Args, " ") != want {
 		t.Fatalf("args = %v", c.Args)
 	}
 	if err := metrics.Run(context.Background(), root, c, io.Discard); err != nil {
@@ -368,5 +371,9 @@ func TestRunningNodesOwnRunnerCoversTheSameFunctions(t *testing.T) {
 				t.Errorf("%s %s: coverage = %v, measured %v; the stored report has %v", id, name, cov, measured, want)
 			}
 		}
+	}
+	// whatever this Node makes of a line, comments and empty lines change nothing
+	if notes := got["lib/notes.js"]; notes["plain"] != notes["noted"] || notes["plain"] == 1 {
+		t.Errorf("lib/notes.js: plain = %v, noted = %v", notes["plain"], notes["noted"])
 	}
 }

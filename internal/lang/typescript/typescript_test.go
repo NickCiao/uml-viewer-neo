@@ -353,3 +353,63 @@ func TestTheEmbeddedCompilerIsPinned(t *testing.T) {
 		t.Fatalf("TypeScript %s", s.Lang)
 	}
 }
+
+func TestScanSaysWhichLinesOfAFunctionHoldNoCode(t *testing.T) {
+	root := project(t, map[string]string{
+		"package.json": "{}",
+		"a.ts": strings.Join([]string{
+			"/** Before the function, and so not one of its lines. */", // 1
+			"export function f(a: number) {",
+			"  // a comment",
+			"",
+			"  /* a comment", // 5
+			"     of two lines */",
+			"  const s = `a",
+			"// the text of a template is code",
+			"",
+			"${a} /* and so is this */`; // a comment after code", // 10
+			"  /** @type {number} */",
+			"  const b = a; /* after code */",
+			"  /** A doc comment on what spans lines. */",
+			"  /* before code */ const g = () => {",
+			"    // inside a function inside", // 15
+			"    return b;",
+			"  };",
+			"  if (b)",
+			"  {",
+			"    return s;", // 20
+			"  }",
+			"  else",
+			"  {",
+			"    return g();",
+			"  }", // 25
+			"}",
+			"export const none = () => 1;",
+			"export class K {",
+			"  // in no method",
+			"  m() {", // 30
+			"    return 1;",
+			"\t ",
+			"  }",
+			"}",
+		}, "\n"),
+		// CRLF line ends
+		"b.js": "export function g() {\r\n  // one\r\n  return 1;\r\n}\r\n",
+		// a function never closed ends with its last statement, whatever comes after
+		"c.js": "export function open() {\n  return 1;\n  // the end",
+	})
+	scan, err := Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string][]int{}
+	for _, m := range scan.Modules {
+		for _, f := range m.Functions {
+			got[f.Name] = f.Blank
+		}
+	}
+	want := map[string][]int{"f": {3, 4, 5, 6, 11, 13, 15}, "none": nil, "K.m": {32}, "g": {2}, "open": nil}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("blank = %v, want %v", got, want)
+	}
+}

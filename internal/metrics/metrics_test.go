@@ -45,6 +45,28 @@ func TestCoverageExcludesUnitsBelowCoverStart(t *testing.T) {
 	}
 }
 
+func TestCoverageLeavesOutTheLinesThatHoldNoCode(t *testing.T) {
+	// a report that goes by line counts a comment as it counts the code around it
+	noted := facts.Function{File: "m.js", Start: 1, End: 6, CC: 2, Blank: []int{2, 5}}
+	units := []Unit{
+		{File: "m.js", Line: 1, Col: NoCol, Weight: 1, Hit: true},
+		{File: "m.js", Line: 2, Col: NoCol, Weight: 1, Hit: false}, // a comment
+		{File: "m.js", Line: 3, Col: NoCol, Weight: 1, Hit: true},
+		{File: "m.js", Line: 4, Col: NoCol, Weight: 1, Hit: false},
+		{File: "m.js", Line: 5, Col: NoCol, Weight: 1, Hit: false}, // and another
+		{File: "m.js", Line: 6, Col: NoCol, Weight: 1, Hit: true},
+	}
+	if got := FunctionCoverage(noted, units); got != 0.75 {
+		t.Fatalf("coverage = %v", got)
+	}
+	// they are the function's own lines to leave out, and no other's
+	plain := noted
+	plain.Blank = nil
+	if got := FunctionCoverage(plain, units); got != 0.5 {
+		t.Fatalf("with every line: coverage = %v", got)
+	}
+}
+
 func TestCoverageWeighsUnitsAndAcceptsUnitsWithoutColumns(t *testing.T) {
 	run := facts.Function{File: "shop.go", Start: 10, End: 18, CC: 3}
 	units := []Unit{

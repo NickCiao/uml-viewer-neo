@@ -29,7 +29,8 @@ const (
 // Function is one function or method. CoverStart and CoverCol, when set, are
 // where its body starts: coverage before that point belongs to the
 // declaration, not the body. Exported means code outside its module can
-// call it by name.
+// call it by name. Blank, where a scanner tells, are its lines that hold no
+// code, empty or all comment: no coverage is counted there.
 type Function struct {
 	Name       string `json:"name"`
 	File       string `json:"file"`
@@ -39,6 +40,7 @@ type Function struct {
 	CoverCol   int    `json:"cover_col,omitempty"`
 	CC         int    `json:"cc"`
 	Exported   bool   `json:"exported,omitempty"`
+	Blank      []int  `json:"blank,omitempty"`
 }
 
 // TypeRef is a project type that a type, or a module's functions, name or

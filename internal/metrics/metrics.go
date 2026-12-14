@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"uml-viewer-neo/internal/facts"
@@ -69,12 +70,14 @@ func CRAP(cc int, coverage float64) float64 {
 
 // covers says whether u belongs to f's body. Coverage before the body's
 // start (a def line, the `const f =` of an arrow function) ran at import.
+// A line with no code on it has nothing to cover, though a report that
+// goes by line, as Node's does, counts it with the code around it.
 func covers(f facts.Function, u Unit) bool {
 	from, col := f.CoverStart, f.CoverCol
 	if from == 0 {
 		from, col = f.Start, 0
 	}
-	if u.File != f.File || u.Line > f.End {
+	if u.File != f.File || u.Line > f.End || slices.Contains(f.Blank, u.Line) {
 		return false
 	}
 	return u.Line > from || (u.Line == from && (u.Col == NoCol || u.Col >= col))

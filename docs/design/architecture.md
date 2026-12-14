@@ -393,7 +393,9 @@ makes a language pluggable. The facts must carry:
   tree, which can differ (`index.ts` stands for its directory; a leading
   `src/` is dropped).
 - **Where every function is:** its file (a Go package spans several), its
-  lines, and where its body starts, down to the column.
+  lines, and where its body starts, down to the column. A scanner whose
+  language is measured by a report that counts every line, as Node's does,
+  also says which of the function's lines hold no code.
 - **Imports resolved** to a project module, a library by its real name
   (`github.com/spf13/pflag`, `@scope/pkg`), or the standard library.
   Type-only imports count.
@@ -582,13 +584,16 @@ starts to where its body does. When it says nothing there, as when the
 line is left out of the report, the function's lines decide; what the
 report says of the functions inside it is never taken for its own.
 
-Three limits remain. Functions that start on the same line share what ran
+Node also counts a line of comment, and an empty one, as it counts the
+code around it. The TypeScript scanner says which lines of a function hold
+no code, and nothing is counted there, so a function reads the same with
+its comments as without them.
+
+Two limits remain. Functions that start on the same line share what ran
 of them: of two on a line, one called and one not, each reads half covered.
-A line where a function starts reads as that function does, so a called
+And a line where a function starts reads as that function does, so a called
 function whose whole body is the start of one that never is, as in
-`(a) =>` with `(b) => a + b` on the next line, reads as not covered. And
-Node counts comment lines and blank lines as run, so a function that ran in
-part reads a little higher than it would by statements.
+`(a) =>` with `(b) => a + b` on the next line, reads as not covered.
 
 ### Page data: CLI to page
 
