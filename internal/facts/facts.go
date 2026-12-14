@@ -30,7 +30,7 @@ const (
 // where its body starts: coverage before that point belongs to the
 // declaration, not the body. Exported means code outside its module can
 // call it by name. Blank, where a scanner tells, are its lines that hold no
-// code, empty or all comment: no coverage is counted there.
+// code, empty or all comment, in rising order: no coverage is counted there.
 type Function struct {
 	Name       string `json:"name"`
 	File       string `json:"file"`

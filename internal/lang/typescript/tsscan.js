@@ -262,25 +262,23 @@ function main() {
 
   // The lines of a file that hold code: some part of a token is on them.
   // Any other line is empty or all comment. Only what spans lines is opened,
-  // so most of a file is not read a second time. Null when TypeScript will
-  // not list the tokens of a node, which it can refuse for broken code.
+  // so most of a file is not read a second time. Null for a file with a line
+  // end that is not LF or CRLF: a report that ends its lines at LF alone, as
+  // Node's does, numbers the lines after it another way.
   function codeLines(sf) {
+    if (/\r(?!\n)|[\u2028\u2029]/.test(sf.text)) return null;
     const lines = new Set();
     const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
     const open = [sf];
-    try {
-      while (open.length > 0) {
-        const node = open.pop();
-        if (ts.isJSDoc(node)) continue;
-        const from = lineOf(node.getStart(sf));
-        const to = lineOf(node.getEnd());
-        const parts = from === to ? [] : node.getChildren(sf);
-        for (const part of parts) open.push(part);
-        // one token, however many lines it is on: the text of a template is code
-        for (let line = from; parts.length === 0 && line <= to; line++) lines.add(line);
-      }
-    } catch (_) {
-      return null;
+    while (open.length > 0) {
+      const node = open.pop();
+      if (ts.isJSDoc(node)) continue;
+      const from = lineOf(node.getStart(sf));
+      const to = lineOf(node.getEnd());
+      const parts = from === to ? [] : node.getChildren(sf);
+      for (const part of parts) open.push(part);
+      // one token, however many lines it is on: the text of a template is code
+      for (let line = from; parts.length === 0 && line <= to; line++) lines.add(line);
     }
     return lines;
   }
@@ -345,6 +343,7 @@ function main() {
       // statement that runs at import, on the same line as a one-line body.
       const body = sf.getLineAndCharacterOfPosition(fn.body.getStart(sf));
       // Node's report counts a line of comment, and an empty one, as run.
+      // In rising order: the lines are looked up by halving.
       const blank = [];
       for (let line = start.line + 1; code && line <= end.line + 1; line++) {
         if (!code.has(line)) blank.push(line);
