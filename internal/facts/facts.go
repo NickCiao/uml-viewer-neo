@@ -63,7 +63,8 @@ type Type struct {
 }
 
 // Module is the unit a language imports. ID is what imports point at; Path
-// is its place in the folder tree ("" for the repo's root module). Lang is
+// is its place in the folder tree ("" for the repo's root module, which
+// goes by its name: see Place). Lang is
 // the language it is written in, filled in once its source is known. Types
 // are the types it declares and FuncUses what its functions on no type use,
 // when its scanner reads types.
@@ -90,8 +91,8 @@ func (m Module) Source() string {
 }
 
 // Place is the module's path in the folder tree. The repo's root module has
-// an empty Path and goes under its name, until a scan has another module
-// there: lang.Merge then gives it a Path of its own.
+// an empty Path and goes under its name, unless a scan has a folder of that
+// name: lang.Merge then gives it a Path of its own.
 func (m Module) Place() string {
 	if m.Path == "" {
 		return m.Name

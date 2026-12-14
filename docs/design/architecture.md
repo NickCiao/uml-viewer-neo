@@ -650,12 +650,30 @@ language:
 - Two different modules with one ID, as two Go modules both named `app`
   have, are told apart: the later one has its folder added, `app (b)`, and a
   note says so.
-- Two modules on one place in the tree both show: a file beside a Go package
-  of the same name goes by its file name, `page.ts`. One source can have two
-  there as well, since the module at the top of the repo goes by its name and
-  a folder or file beside it can have the same one. The top module then makes
-  way: it goes by its file's name, `__init__.py`, or with no one file of its
-  own by `shop (root)`, and that is the name a policy has for it.
+- Two modules on one place in the tree both show: one of them makes way and
+  goes by something else it has. One source can have two on a place as
+  several can, since the module at the top of the repo goes by its name and
+  a folder or a file beside it can have the same one. Who makes way goes by
+  what each is:
+  - A folder keeps its place before all, since what is in it hangs below
+    it: a Go package, or the file that stands for a folder (`index.ts`,
+    `__init__.py`).
+  - The module at the top of the repo keeps its place before a plain file.
+    A policy may name it, and its name is all it has.
+  - A plain file makes way for either, and goes by its file name: `page.ts`
+    beside a Go package `page`, `shop.py` in a Python package `shop`.
+  - The top module makes way for a folder of its name. It goes by its own
+    file's name, `__init__.py`, or with no one file of its own by
+    `shop (root)`. That is then its name in the policy too, and a note says
+    so, because a policy written before the folder came may still mean it
+    by `shop`.
+  - Of two alike, the one with a file makes way for one with none, and
+    otherwise the later one. It goes by its place with the file's extension
+    added, or with no file by a number, `shop (2)`.
+
+  The Rust scanner settles its own first: a file that would sit where its
+  package's own module does keeps its whole path (see
+  [Scan facts](#scan-facts-scanner-to-cli)).
 - An import one source could only call a library becomes an arrow when
   another source has what it means: a Go import path that is a module's ID,
   a package name another TypeScript source goes by, or a relative import

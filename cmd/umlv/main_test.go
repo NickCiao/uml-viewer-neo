@@ -530,6 +530,71 @@ func TestAnImportOfASiblingSourceIsAnArrowNotALibrary(t *testing.T) {
 	}
 }
 
+func TestARootModuleAndWhatSharesItsNameAreBothOnThePage(t *testing.T) {
+	const moved = "umlv: note: The repo's top module shares the place \"shop\" with another module, and goes by \"shop (root)\", on the page and in the policy.\n"
+	scan := func(dir string) (facts.Page, string) {
+		t.Helper()
+		code, _, errOut, _ := umlv(t, "--no-open", dir)
+		if code != 0 {
+			t.Fatalf("exit %d: %s", code, errOut)
+		}
+		return readPage(t, dir), errOut
+	}
+
+	// Go: the root package has the name of a folder that holds a package. The folder keeps the
+	// place, with what is in it below, and the root package goes beside it.
+	goRepo := filepath.Join(t.TempDir(), "repo")
+	files(t, goRepo, map[string]string{
+		"go.mod":            "module example.com/shop\n\ngo 1.22\n",
+		"shop.go":           "package shop\n\nimport inner \"example.com/shop/shop\"\n\nfunc Open() int { return inner.Count() }\n",
+		"shop/shop.go":      "package shop\n\nfunc Count() int { return 1 }\n",
+		"shop/cart/cart.go": "package cart\n\nfunc Add() {}\n",
+	})
+	p, errOut := scan(goRepo)
+	want := map[string]string{"example.com/shop": "shop (root)", "example.com/shop/shop": "shop", "example.com/shop/shop/cart": "shop/cart"}
+	if !reflect.DeepEqual(trees(p), want) || !strings.Contains(errOut, moved) {
+		t.Fatalf("go: trees %v, stderr %q", trees(p), errOut)
+	}
+	// its new name is the one a policy has for it; the old one is the folder's alone
+	for omit, left := range map[string]int{"shop (root)": 2, "shop": 1} {
+		files(t, goRepo, map[string]string{".umlv/policy.toml": fmt.Sprintf("omit = [%q]\n", omit)})
+		if p, _ := scan(goRepo); len(p.Modules) != left {
+			t.Errorf("go: with %q left out the page has %v, want %d modules", omit, trees(p), left)
+		}
+	}
+
+	// Python: the package's own module and a file of its name in it. The file has its name to go by.
+	pyRepo := filepath.Join(t.TempDir(), "repo")
+	files(t, pyRepo, map[string]string{
+		"pyproject.toml":   "[project]\nname = \"shop\"\nversion = \"0.1\"\n",
+		"shop/__init__.py": "from .shop import price\n\n\ndef open_shop(n):\n    return price(n)\n",
+		"shop/shop.py":     "def price(n):\n    return n * 2\n",
+		"shop/cart.py":     "def count():\n    return 1\n",
+	})
+	p, errOut = scan(pyRepo)
+	want = map[string]string{"shop/__init__.py": "shop", "shop/shop.py": "shop.py", "shop/cart.py": "cart"}
+	if !reflect.DeepEqual(trees(p), want) || strings.Contains(errOut, "top module") {
+		t.Fatalf("python: trees %v, stderr %q", trees(p), errOut)
+	}
+
+	// Two languages: a Go root package beside a plain file of its name keeps its place, so a
+	// policy that names both goes on meaning what it did.
+	both := filepath.Join(t.TempDir(), "repo")
+	files(t, both, map[string]string{
+		"go.mod":            "module example.com/tool\n\ngo 1.22\n",
+		"main.go":           "package main\n\nfunc main() {}\n",
+		"pyproject.toml":    "[project]\nname = \"tool\"\nversion = \"0.1\"\n",
+		"main.py":           "import util\n\n\ndef run():\n    return util.f()\n",
+		"util.py":           "def f():\n    return 1\n",
+		".umlv/policy.toml": "levels = [[\"main\"], [\"main.py\"], [\"util\"]]\n",
+	})
+	p, errOut = scan(both)
+	want = map[string]string{"example.com/tool": "main", "main.py": "main.py", "util.py": "util"}
+	if m := byID(p); !reflect.DeepEqual(trees(p), want) || strings.Contains(errOut, "top module") || m["example.com/tool"].Level != 1 || m["main.py"].Level != 2 {
+		t.Fatalf("go and python: trees %v, levels %d and %d, stderr %q", trees(p), m["example.com/tool"].Level, m["main.py"].Level, errOut)
+	}
+}
+
 func TestTwoGoModulesWithOneNameAreToldApartAndScoredApart(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs go test in two small modules")

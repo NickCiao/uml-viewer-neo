@@ -345,18 +345,45 @@ func TestMergeGivesTheRootModuleAnotherPlaceWhenItsNameIsAFolders(t *testing.T) 
 		t.Fatalf("one scan: %+v", got)
 	}
 
+	// a policy may have named the root module by its old place, so a note says where it went: one note, each time
+	moved := `The repo's top module shares the place "shop" with another module, and goes by "shop (root)", on the page and in the policy.`
+	for name, got := range map[string]facts.Scan{
+		"one scan":    merge([]Source{goSrc}, facts.Scan{Lang: "go", Notes: []string{"from go"}, Modules: []facts.Module{folder, root, below}}),
+		"two sources": merge([]Source{goSrc, goSrc}, facts.Scan{Lang: "go", Notes: []string{"from go"}, Modules: []facts.Module{root}}, facts.Scan{Lang: "go", Modules: []facts.Module{folder}}),
+	} {
+		if !reflect.DeepEqual(got.Notes, []string{"from go", moved}) {
+			t.Errorf("%s: notes = %q", name, got.Notes)
+		}
+	}
+	// and no note when it stays, or when the one that makes way is not the root module
+	shopTS := facts.Module{ID: "shop.ts", Path: "shop", Name: "shop", File: "shop.ts"}
+	if got := merge([]Source{goSrc}, facts.Scan{Modules: []facts.Module{root, shopTS, below}}); got.Notes != nil {
+		t.Errorf("notes = %q with a root module that kept its place", got.Notes)
+	}
+
 	// a root module with a file goes by the file's own name: its place and the extension would name another file
 	initPy := facts.Module{ID: "__init__.py", Name: "shop", File: "__init__.py"}
 	shopPy := facts.Module{ID: "shop.py", Path: "shop", Name: "shop", File: "shop.py"}
 	pkg := facts.Module{ID: "shop/__init__.py", Path: "shop", Name: "shop", File: "shop/__init__.py"}
+	index := facts.Module{ID: "shop/index.ts", Path: "shop", Name: "shop", File: "shop/index.ts"}
 	for name, c := range map[string]struct {
 		modules []facts.Module
 		want    map[string]string
 	}{
-		"a file of its name, root first":   {[]facts.Module{initPy, shopPy}, map[string]string{"__init__.py": "__init__.py", "shop.py": "shop"}},
-		"a file of its name, root last":    {[]facts.Module{shopPy, initPy}, map[string]string{"__init__.py": "__init__.py", "shop.py": "shop"}},
-		"a folder of its name, root first": {[]facts.Module{initPy, pkg}, map[string]string{"__init__.py": "__init__.py", "shop/__init__.py": "shop"}},
-		"a folder of its name, root last":  {[]facts.Module{pkg, initPy}, map[string]string{"__init__.py": "__init__.py", "shop/__init__.py": "shop"}},
+		// it makes way for a folder only: a plain file of its name has the file's name to go by
+		"a file of its name, root first":          {[]facts.Module{initPy, shopPy}, map[string]string{"__init__.py": "shop", "shop.py": "shop.py"}},
+		"a file of its name, root last":           {[]facts.Module{shopPy, initPy}, map[string]string{"__init__.py": "shop", "shop.py": "shop.py"}},
+		"a file of its name, no file, root first": {[]facts.Module{root, shopPy}, map[string]string{"m": "shop", "shop.py": "shop.py"}},
+		"a file of its name, no file, root last":  {[]facts.Module{shopPy, root}, map[string]string{"m": "shop", "shop.py": "shop.py"}},
+		"a folder of its name, root first":        {[]facts.Module{initPy, pkg}, map[string]string{"__init__.py": "__init__.py", "shop/__init__.py": "shop"}},
+		"a folder of its name, root last":         {[]facts.Module{pkg, initPy}, map[string]string{"__init__.py": "__init__.py", "shop/__init__.py": "shop"}},
+		"a folder's file, no file, root first":    {[]facts.Module{root, index}, map[string]string{"m": "shop (root)", "shop/index.ts": "shop"}},
+		"a folder's file, no file, root last":     {[]facts.Module{index, root}, map[string]string{"m": "shop (root)", "shop/index.ts": "shop"}},
+		// and a plain file makes way for a folder's file as for a folder, whichever came first
+		"a file and a folder's file, file first": {[]facts.Module{shopTS, index}, map[string]string{"shop.ts": "shop.ts", "shop/index.ts": "shop"}},
+		"a file and a folder's file, file last":  {[]facts.Module{index, shopTS}, map[string]string{"shop.ts": "shop.ts", "shop/index.ts": "shop"}},
+		// all three: each has a place, in any order
+		"a root, a file and a folder": {[]facts.Module{shopPy, root, folder}, map[string]string{"shop.py": "shop.py", "m": "shop (root)", "m/shop": "shop"}},
 		// two root modules, of two languages: neither has a path, and the one with a file gives way
 		"two roots, the file last":  {[]facts.Module{root, initPy}, map[string]string{"m": "shop", "__init__.py": "__init__.py"}},
 		"two roots, the file first": {[]facts.Module{initPy, root}, map[string]string{"m": "shop", "__init__.py": "__init__.py"}},
