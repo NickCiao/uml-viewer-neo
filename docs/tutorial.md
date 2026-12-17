@@ -86,7 +86,8 @@ red module sits inside a folder that isn't red, the box's second line says so (`
 ![The orders folder's card, naming checkout as its worst module](tutorial/orders-card.png)
 
 If a lamp stays dark after `--metrics`, the coverage report didn't include that code, probably because
-there aren't any tests that load it.
+there aren't any tests that load it. Or a file was saved while the tests ran: the terminal says so
+when it happens, and running `umlv --metrics` again measures it.
 
 ## The numbers on a box
 
@@ -171,7 +172,8 @@ time of the coverage. The card of the module lists its functions, with `changed`
 are waiting. Run `umlv --metrics` in another terminal when you want the lamps back: the page takes
 up the new report by itself. A plain `umlv` treats an old report the same way. `umlv` knows what
 changed because it remembers each file as it was when it ran the tests, so let it run them: a
-report from a test run of your own is taken as it is.
+report from a test run of your own is taken as it is. A file that is new or renamed since the
+tests ran counts as changed too.
 
 If a scan fails, say because of a typo in the policy, the page keeps the last good picture and says
 what went wrong until the next scan works. A tab you leave in the background catches up when you

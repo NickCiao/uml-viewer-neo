@@ -147,7 +147,7 @@ func TestBuildGradesNothingThatHasAFunctionChangedSinceTheTests(t *testing.T) {
 
 	// The three functions left are all green. A lamp lit by them alone would say the package is,
 	// and a red one could turn green for a file being saved.
-	p := Build(scan, scores, Options{Stale: []string{"shop/till/extra.go"}})
+	p := Build(scan, scores, Options{Stale: []string{"shop/till/extra.go"}, StaleKnown: true})
 	want := map[string]facts.Grade{"till": facts.Unlit, "Till": facts.Unlit, "Log": facts.Unlit, "Coin": facts.Green, "(functions)": facts.Green, "cart": facts.Green}
 	if got := grades(p); !reflect.DeepEqual(got, want) {
 		t.Fatalf("grades = %v, want %v", got, want)
@@ -160,9 +160,21 @@ func TestBuildGradesNothingThatHasAFunctionChangedSinceTheTests(t *testing.T) {
 	if shop, graded := p.Folders["shop"]; graded {
 		t.Fatalf("folder shop = %+v, though a file under it has changed", shop)
 	}
-	// the page is told which files, under the name the page reads
-	if data, _ := json.Marshal(p); !strings.Contains(string(data), `"stale":["shop/till/extra.go"]`) {
-		t.Fatalf("the page data does not name the changed file: %s", data)
+	// the page is told which files, and that they are all of them, under the names the page reads
+	if data, _ := json.Marshal(p); !strings.Contains(string(data), `"stale":["shop/till/extra.go"]`) || !strings.Contains(string(data), `"staleKnown":true`) {
+		t.Fatalf("the page data does not name the changed file, or does not say it is the only one: %s", data)
+	}
+
+	// A function of no type is as a method is: with till.go the file that changed, Open takes the
+	// lamp of the functions with it, and Coin's goes with its one method.
+	p = Build(scan, scores, Options{Stale: []string{"shop/till/till.go"}})
+	want = map[string]facts.Grade{"till": facts.Unlit, "Till": facts.Unlit, "Log": facts.Unlit, "Coin": facts.Unlit, "(functions)": facts.Unlit, "cart": facts.Green}
+	if got := grades(p); !reflect.DeepEqual(got, want) || find(p, "m/shop/till").Funcs.Stats != nil {
+		t.Fatalf("with till.go changed: grades = %v, want %v", got, want)
+	}
+	// and a page that was not told its changed files are all of them does not say so
+	if data, _ := json.Marshal(p); strings.Contains(string(data), "staleKnown") {
+		t.Fatalf("the page data says the changed files are known when it was not told so: %s", data)
 	}
 
 	// A proposal's folders are graded the same way: one that leaves the package out has nothing

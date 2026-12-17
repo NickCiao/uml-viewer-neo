@@ -226,7 +226,14 @@ function proposalMark(page) {
 
 // A file that has changed since the tests ran is not scored by them: their
 // report tells lines by number, and the file may have other code on them now.
-const isStale = (page, f) => (page.stale || []).includes(f.file);
+// Every function a card or the header shows is asked of, so the files of a
+// page are looked through once, and kept for as long as the page is.
+const staleFiles = new WeakMap();
+function isStale(page, f) {
+  if (!page.stale) return false;
+  if (!staleFiles.has(page.stale)) staleFiles.set(page.stale, new Set(page.stale));
+  return staleFiles.get(page.stale).has(f.file);
+}
 
 // The header counts those files beside the time of the coverage they have
 // changed since: the ones with functions on this page, as a proposal can
@@ -313,12 +320,13 @@ function gradeSection(page, m, title) {
     statsLine(m.stats) + functionTable(page, m.functions);
 }
 
-// What a card says of the functions that have changed since the tests
-// ran, and what measures them again.
+// What a card says of the functions in files that have changed since the
+// tests ran, and what measures them again. It is the file that is known to
+// have changed: which of its functions did, nobody has looked.
 function staleLine(page, functions) {
   const n = functions.filter((f) => isStale(page, f)).length;
   if (n === 0) return '';
-  const what = n === functions.length ? 'Changed' : `${n} of ${functions.length} functions changed`;
+  const what = n === functions.length ? 'Changed' : `${n} of ${functions.length} functions are in files changed`;
   return `<p class="stale">${what} since the tests last ran, so there is no grade. Run <code>umlv --metrics</code> to measure again.</p>`;
 }
 

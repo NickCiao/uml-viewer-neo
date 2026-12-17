@@ -16,9 +16,11 @@ import (
 // outermost of Levels. Bands describes each grade's cut-off in words for
 // the card. Stale is the files with functions that are not scored because
 // they have changed since the tests ran: nothing that has one is graded.
+// StaleKnown is whether those are all of them.
 type Options struct {
 	Repo, ScannedAt, CoverageAt, EditorPrefix string
 	Stale, Libraries                          []string
+	StaleKnown                                bool
 	Bands                                     map[string]string
 	Levels                                    int
 	Ranks                                     map[string]int
@@ -41,7 +43,7 @@ func Build(scan facts.Scan, scores facts.Scores, o Options) facts.Page {
 		changed[file] = true
 	}
 	p := facts.Page{
-		Repo: o.Repo, ScannedAt: o.ScannedAt, CoverageAt: o.CoverageAt, Stale: o.Stale,
+		Repo: o.Repo, ScannedAt: o.ScannedAt, CoverageAt: o.CoverageAt, Stale: o.Stale, StaleKnown: o.StaleKnown,
 		EditorPrefix: o.EditorPrefix, Bands: o.Bands, Levels: o.Levels, Notes: scan.Notes,
 		Modules: []facts.PageModule{}, Libraries: []facts.Library{},
 	}

@@ -265,7 +265,7 @@ darkens a module whose average looks fine.
 | Green: low risk | 8 or less |
 | Amber: medium risk | over 8, up to 12 |
 | Red: high risk | over 12 |
-| Unlit: not measured | none of its functions measured |
+| Unlit: not measured | none of its functions measured, or one of them is in a file that has changed since the tests ran |
 
 The cut-offs come from the fork, which took them from unclebob's tool; we
 revisit them once `umlv` has numbers of its own.
@@ -279,9 +279,10 @@ a folder that is not red, and the card names the worst module.
 
 Unmeasured functions stay out of the pool, unlike upstream, which counts
 them as red: an unmeasured module never passes for a bad one. A folder is
-unlit only when nothing under it was measured, and its card says how many
-of its modules were ("6 of 9 measured"), so an unmeasured module cannot hide
-either.
+unlit when nothing under it was measured, or when a file under it has
+changed since the tests ran (see below). Its card says how many of its
+modules were measured ("6 of 9 measured"), so an unmeasured module cannot
+hide either.
 
 `--metrics` runs the repo's own test tools (see [Languages](#languages)).
 Without it, `umlv` reuses the coverage report from the last run if there is
@@ -293,37 +294,56 @@ lines that belong to something else: a lamp could turn red or green for no
 reason. So a file that has changed since the tests ran is not scored by
 their report:
 
-- **What "changed" is.** When `umlv` runs the tests, it first takes a hash
-  of every source file that has functions, and keeps the hashes beside the
-  report, in `.umlv/raw/<language>.sums` (under the source's folder there
-  for a source in a sub-folder). A file whose hash is another when the
-  report is read has changed. So has one that was saved while the tests
-  ran: nobody can tell which of the two the tests ran. A file that was only
-  touched, or that a change of branch and back wrote anew, has not.
+- **What "changed" is.** When `umlv` is to run the tests, it takes a hash
+  of every source file that has functions as it scans, before any test
+  runs, and when the tests have written their report it keeps the hashes
+  beside it, in `.umlv/raw/<language>.tested.json` (under the source's
+  folder there for a source in a sub-folder). A file whose hash is another
+  when the report is read has changed. So has one that was saved while the
+  tests ran, those of another language included: nobody can tell which of
+  the two the tests ran. So has a file with functions that was not there
+  when the tests began, as a new file is, or a renamed one. A file that was
+  only touched, or that a change of branch and back wrote anew, has not.
 - **What it does.** The file's functions are left unmeasured, as if the
   report had never named the file. A module with such a function has no
   grade, and nor has a type with such a method, or a folder with such a
   function anywhere under it: the functions left would pass for all of
   them, and a red lamp could turn green for a file being saved. Their
-  other functions keep their scores, and a type whose methods are all in
-  other files keeps its lamp, as a folder beside does.
+  other functions keep their scores, and what has no function in such a
+  file is graded as it was: a type whose methods are all in other files, a
+  folder beside. (When every file of a package has changed, the package is
+  not measured at all, and a type of it with no methods is unlit with it.)
 - **Where it shows.** The terminal names the files, up to three. The header
   counts them beside the coverage time. A card with such a function says
-  how many it has ("2 of 5 functions changed since the tests last ran, so
-  there is no grade"); a module's or a type's lists them all, with
-  "changed" where the coverage of each would be. `data.json` lists the
-  files under `stale`.
+  how many it has ("2 of 5 functions are in files changed since the tests
+  last ran, so there is no grade"); a module's or a type's lists them all,
+  with "changed" where the coverage of each would be. `data.json` lists the
+  files under `stale`, and says with `staleKnown` that they are all of
+  them.
 - **What mends it.** Running the tests again with `umlv --metrics`, or
   putting the file back as it was.
 - **A report `umlv` did not see written** is taken as it is: one from a
   test run of your own, or one fetched from CI into a fresh checkout.
   `umlv` knows what the files held only for its own run, and the hashes it
-  kept are of the report that run wrote, told by the report's time and
-  size. The times of files say too little to go by instead: a checkout
-  dates every file to the moment it was made, and a file can be touched
-  without a change. So with such a report an edited file is still scored by
-  the old lines. Let `umlv --metrics` run the tests, with your own command
-  under `[coverage]` if need be, and it keeps track.
+  kept are of the report that run wrote, told by a hash of the report
+  itself: a copy of the folder, or a report that was only touched, is still
+  that run's. The times of files say too little to go by instead: a
+  checkout dates every file to the moment it was made, and a file can be
+  touched without a change. So with such a report an edited file is still
+  scored by the old lines, and `data.json` has no `staleKnown`. Let
+  `umlv --metrics` run the tests, with your own command under `[coverage]`
+  if need be, and it keeps track.
+- **What it cannot tell.** Three things are left:
+  - A file the scanner cannot read as code, say a Go file with a syntax
+    error, is not on the page at all, so its functions are not missed: the
+    rest of its package is graded without them, and can look better for it.
+  - Under `--serve`, while `umlv --metrics` runs in another terminal, the
+    report on disk is one the tests are still writing, and what that run
+    keeps of the files comes only when it ends. Until then the page takes
+    the half-written report as it is, a file saved meanwhile included; when
+    the run ends the page is right.
+  - A coverage command that itself writes into a source file on every run
+    leaves that file changed "while the tests ran" each time.
 
 ## Live
 
@@ -370,9 +390,9 @@ editor by minutes. The reports are watched where `umlv` reads them, in
 another terminal brings the lamps up to date, and so does a test run of
 your own that writes its report there. Between test runs the report is
 older than the code, and each file changed since is left unscored, as on
-any run (see [above](#metrics)): the lamp of its module goes out as soon as
-the file is saved with something else in it, and comes back when
-`umlv --metrics` has run the tests again. What `umlv` keeps of a test run
+any run (see [above](#metrics)): the lamp of its module goes out at the scan
+that follows the file being saved with something else in it, and comes back
+when `umlv --metrics` has run the tests again. What `umlv` keeps of a test run
 is watched with the reports. The header gives the time of both, and counts
 those files.
 
@@ -409,7 +429,7 @@ elsewhere, and nothing from the disk by path.
 | Drawing | The page's render functions return SVG and HTML as strings | Testable in Node without a browser. |
 | Page tests | Node's built-in `node --test` | Node is already needed for TypeScript scans. |
 | Policy file | TOML | Comments and hand editing; one small dependency. |
-| Output folder | `.umlv/` in the scanned repo | One folder to ignore: the policy, `index.html`, `data.json`, raw reports. The fork's `.uml-viewer/` is left alone. |
+| Output folder | `.umlv/` in the scanned repo | One folder to ignore: the policy, `index.html`, `data.json`, raw reports and what `umlv` keeps of the test run beside them. The fork's `.uml-viewer/` is left alone. |
 | Fonts | The system's monospaced font | Nothing to embed or license; a fixed-width font also lets layout size boxes from character counts. |
 | Folder grade | Pooled over the functions under it; unmeasured ones left out | Worst-module grades saturate to red in big repos; upstream pools too but counts missing data as red. |
 | One mark per box | A single lamp (C) in version 1 | A permanently dark second lamp for mutation would read as broken; it arrives with mutation testing. |
@@ -417,7 +437,7 @@ elsewhere, and nothing from the disk by path.
 | Live rescan: scanning | The whole repo again | One code path with a plain run, so a live page shows what a fresh run without `--metrics` would. Scanning only the changed files would need each scanner to know what else a change touches. |
 | Live rescan: telling | Server-sent events carrying the whole page data | One-way news is all there is to send. `EventSource` is in every browser, reconnects by itself, and is plain HTTP: no WebSocket library. Sending the data rather than "reload" lets the page keep its zoom and pan. |
 | Live rescan: tests | Run on the first scan only | A test suite takes longer than a save; the reports are watched instead. |
-| A file changed since the tests ran | Its functions are left unmeasured, and nothing that has one is graded. "Changed" is told by a hash of the file, kept when `umlv` runs the tests | A report tells lines by number, so an older one would score the wrong code, and unlit never lies. A hash is sure where the times of files are not: a checkout or a touch makes a file newer without a change, a clock can be wrong, and a file saved while the tests ran is older than their report. The price is that a report `umlv` did not see written is taken as it is. Grading a module on the functions that are left would let a saved file turn a red lamp green. Keeping the score of a function whose text is unchanged would need the text as it was when the tests ran, and running the tests whenever the code holds still can take minutes in a big suite. |
+| A file changed since the tests ran | Its functions are left unmeasured, and nothing that has one is graded. "Changed" is told by a hash of the file, taken at the scan before `umlv` runs the tests and kept with a hash of the report they wrote | A report tells lines by number, so an older one would score the wrong code, and unlit never lies. A hash is sure where the times of files are not: a checkout or a touch makes a file newer without a change, a clock can be wrong, and a file saved while the tests ran is older than their report. The same goes for the report: its hash says whose it is where its time would not after a copy. The price is that a report `umlv` did not see written is taken as it is. Grading a module on the functions that are left would let a saved file turn a red lamp green. Keeping the score of a function whose text is unchanged would need the text as it was when the tests ran, and running the tests whenever the code holds still can take minutes in a big suite. |
 | Live rescan: stopping | Ctrl-C gives up a running scan and writes nothing of it | A scan cut short has read half of what is there; a page made of it would be wrong, and it would stay on disk. |
 | Output files | Written beside their place, then moved into it | An agent or a script that reads `data.json` while a scan writes it never finds half a file. |
 | Header links | The breadcrumb and the names after "grouped" are links with an address, the one the address bar would show there | Tab, Enter, a new tab and a screen reader's list of links then come from the browser. The page still follows a plain click itself, without adding to the history, so Back leaves the page as it always has. |
@@ -655,7 +675,8 @@ Some limits remain:
 ### Page data: CLI to page
 
 The CLI embeds one JSON document in the page: when the repo was scanned and
-measured, the files that have changed since the tests ran and so are not scored (`stale`),
+measured, the files that have changed since the tests ran and so are not scored (`stale`)
+and whether `umlv` knows them all (`staleKnown`: it does for reports its own test runs wrote),
 the scan facts with each function's scores and each module's
 grade filled in, each folder's pooled grade, and for a module with types a
 grade for each type and for its other functions together. Policy is resolved before embedding (libraries are marked,
@@ -878,6 +899,7 @@ would only be incomplete.
 | `--port` without `--serve`, or not a port | Stop; usage |
 | The test run fails | Warn; use whatever report it wrote |
 | A source file has changed since the tests that wrote its coverage report ran | Warn, naming up to three such files and counting the rest; leave their functions unmeasured, and what has one of them ungraded |
+| What the files held when the tests ran cannot be kept | Warn; this run still leaves out what changed during it, and later runs take the report as it is |
 | The coverage tool is not installed | Warn; name the package; continue unlit |
 
 ## Testing
@@ -888,7 +910,7 @@ format: a real Go profile from the sample repo, the lcov report Node's
 runner wrote for a sample project (a test runs Node again and checks that
 the fresh report covers the same functions), and coverage.py and istanbul files written
 by hand until real ones are captured. Both live in the package's own `testdata/`.
-CRAP, stats and grading are table-driven, including both coverage edge
+CRAP, stats and grading are table-driven, including the coverage edge
 cases. The page's `model.js` and `render.js` run under
 `node --test web/*.test.js` against the page data a Go test writes; the
 glob, because Node 22 does not take a folder there. `app.js` runs there too,

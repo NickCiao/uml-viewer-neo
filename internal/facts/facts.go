@@ -155,12 +155,15 @@ type Scores map[string]ModuleScore
 // is the files that hold something else than they did when the tests that
 // wrote their coverage report ran: the report tells lines by number, so
 // their functions are left unmeasured until the tests run again, and
-// nothing that has one of them is graded.
+// nothing that has one of them is graded. StaleKnown is whether umlv can
+// tell them at all: it can for a report it saw written, having run the
+// tests itself, and then a page with no Stale has nothing changed.
 type Page struct {
 	Repo         string            `json:"repo"`
 	ScannedAt    string            `json:"scannedAt"`
 	CoverageAt   string            `json:"coverageAt,omitempty"`
 	Stale        []string          `json:"stale,omitempty"`
+	StaleKnown   bool              `json:"staleKnown,omitempty"`
 	EditorPrefix string            `json:"editorPrefix"`
 	Bands        map[string]string `json:"bands,omitempty"`
 	Levels       int               `json:"levels,omitempty"`

@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"time"
 
 	"uml-viewer-neo/internal/facts"
 	"uml-viewer-neo/internal/lang"
@@ -18,9 +17,9 @@ import (
 
 // A coverage report tells lines by number, so it says nothing sure of a
 // file that has changed since the tests ran: the file may have other code
-// on those lines now. When umlv runs the tests it keeps what each file
-// held as they began, beside the reports in .umlv/raw, and a file that
-// holds something else when the report is read is left unscored.
+// on those lines now. When umlv is to run the tests it keeps what each
+// file held when it was scanned, beside the reports in .umlv/raw, and a
+// file that holds something else when the report is read is left unscored.
 
 // held is what each file of a source held, as a hash of its bytes, by the
 // file's path in the repo. Only files with functions are in it: no other
@@ -36,62 +35,78 @@ func holds(root string, scan facts.Scan, wanted func(file string) bool) held {
 				continue
 			}
 			if data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f.File))); err == nil {
-				h[f.File] = fmt.Sprintf("%x", sha256.Sum256(data))
+				h[f.File] = sum(data)
 			}
 		}
 	}
 	return h
 }
 
+// before is what the files of a scan just made hold, when the tests are to
+// run: taken then, ahead of every source's tests, a file saved while any
+// of them run is one that has changed.
+func before(root string, scan facts.Scan, tests bool) held {
+	if !tests {
+		return nil
+	}
+	return holds(root, scan, func(string) bool { return true })
+}
+
 // memory is what umlv keeps of a test run it made: the report the run
-// wrote, and what the files held when it began. A report written since,
-// by a test run of the person's own or by CI, is not that run's: the
-// memory says nothing of it, and it is taken as it is.
+// wrote, as a hash of its bytes, and what the files held when it began. A
+// report written since, by a test run of the person's own or by CI, is
+// not that run's: the memory says nothing of it, and it is taken as it is.
+// The report's time would not tell the two apart as well: a copy of the
+// repo, or a touch, gives the same report another.
 type memory struct {
 	Report string `json:"report"`
 	Files  held   `json:"files"`
 }
 
-// reportMark tells one writing of a report from another, by its time and
-// its size.
-func reportMark(report os.FileInfo) string {
-	return fmt.Sprintf("%s %d", report.ModTime().UTC().Format(time.RFC3339Nano), report.Size())
-}
+// sum is a hash of data, as text.
+func sum(data []byte) string { return fmt.Sprintf("%x", sha256.Sum256(data)) }
 
 // memoryFile is where the memory of a source's last test run is kept.
 func memoryFile(root string, src lang.Source) string {
-	return filepath.Join(root, ".umlv", "raw", filepath.FromSlash(src.Root), src.Lang.Name+".sums")
+	return filepath.Join(root, ".umlv", "raw", filepath.FromSlash(src.Root), src.Lang.Name+".tested.json")
 }
 
 // ran is what the source's files held when the tests that wrote the report
-// began. before is that for a run umlv has just made, and is kept for the
-// runs after it; with none, it is what was kept then, or nil for a report
-// umlv knows nothing of.
-func ran(root string, src lang.Source, report os.FileInfo, before held) held {
+// began; report is the hash of the report's bytes. before is that for a
+// run umlv has just made, and is kept for the runs after it; with none, it
+// is what was kept then, or nil for a report umlv knows nothing of.
+func ran(root string, src lang.Source, report string, before held, stderr io.Writer) held {
 	file := memoryFile(root, src)
 	if before != nil {
-		// One that cannot be kept leaves a report later runs take as it is.
-		if data, err := json.Marshal(memory{Report: reportMark(report), Files: before}); err == nil && os.MkdirAll(filepath.Dir(file), 0o755) == nil {
-			os.WriteFile(file, data, 0o644)
+		data, _ := json.Marshal(memory{Report: report, Files: before})
+		if err := put(file, data); err != nil {
+			fmt.Fprintf(stderr, "umlv: could not keep what the files held when the tests ran, so later runs will not tell a file that has changed since: %v\n", err)
 		}
 		return before
 	}
 	var m memory
-	if data, err := os.ReadFile(file); err != nil || json.Unmarshal(data, &m) != nil || m.Report != reportMark(report) {
+	if data, err := os.ReadFile(file); err != nil || json.Unmarshal(data, &m) != nil || m.Report != report {
 		return nil
 	}
 	return m.Files
 }
 
 // changedSince takes out of cov each of the scan's files that holds
-// something else than it did when the tests ran, and notes it in changed.
-// Its functions are left unmeasured, which passes no old line for a new
-// one. With then unknown, nothing is taken out.
+// something else than it did when the tests began, and notes it in
+// changed. Its functions are left unmeasured, which passes no old line for
+// a new one. So is a file that has functions now and had none then, a new
+// one or one under a new name: the tests never ran it as it is. A file the
+// report says nothing of, that was there then, is not asked: no line of
+// it is scored. With then unknown, nothing is taken out.
 func changedSince(then held, root string, scan facts.Scan, cov *metrics.Coverage, changed map[string]bool) {
 	if then == nil {
 		return
 	}
-	for file, sum := range holds(root, scan, func(file string) bool { return cov.Files[file] }) {
+	asked := func(file string) bool {
+		_, known := then[file]
+		return cov.Files[file] || !known
+	}
+	for file, sum := range holds(root, scan, asked) {
 		if then[file] != sum {
 			delete(cov.Files, file)
 			changed[file] = true
