@@ -164,6 +164,9 @@ type part struct {
 	src     lang.Source
 	scan    facts.Scan
 	scanned bool
+	// before is what its files held when it was scanned, for a scan that is
+	// to run the tests.
+	before held
 	// command and report, when set, replace the language's coverage command.
 	command []string
 	report  string
@@ -182,7 +185,7 @@ func generate(ctx context.Context, o options, stderr io.Writer, now func() time.
 	if err != nil {
 		return result{}, err
 	}
-	scan, complete, err := scanAll(o.root, parts, chosen)
+	scan, complete, err := scanAll(o.root, parts, chosen, o.tests())
 	if err != nil {
 		return result{}, err
 	}
@@ -199,9 +202,10 @@ func generate(ctx context.Context, o options, stderr io.Writer, now func() time.
 	for _, n := range scan.Notes {
 		fmt.Fprintln(stderr, "umlv: note:", n)
 	}
-	scores, coverageAt, stale := coverage(ctx, o, parts, scan, stderr)
+	scores, fresh := coverage(ctx, o, parts, scan, stderr)
 	p := page.Build(scan, scores, page.Options{
-		Repo: filepath.Base(o.root), ScannedAt: now().UTC().Format(time.RFC3339), CoverageAt: coverageAt, Stale: stale,
+		Repo: filepath.Base(o.root), ScannedAt: now().UTC().Format(time.RFC3339),
+		CoverageAt: fresh.at, Stale: fresh.stale, StaleKnown: fresh.known(),
 		EditorPrefix: pol.EditorPrefix(o.root), Libraries: pol.Libraries, Bands: metrics.Bands,
 		Levels: rules.levels, Ranks: rules.ranks, Proposals: rules.proposals,
 	})
@@ -349,7 +353,7 @@ func detected(root string) ([]part, error) {
 // scan, for want of its toolchain say, is left out with a note, as the
 // repo's main language still makes a page. With several sources, notes and
 // errors say which one they come from.
-func scanAll(root string, parts []part, chosen bool) (merged facts.Scan, complete bool, err error) {
+func scanAll(root string, parts []part, chosen, tests bool) (merged facts.Scan, complete bool, err error) {
 	var sources []lang.Source
 	var scans []*facts.Scan
 	var skipped []string
@@ -364,7 +368,7 @@ func scanAll(root string, parts []part, chosen bool) (merged facts.Scan, complet
 			skipped = append(skipped, fmt.Sprintf("Left out %s.", explain(err)))
 			continue
 		}
-		p.scan, p.scanned = scan, true
+		p.scan, p.scanned, p.before = scan, true, before(root, scan, tests)
 		sources, scans = append(sources, p.src), append(scans, &p.scan)
 	}
 	merged = lang.Merge(sources, scans)
@@ -390,19 +394,44 @@ func scanOne(root string, src lang.Source, alone bool) (facts.Scan, error) {
 	return scan, nil
 }
 
-// coverage returns the scores, when the oldest report behind them was
-// written, and the files on the page that are not scored because they
-// have changed since the tests ran. Each source is measured by itself:
-// from a fresh test run with --metrics, else from its last report on
-// disk. Problems only warn, and that source's lamps stay unlit. A source
-// with no module left in scan, because it could not be scanned or the
-// policy omits all of it, is not measured: its tests would run for nothing.
-func coverage(ctx context.Context, o options, parts []part, scan facts.Scan, stderr io.Writer) (facts.Scores, string, []string) {
+// freshness is how the reports behind the scores stand to the code: when
+// the oldest was written, the files on the page that are not scored
+// because they have changed since the tests ran, and of how many of the
+// reports read umlv cannot tell what has changed since, having not seen
+// them written.
+type freshness struct {
+	at          string
+	stale       []string
+	read, blind int
+}
+
+// take notes one source's reading.
+func (f *freshness) take(r reading) {
+	if at := r.at.UTC().Format(time.RFC3339); f.at == "" || at < f.at {
+		f.at = at
+	}
+	f.read++
+	if r.ran == nil {
+		f.blind++
+	}
+}
+
+// known is whether stale is all the files that have changed: something was
+// measured, and umlv saw every report behind it written.
+func (f freshness) known() bool { return f.read > 0 && f.blind == 0 }
+
+// coverage returns the scores, and how fresh the reports behind them are.
+// Each source is measured by itself: from a fresh test run with --metrics,
+// else from its last report on disk. Problems only warn, and that
+// source's lamps stay unlit. A source with no module left in scan, because
+// it could not be scanned or the policy omits all of it, is not measured:
+// its tests would run for nothing.
+func coverage(ctx context.Context, o options, parts []part, scan facts.Scan, stderr io.Writer) (facts.Scores, freshness) {
 	kept := map[string]bool{}
 	for _, m := range scan.Modules {
 		kept[m.ID] = true
 	}
-	scores, oldest, changed := facts.Scores{}, "", map[string]bool{}
+	scores, changed, fresh := facts.Scores{}, map[string]bool{}, freshness{}
 	for i, p := range parts {
 		if !p.shown(kept) {
 			continue
@@ -415,13 +444,11 @@ func coverage(ctx context.Context, o options, parts []part, scan facts.Scan, std
 		for id, s := range metrics.Score(p.scan, &r.cov) {
 			scores[id] = s
 		}
-		if at := r.report.ModTime().UTC().Format(time.RFC3339); oldest == "" || at < oldest {
-			oldest = at
-		}
+		fresh.take(r)
 	}
-	stale := unscored(scan, scores, changed)
-	sayStale(stale, o.tests(), stderr)
-	return scores, oldest, stale
+	fresh.stale = unscored(scan, scores, changed)
+	sayStale(fresh.stale, o.tests(), stderr)
+	return scores, fresh
 }
 
 // shown is whether any module of the part is on the page.
@@ -434,13 +461,13 @@ func (p part) shown(kept map[string]bool) bool {
 	return false
 }
 
-// reading is one source's coverage as its report gives it, the report's
-// file, and what the source's files held when the tests that wrote it
-// began: nil for a report umlv did not see written.
+// reading is one source's coverage as its report gives it, when the report
+// was written, and what the source's files held when the tests that wrote
+// it began: nil for a report umlv did not see written.
 type reading struct {
-	cov    metrics.Coverage
-	report os.FileInfo
-	ran    held
+	cov metrics.Coverage
+	at  time.Time
+	ran held
 }
 
 // measure reads one source's coverage, running its tests first with
@@ -449,13 +476,9 @@ type reading struct {
 func measure(ctx context.Context, o options, p part, first bool, stderr io.Writer) (reading, bool) {
 	dir := filepath.Join(o.root, filepath.FromSlash(p.src.Root))
 	c := coverageCommand(p, o.root, dir)
-	var before held
-	if o.tests() {
-		before = holds(o.root, p.scan, func(string) bool { return true })
-		if !runTests(ctx, dir, p.src, first, c, stderr) {
-			fmt.Fprintln(stderr, "umlv:", p.src.Lang.CoverageHint)
-			return reading{}, false
-		}
+	if o.tests() && !runTests(ctx, dir, p.src, first, c, stderr) {
+		fmt.Fprintln(stderr, "umlv:", p.src.Lang.CoverageHint)
+		return reading{}, false
 	}
 	cov, report, err := readReport(dir, p.src.Lang, c, p.scan)
 	if err != nil {
@@ -464,7 +487,7 @@ func measure(ctx context.Context, o options, p part, first bool, stderr io.Write
 		}
 		return reading{}, false
 	}
-	return reading{p.src.Placed(cov), report, ran(o.root, p.src, report, before)}, true
+	return reading{p.src.Placed(cov), report.at, ran(o.root, p.src, report.sum, p.before, stderr)}, true
 }
 
 // coverageCommand is the language's command for the source in dir, with the
@@ -539,22 +562,28 @@ func stopping(ctx context.Context) bool {
 	}
 }
 
-// readReport reads the report c names, and says what file it is.
-func readReport(root string, l lang.Language, c metrics.Command, scan facts.Scan) (metrics.Coverage, os.FileInfo, error) {
+// written is one writing of a report: when, and a hash of its bytes.
+type written struct {
+	at  time.Time
+	sum string
+}
+
+// readReport reads the report c names, and says which writing of it this is.
+func readReport(root string, l lang.Language, c metrics.Command, scan facts.Scan) (metrics.Coverage, written, error) {
 	path := c.ReportIn(root)
 	st, err := os.Stat(path)
 	if c.Report == "" || err != nil {
-		return metrics.Coverage{}, nil, fmt.Errorf("no coverage report at %s", path)
+		return metrics.Coverage{}, written{}, fmt.Errorf("no coverage report at %s", path)
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return metrics.Coverage{}, nil, err
+		return metrics.Coverage{}, written{}, err
 	}
 	cov, err := l.Read(data, root, scan)
 	if err != nil {
-		return metrics.Coverage{}, nil, fmt.Errorf("could not read the coverage report: %w", err)
+		return metrics.Coverage{}, written{}, fmt.Errorf("could not read the coverage report: %w", err)
 	}
-	return cov, st, nil
+	return cov, written{st.ModTime(), sum(data)}, nil
 }
 
 var installHints = map[string]string{

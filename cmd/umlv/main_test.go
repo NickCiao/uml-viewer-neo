@@ -1004,8 +1004,9 @@ func TestAReportUmlvDidNotSeeWrittenIsTakenAsItIs(t *testing.T) {
 	plain := func(dir, when string) {
 		t.Helper()
 		code, out, errOut, _ := umlv(t, "--no-open", dir)
-		if p := readPage(t, dir); code != 0 || !strings.Contains(out, "2 green, 0 unlit") || strings.Contains(errOut, "changed") || p.Stale != nil {
-			t.Fatalf("%s: exit %d, summary %q, stderr %q, stale %v", when, code, out, errOut, p.Stale)
+		// and the page says that umlv cannot tell what has changed, which is not that nothing has
+		if p := readPage(t, dir); code != 0 || !strings.Contains(out, "2 green, 0 unlit") || strings.Contains(errOut, "changed") || p.Stale != nil || p.StaleKnown {
+			t.Fatalf("%s: exit %d, summary %q, stderr %q, stale %v, known %v", when, code, out, errOut, p.Stale, p.StaleKnown)
 		}
 	}
 	profile, _ := os.ReadFile(goProfile(t))
@@ -1017,20 +1018,23 @@ func TestAReportUmlvDidNotSeeWrittenIsTakenAsItIs(t *testing.T) {
 	add(t, dir, "internal/cart/cart.go", "\n// more\n")
 	plain(dir, "with a report of the person's own")
 
-	// The same for one written over the report of umlv's own run: what umlv kept is of that run.
+	// The same for another report written over the one of umlv's own run: what umlv kept is of that run.
 	dir = copyShop(t)
 	tested(t, dir)
 	report := filepath.Join(dir, ".umlv/raw/cover.out")
 	st, _ := os.Stat(report)
-	os.WriteFile(report, profile, 0o644)
-	os.Chtimes(report, st.ModTime().Add(time.Second), st.ModTime().Add(time.Second))
+	os.WriteFile(report, append(profile, "github.com/acme/shop/internal/cart/nowhere.go:3.18,3.29 1 1\n"...), 0o644)
+	os.Chtimes(report, st.ModTime(), st.ModTime())
 	add(t, dir, "internal/cart/cart.go", "\n// more\n")
 	plain(dir, "with umlv's report written over")
-	// and what was kept is not read as of another report that is as long
-	os.Chtimes(report, st.ModTime(), st.ModTime())
+	// A report is known by what it holds, not by its time: the one umlv's run wrote is that run's
+	// at any time, as it is in a copy of the repo, or after a touch.
+	later := st.ModTime().Add(time.Hour)
+	os.WriteFile(report, profile, 0o644)
+	os.Chtimes(report, later, later)
 	code, _, errOut, _ := umlv(t, "--no-open", dir)
-	if code != 0 || !strings.Contains(errOut, cartStale) {
-		t.Fatalf("with the report as umlv's run wrote it: exit %d, stderr %q", code, errOut)
+	if code != 0 || !strings.Contains(errOut, cartStale) || !readPage(t, dir).StaleKnown {
+		t.Fatalf("with the report as umlv's run wrote it, at another time: exit %d, stderr %q", code, errOut)
 	}
 }
 
@@ -1060,35 +1064,111 @@ func TestAChangedFileTwoSourcesBothScanIsCountedOnce(t *testing.T) {
 	// with another, the files are told in the order of their names, whichever source had which
 	add(t, dir, "shop.go", "\n// more\n")
 	code, _, errOut, _ = umlv(t, "--no-open", dir)
-	if p := readPage(t, dir); code != 0 || !slices.Equal(p.Stale, []string{"internal/cart/cart.go", "shop.go"}) ||
+	if p := readPage(t, dir); code != 0 || !slices.Equal(p.Stale, []string{"internal/cart/cart.go", "shop.go"}) || !p.StaleKnown ||
 		!strings.Contains(errOut, "umlv: 2 files have changed since the tests last ran, so their functions are not measured: internal/cart/cart.go, shop.go. ") {
 		t.Fatalf("exit %d, stderr %q, stale %v", code, errOut, p.Stale)
 	}
 	// A file one source's tests ran as it is now is scored by them, whatever the other source
 	// knows of it: here the second source's report is one umlv knows nothing of.
-	os.Remove(filepath.Join(dir, ".umlv/raw/internal/go.sums"))
+	os.Remove(filepath.Join(dir, ".umlv/raw/internal/go.tested.json"))
 	code, _, errOut, _ = umlv(t, "--no-open", dir)
 	p := readPage(t, dir)
 	if code != 0 || !slices.Equal(p.Stale, []string{"shop.go"}) || byID(p)["github.com/acme/shop/internal/cart"].Grade == facts.Unlit ||
 		!strings.Contains(errOut, "umlv: 1 file has changed since the tests last ran, so its functions are not measured: shop.go. ") {
 		t.Fatalf("with cart.go scored by the second source: exit %d, stderr %q, stale %v", code, errOut, p.Stale)
 	}
+	// with one report it did not see written, umlv cannot tell all that has changed
+	if p.StaleKnown {
+		t.Fatal("the page says all the changed files are known")
+	}
+}
+
+func TestAPageWithNothingMeasuredDoesNotSayItKnowsWhatHasChanged(t *testing.T) {
+	// No test has run and there is no report: nothing has changed since, and nothing says so.
+	dir := copyShop(t)
+	code, out, errOut, _ := umlv(t, "--no-open", dir)
+	if p := readPage(t, dir); code != 0 || !strings.Contains(out, "2 modules, none measured") || p.CoverageAt != "" || p.Stale != nil || p.StaleKnown {
+		t.Fatalf("exit %d, summary %q, stderr %q, coverage at %q, stale %v, known %v", code, out, errOut, p.CoverageAt, p.Stale, p.StaleKnown)
+	}
 }
 
 func TestAFileTheReportSaysNothingOfIsNotCalledChanged(t *testing.T) {
 	dir := copyShop(t)
-	tested(t, dir)
-	// written after the tests ran: but they never ran it, and running them again may not either
+	// there when the tests began, though their report does not name it
 	files(t, dir, map[string]string{"internal/cart/extra.go": "package cart\n\nfunc Extra() int { return 1 }\n"})
+	tested(t, dir)
+	// No line of it is scored, before or after: what is graded is as the tests ran it.
+	add(t, dir, "internal/cart/extra.go", "\n// more\n")
 	code, out, errOut, _ := umlv(t, "--no-open", dir)
 	p := readPage(t, dir)
-	if code != 0 || strings.Contains(errOut, "changed") || p.Stale != nil || !strings.Contains(out, "2 green, 0 unlit") {
-		t.Fatalf("exit %d, summary %q, stderr %q, stale %v", code, out, errOut, p.Stale)
+	if code != 0 || strings.Contains(errOut, "changed") || p.Stale != nil || !p.StaleKnown || !strings.Contains(out, "2 green, 0 unlit") {
+		t.Fatalf("exit %d, summary %q, stderr %q, stale %v, known %v", code, out, errOut, p.Stale, p.StaleKnown)
 	}
 	for _, f := range byID(p)["github.com/acme/shop/internal/cart"].Functions {
 		if measured := f.Coverage != nil; measured != (f.Name != "Extra") {
 			t.Errorf("%s measured: %v", f.Name, measured)
 		}
+	}
+}
+
+func TestAFileThatWasNotThereWhenTheTestsBeganHasChanged(t *testing.T) {
+	dir := copyShop(t)
+	tested(t, dir)
+	stale := func(want string) {
+		t.Helper()
+		code, out, errOut, _ := umlv(t, "--no-open", dir)
+		said := "umlv: 1 file has changed since the tests last ran, so its functions are not measured: " + want + ". Run umlv --metrics to measure them again.\n"
+		p := readPage(t, dir)
+		if code != 0 || !strings.Contains(out, "1 green, 1 unlit") || !strings.Contains(errOut, said) || !slices.Equal(p.Stale, []string{want}) ||
+			byID(p)["github.com/acme/shop/internal/cart"].Grade != facts.Unlit {
+			t.Fatalf("exit %d, summary %q, stderr %q, stale %v", code, out, errOut, p.Stale)
+		}
+	}
+	// A new file in the package: the tests never ran its function, and the functions they did run
+	// are not all of the package any more.
+	files(t, dir, map[string]string{"internal/cart/extra.go": "package cart\n\nfunc Extra() int { return 1 }\n"})
+	stale("internal/cart/extra.go")
+	os.Remove(filepath.Join(dir, "internal/cart/extra.go"))
+
+	// A file under a new name: the report has it by the old one, so its functions have no score,
+	// and the rest of the package would be graded without them.
+	if err := os.Rename(filepath.Join(dir, "internal/cart/cart.go"), filepath.Join(dir, "internal/cart/basket.go")); err != nil {
+		t.Fatal(err)
+	}
+	stale("internal/cart/basket.go")
+
+	// the tests run again, and what they find is what there is
+	code, out, errOut, _ := umlv(t, "--metrics", "--no-open", dir)
+	if p := readPage(t, dir); code != 0 || strings.Contains(errOut, "changed") || p.Stale != nil || !strings.Contains(out, "1 green, 1 unlit") {
+		t.Fatalf("after the tests ran again: exit %d, summary %q, stderr %q, stale %v", code, out, errOut, p.Stale)
+	}
+}
+
+func TestAFileSavedWhileAnotherSourcesTestsRanIsNotScored(t *testing.T) {
+	dir := copyShop(t)
+	withWeb(t, dir)
+	real, _ := filepath.EvalSymlinks(dir)
+	file := filepath.Join(real, "web/app.js")
+	at := func(line, col int) string {
+		return fmt.Sprintf(`{"start": {"line": %d, "column": %d}, "end": {"line": %d, "column": 40}}`, line, col, line)
+	}
+	report := fmt.Sprintf(`{%q: {"path": %q, "statementMap": {"0": %s, "1": %s, "2": %s}, "s": {"0": 1, "1": 1, "2": 1}}}`,
+		file, file, at(3, 2), at(4, 4), at(6, 2))
+	os.WriteFile(filepath.Join(dir, "web/saved.json"), []byte(report), 0o644)
+	// The Go tests come first and take their time. Meanwhile app.js is saved with two lines on
+	// top: its own tests then run it as it is, but the scan has its functions where they were.
+	slow := fmt.Sprintf("printf '// saved\\n// meanwhile\\n' | cat - web/app.js > web/app.new && mv web/app.new web/app.js && cp '%s' '{report}'", goProfile(t))
+	files(t, dir, map[string]string{".umlv/policy.toml": fmt.Sprintf("[[sources]]\nlang = \"go\"\ncommand = [\"sh\", \"-c\", %q]\n", slow) +
+		"[[sources]]\nlang = \"typescript\"\nroot = \"web\"\ncommand = [\"cp\", \"saved.json\", \"{report}\"]\n"})
+	code, out, errOut, _ := umlv(t, "--metrics", "--no-open", dir)
+	const during = "umlv: 1 file changed while the tests ran, so its functions are not measured: web/app.js. Run umlv --metrics again to measure them.\n"
+	p := readPage(t, dir)
+	if code != 0 || !strings.Contains(errOut, during) || !slices.Equal(p.Stale, []string{"web/app.js"}) || byID(p)["web/app.js"].Grade != facts.Unlit {
+		t.Fatalf("exit %d, summary %q, stderr %q, stale %v, app %+v", code, out, errOut, p.Stale, byID(p)["web/app.js"])
+	}
+	// the Go files are as the Go tests ran them
+	if shop := byID(p)["github.com/acme/shop"]; shop.Grade != facts.Green {
+		t.Fatalf("shop = %+v", shop)
 	}
 }
 

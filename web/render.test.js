@@ -325,6 +325,11 @@ test('code that has changed since the tests ran is not scored, and the header an
     assert.ok(!never.includes('stale') && !never.includes('<h3>Functions</h3>') && never.includes('<p>Grade: not measured</p>'));
   }
   assert.ok(!renderHeader(page, top, null, on).includes('stale') && !renderCard(page, top, 'checkout').includes('stale'));
+  // nor does a file whose name only starts or ends as the changed one's does: it is the whole name that tells
+  const near = { ...late, stale: ['src/checkout.tsx', 'src/checkout', 'checkout.ts', 'c'] };
+  assert.ok(!renderHeader(near, view, null, on).includes('stale') && !renderCard(near, view, 'checkout').includes('stale'));
+  // asked again of the same page, and of the page as it was, the answers are each page's own
+  assert.ok(renderCard(late, view, 'checkout').includes(`<p class="stale">Changed${STALE}`));
 });
 
 test('the header counts the changed files that have functions on the page it heads', () => {
@@ -347,13 +352,13 @@ test('a module with some of its code changed since the tests has no grade, and i
   checkout.functions.push({ name: 'late', file: 'src/late.ts', line: 3, exported: true, cc: 2 });
   Object.assign(checkout, { grade: 'unlit', stats: undefined });
   const html = renderCard(part, viewAt(part, []), 'checkout');
-  assert.ok(html.includes(`<p>Grade: not measured</p><p class="stale">1 of ${scoredRows + 1} functions changed${STALE}<h3>Functions</h3>`), html);
+  assert.ok(html.includes(`<p>Grade: not measured</p><p class="stale">1 of ${scoredRows + 1} functions are in files changed${STALE}<h3>Functions</h3>`), html);
   // its row says why it has no score, where one never measured has a dash; the others keep their scores
   assert.ok(html.includes('>late</a></td><td>–</td><td>2</td><td>changed</td></tr>'));
   assert.equal(html.match(/<td>\d+%<\/td>/g).length, scoredRows);
   assert.ok(!renderCard({ ...part, stale: [] }, viewAt(part, []), 'checkout').includes('changed'));
   checkout.functions.push({ name: 'later', file: 'src/late.ts', line: 9, exported: true, cc: 1 });
-  assert.ok(renderCard(part, viewAt(part, []), 'checkout').includes(`<p class="stale">2 of ${scoredRows + 2} functions changed since`));
+  assert.ok(renderCard(part, viewAt(part, []), 'checkout').includes(`<p class="stale">2 of ${scoredRows + 2} functions are in files changed since`));
 });
 
 test('a folder that holds code changed since the tests has no grade, and its card says how much of it changed', () => {
@@ -368,12 +373,12 @@ test('a folder that holds code changed since the tests has no grade, and its car
   part.modules.push({ id: 'src/carton/box.ts', tree: ['carton', 'box'], name: 'box', source: 'src/carton/box.ts', grade: 'unlit', uses: [],
     functions: [{ name: 'fold', file: 'src/cart/late.ts', line: 9, exported: true, cc: 1 }] });
   const html = renderCard(part, viewAt(part, []), 'cart');
-  assert.ok(html.includes(`<p>Grade: not measured</p><p class="stale">1 of ${basket.functions.length} functions changed${STALE}`), html);
+  assert.ok(html.includes(`<p>Grade: not measured</p><p class="stale">1 of ${basket.functions.length} functions are in files changed${STALE}`), html);
   // with no grade, the count of its measured modules speaks of none
   assert.ok(html.includes('<p>0 of 2 modules measured</p><button'), html);
   // the folder's own module is in it too
   part.modules.find((m) => m.id === 'src/cart/index.ts').functions.push({ name: 'own', file: 'src/cart/late.ts', line: 5, exported: true, cc: 1 });
-  assert.ok(renderCard(part, viewAt(part, []), 'cart').includes(`<p>Grade: not measured</p><p class="stale">2 of ${basket.functions.length + 1} functions changed`));
+  assert.ok(renderCard(part, viewAt(part, []), 'cart').includes(`<p>Grade: not measured</p><p class="stale">2 of ${basket.functions.length + 1} functions are in files changed`));
   // a folder that was only never measured says no such thing
   assert.ok(!renderCard({ ...part, stale: [] }, viewAt(part, []), 'cart').includes('stale'));
 });

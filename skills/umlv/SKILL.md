@@ -49,7 +49,8 @@ umlv --metrics --no-open <repo>   # also runs the repo's tests with coverage: ca
 | `levels`, `modules[].level`, `modules[].breaks` | Only when the policy sets `levels` (the dependency rule): how many levels there are, the module's level counted from the outside in (absent when unranked), and the IDs in `uses` that sit in a level further out, which the rule forbids. The policy names levels by folder as in `tree` (`"internal/lang"`) or by repo path, never by `id` |
 | `folders` | Keyed by folder path (`"cart"`, `"internal/lang"`): `grade`, `stats` and `functions`, pooled over every measured function under the folder; absent when nothing under it was measured, or when a file under it is in `stale` |
 | `coverageAt` | When the coverage report was written, the oldest when several languages each have one; absent means never measured |
-| `stale` | Optional: repo-relative source files that have changed since the tests behind the report ran. Their functions have no `coverage` or `crap`. A module with such a function is `unlit` and has no `stats`, though its other functions keep their scores; so is a Go type with such a method, and a folder with such a function anywhere under it is not in `folders`. Absent when no file has. Known only when `umlv --metrics` ran those tests itself |
+| `stale` | Optional: repo-relative source files that have changed since the tests behind the report ran. Their functions have no `coverage` or `crap`. A module with such a function is `unlit` and has no `stats`, though its other functions keep their scores; so is a Go type with such a method, and a folder with such a function anywhere under it is not in `folders`. A file with functions that is new or renamed since those tests counts as changed. Absent when no file has, and also when `umlv` cannot tell: see `staleKnown` |
+| `staleKnown` | `true` when `stale` is every such file, an absent `stale` meaning none: every report read came from a test run of `umlv --metrics`. Absent when a report came from elsewhere (your own test run, CI), or there is none: then files edited after `coverageAt` are scored by the old report and `stale` does not name them |
 | `bands` | Each grade's cut-off on μ + σ, in words |
 | `proposals[]` | Only when the policy has `[[proposals]]`: other ways to group the folders, which the code does not have. `id` (the name as the page's link carries it, `#p=<id>`), `name`, `trees` (for each module the proposal moves, by `id`, its `tree` there), `omit` (IDs of the modules it leaves out; absent when none) and `folders` (as the top-level `folders`, for the proposal's own tree). A module not in `trees` or `omit` is where `modules[].tree` says |
 | `notes` | Optional: what the scan or the policy left out, names in the policy's `omit`, `levels` or `proposals` that matched nothing, and proposals left off the page (also on stderr as `umlv: note:`) |
@@ -75,8 +76,9 @@ jq -r --arg m example.com/shop/ports --arg t Repo '.modules[] | .id as $id | (.t
   | select(any(.uses[]?; .module == $m and .type == $t and .kind == "implements")) | "\($id).\(.name)"' "$D"
 # Never measured, or not graded because a file changed since the tests ran
 jq -r '.modules[] | select(.grade == "unlit") | .id' "$D"
-# The files that changed since the tests ran
+# The files that changed since the tests ran, and whether umlv knows them all
 jq -r '(.stale // [])[]' "$D"
+jq -r '.staleKnown // false' "$D"
 # Imports that break the dependency rule (needs levels in the policy)
 jq -r '.modules[] | .id as $from | (.breaks // [])[] | "\($from) -> \(.)"' "$D"
 ```
@@ -91,9 +93,11 @@ jq -r '.modules[] | .id as $from | (.breaks // [])[] | "\($from) -> \(.)"' "$D"
 - `unlit` means not measured: no coverage report yet, none covers the module's files, or one of its
   files is in `stale`. It is not a bad grade. Say so when you report.
 - Grades are as fresh as `coverageAt`. A file changed since then is in `stale`, and its module and
-  the folders it is in are `unlit` until `--metrics` runs again. `umlv` knows what changed only for tests it ran itself with
-  `--metrics`: with a report from elsewhere `stale` is absent, so treat the grades of files edited
-  after `coverageAt` as out of date.
+  the folders it is in are `unlit` until `--metrics` runs again. `umlv` knows what changed only
+  for tests it ran itself with `--metrics`, and says so with `staleKnown`. Without `staleKnown`,
+  treat the grades of files edited after `coverageAt` as out of date.
+- A file that does not parse is left out of the scan, so its functions are missing from its module
+  and the module's grade is read without them.
 - `uses` counts type-only imports too. Libraries appear only if listed in `.umlv/policy.toml`.
 - Folders and modules listed under `omit` in `.umlv/policy.toml` are absent from `data.json`
   altogether, grades included; stderr says how many were left out.

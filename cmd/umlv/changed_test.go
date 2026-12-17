@@ -4,8 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
-	"time"
 
 	"uml-viewer-neo/internal/facts"
 	"uml-viewer-neo/internal/lang"
@@ -39,94 +39,100 @@ func TestHoldsReadsEachWantedFileWithFunctionsOnce(t *testing.T) {
 func TestWhatATestRunSawIsKeptForTheReportItWroteAlone(t *testing.T) {
 	dir := t.TempDir()
 	src := lang.Source{Lang: lang.Language{Name: "go"}, Root: "services/api"}
-	report := filepath.Join(dir, "cover.out")
-	stat := func() os.FileInfo {
-		t.Helper()
-		st, err := os.Stat(report)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return st
-	}
-	files(t, dir, map[string]string{"cover.out": "mode: set\n"})
-	at := time.Date(2026, 3, 1, 10, 0, 0, 123456789, time.UTC)
-	os.Chtimes(report, at, at)
+	var said strings.Builder
 
 	// nothing kept yet: the report is one umlv knows nothing of
-	if got := ran(dir, src, stat(), nil); got != nil {
+	if got := ran(dir, src, "one report", nil, &said); got != nil {
 		t.Fatalf("with nothing kept: %v", got)
 	}
 	// a run umlv made: what its files held is given back, and kept under .umlv/raw, by source
 	before := held{"services/api/main.go": "abc"}
-	if got := ran(dir, src, stat(), before); !reflect.DeepEqual(got, before) {
+	if got := ran(dir, src, "one report", before, &said); !reflect.DeepEqual(got, before) {
 		t.Fatalf("the run's own: %v", got)
 	}
-	if _, err := os.Stat(filepath.Join(dir, ".umlv/raw/services/api/go.sums")); err != nil {
+	kept := filepath.Join(dir, ".umlv/raw/services/api/go.tested.json")
+	if _, err := os.Stat(kept); err != nil {
 		t.Fatal(err)
 	}
-	if got := ran(dir, src, stat(), nil); !reflect.DeepEqual(got, before) {
+	if got := ran(dir, src, "one report", nil, &said); !reflect.DeepEqual(got, before) {
 		t.Fatalf("read again: %v", got)
 	}
 	// another source, or another language in the same folder, has its own
 	for _, other := range []lang.Source{{Lang: src.Lang, Root: ""}, {Lang: lang.Language{Name: "python"}, Root: src.Root}} {
-		if got := ran(dir, other, stat(), nil); got != nil {
+		if got := ran(dir, other, "one report", nil, &said); got != nil {
 			t.Fatalf("for %s: %v", other.Label(), got)
 		}
 	}
 	// a run that saw no file with functions is known all the same
-	if got := ran(dir, lang.Source{Lang: src.Lang}, stat(), held{}); got == nil || len(got) != 0 {
+	if got := ran(dir, lang.Source{Lang: src.Lang}, "one report", held{}, &said); got == nil || len(got) != 0 {
 		t.Fatalf("a run with no files: %v", got)
 	}
-	if got := ran(dir, lang.Source{Lang: src.Lang}, stat(), nil); got == nil || len(got) != 0 {
+	if got := ran(dir, lang.Source{Lang: src.Lang}, "one report", nil, &said); got == nil || len(got) != 0 {
 		t.Fatalf("a run with no files, read again: %v", got)
 	}
 
-	// The report written again, at another time or with other content, is not that run's.
-	later := at.Add(time.Nanosecond)
-	os.Chtimes(report, later, later)
-	if got := ran(dir, src, stat(), nil); got != nil {
-		t.Fatalf("for a report written a moment later: %v", got)
-	}
-	files(t, dir, map[string]string{"cover.out": "mode: set\nmore\n"})
-	os.Chtimes(report, at, at)
-	if got := ran(dir, src, stat(), nil); got != nil {
-		t.Fatalf("for a longer report: %v", got)
+	// A report that holds something else is not that run's.
+	if got := ran(dir, src, "another report", nil, &said); got != nil {
+		t.Fatalf("for another report: %v", got)
 	}
 	// and what cannot be read tells nothing
-	files(t, dir, map[string]string{"cover.out": "mode: set\n", ".umlv/raw/services/api/go.sums": "{not json"})
-	os.Chtimes(report, at, at)
-	if got := ran(dir, src, stat(), nil); got != nil {
+	os.WriteFile(kept, []byte("{not json"), 0o644)
+	if got := ran(dir, src, "one report", nil, &said); got != nil {
 		t.Fatalf("with what was kept spoiled: %v", got)
+	}
+	if said.Len() != 0 {
+		t.Fatalf("said %q, with nothing amiss", said.String())
 	}
 }
 
-func TestARunWhoseFilesCannotBeKeptIsStillCheckedByThem(t *testing.T) {
+func TestARunWhoseFilesCannotBeKeptIsStillCheckedByThemAndSaysSo(t *testing.T) {
 	dir := t.TempDir()
 	src := lang.Source{Lang: lang.Language{Name: "go"}}
 	// something else is where what the files held would be kept
-	files(t, dir, map[string]string{"cover.out": "mode: set\n", ".umlv/raw/go.sums/taken": ""})
-	report, err := os.Stat(filepath.Join(dir, "cover.out"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	files(t, dir, map[string]string{".umlv/raw/go.tested.json/taken": ""})
+	var said strings.Builder
 	before := held{"main.go": "abc"}
-	if got := ran(dir, src, report, before); !reflect.DeepEqual(got, before) {
+	if got := ran(dir, src, "one report", before, &said); !reflect.DeepEqual(got, before) {
 		t.Fatalf("the run's own: %v", got)
 	}
+	if !strings.HasPrefix(said.String(), "umlv: could not keep what the files held when the tests ran, so later runs will not tell a file that has changed since: ") || !strings.HasSuffix(said.String(), "\n") {
+		t.Fatalf("said %q", said.String())
+	}
 	// the runs after know nothing of the report, and take it as it is
-	if got := ran(dir, src, report, nil); got != nil {
+	if got := ran(dir, src, "one report", nil, &said); got != nil {
 		t.Fatalf("read again: %v", got)
+	}
+}
+
+func TestWhatFilesHoldIsTakenAtTheScanOnlyWhenTheTestsAreToRun(t *testing.T) {
+	dir := t.TempDir()
+	files(t, dir, map[string]string{"a.go": "package a\n"})
+	scan := facts.Scan{Modules: []facts.Module{in("a", "a.go")}}
+	if got := before(dir, scan, false); got != nil {
+		t.Fatalf("with no tests to run: %v", got)
+	}
+	if got := before(dir, scan, true); len(got) != 1 || got["a.go"] != sum([]byte("package a\n")) {
+		t.Fatalf("with tests to run: %v", got)
+	}
+	// a scan with nothing to hold is still one whose run is to be kept
+	if got := before(dir, facts.Scan{}, true); got == nil {
+		t.Fatal("nil for a scan with no functions")
 	}
 }
 
 func TestChangedSinceTakesOutTheFilesThatHoldSomethingElse(t *testing.T) {
 	dir := t.TempDir()
-	files(t, dir, map[string]string{"same.go": "package a\n", "edited.go": "package a\n// new\n", "new.go": "package a\n", "unreported.go": "package a\n// new\n"})
-	scan := facts.Scan{Modules: []facts.Module{in("a", "same.go", "edited.go", "new.go", "unreported.go", "gone.go")}}
+	files(t, dir, map[string]string{
+		"same.go": "package a\n", "edited.go": "package a\n// new\n", "new.go": "package a\n",
+		"unreported.go": "package a\n// new\n", "renamed.go": "package a\n",
+	})
+	scan := facts.Scan{Modules: []facts.Module{in("a", "same.go", "edited.go", "new.go", "unreported.go", "renamed.go", "gone.go")}}
 	all := func(string) bool { return true }
 	then := holds(dir, scan, all)
 	then["edited.go"], then["unreported.go"] = then["same.go"], then["same.go"] // what they held before the edit
-	delete(then, "new.go")                                                      // not there, or with no functions, when the tests ran
+	delete(then, "new.go")                                                      // not there, or with no functions, when the tests began
+	delete(then, "renamed.go")                                                  // nor this one, which the report could not name
+	then["gone.go"] = then["same.go"]                                           // there then, and not now
 	report := func() metrics.Coverage {
 		return metrics.Coverage{Files: map[string]bool{"same.go": true, "edited.go": true, "new.go": true, "gone.go": true, "elsewhere.go": true}}
 	}
@@ -134,11 +140,14 @@ func TestChangedSinceTakesOutTheFilesThatHoldSomethingElse(t *testing.T) {
 	cov, changed := report(), map[string]bool{"before.go": true}
 	changedSince(then, dir, scan, &cov, changed)
 	// the report's word on a file is kept where the file is as it was, where it cannot be read,
-	// and where the scan has no function in it; a file the report does not have is not looked at
+	// and where the scan has no function in it
 	if want := map[string]bool{"same.go": true, "gone.go": true, "elsewhere.go": true}; !reflect.DeepEqual(cov.Files, want) {
 		t.Errorf("files left in the report: %v, want %v", cov.Files, want)
 	}
-	if want := map[string]bool{"before.go": true, "edited.go": true, "new.go": true}; !reflect.DeepEqual(changed, want) {
+	// A file with functions that was not there when the tests began has changed, in the report or
+	// not: under a new name it is in neither. One that was there, and that the report says nothing
+	// of, is not asked: no line of it is scored.
+	if want := map[string]bool{"before.go": true, "edited.go": true, "new.go": true, "renamed.go": true}; !reflect.DeepEqual(changed, want) {
 		t.Errorf("changed = %v, want %v", changed, want)
 	}
 
@@ -147,9 +156,9 @@ func TestChangedSinceTakesOutTheFilesThatHoldSomethingElse(t *testing.T) {
 	if changedSince(nil, dir, scan, &cov, changed); len(cov.Files) != 5 || len(changed) != 0 {
 		t.Errorf("with nothing known: files %v, changed %v", cov.Files, changed)
 	}
-	// and a run that saw no files has every file of its report changed
+	// and after a run that saw no files, every file with functions is new
 	cov, changed = report(), map[string]bool{}
-	if changedSince(held{}, dir, scan, &cov, changed); len(changed) != 3 {
+	if changedSince(held{}, dir, scan, &cov, changed); len(changed) != 5 || changed["gone.go"] {
 		t.Errorf("after a run that saw no files: changed %v", changed)
 	}
 }
@@ -174,7 +183,7 @@ func TestTheWatchedReportsIncludeWhatIsKeptOfEachSourcesTestRun(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "repo")
 	parts := []part{{src: lang.Source{Lang: languages[0]}}, {src: lang.Source{Lang: languages[0], Root: "tools"}, report: "out/cover.txt"}}
 	got := reports(root, parts)
-	name := languages[0].Name + ".sums"
+	name := languages[0].Name + ".tested.json"
 	want := []string{
 		languages[0].Coverage(root).ReportIn(root), filepath.Join(root, ".umlv/raw", name),
 		filepath.Join(root, "tools/out/cover.txt"), filepath.Join(root, ".umlv/raw/tools", name),

@@ -445,6 +445,27 @@ func TestServeLeavesAFileChangedSinceTheTestsUnscoredUntilTheyRunAgain(t *testin
 	}
 }
 
+func TestServeThatRanTheTestsSaysOfALaterSaveThatItCameSinceThem(t *testing.T) {
+	dir := copyShop(t)
+	files(t, dir, map[string]string{".umlv/policy.toml": fmt.Sprintf("[coverage]\ncommand = [\"cp\", %q, \"{report}\"]\n", goProfile(t))})
+	s := served(t, "--metrics", "--no-open", dir)
+	next := followed(t, s)
+	if errOut := s.errOut.String(); !strings.Contains(s.out.String(), "2 green, 0 unlit") || strings.Contains(errOut, "changed") {
+		t.Fatalf("the first scan said %s%s", s.out, errOut)
+	}
+
+	// The tests ran once, before this save: the scan it brings on runs none, and says so.
+	add(t, dir, "internal/cart/cart.go", "\n// more\n")
+	name, data := next()
+	var p facts.Page
+	if json.Unmarshal([]byte(data), &p); name != "page" || !slices.Equal(p.Stale, []string{"internal/cart/cart.go"}) || !p.StaleKnown {
+		t.Fatalf("after the save: event %q, stale %v, known %v", name, p.Stale, p.StaleKnown)
+	}
+	if errOut := s.errOut.String(); !strings.Contains(errOut, cartStale) || strings.Contains(errOut, "while the tests ran") {
+		t.Errorf("after the save umlv said %s", errOut)
+	}
+}
+
 func TestServeStoppedDuringItsFirstScanServesAndOpensNothing(t *testing.T) {
 	dir := copyShop(t)
 	g := shutGate()

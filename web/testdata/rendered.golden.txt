@@ -1982,7 +1982,7 @@ checkout → sales/cart/basket</title>
 <a class="path" href="vscode://file/repo/src/cart/basket.ts">src/cart/basket.ts</a>
 <p class="stats">Level 2 of 3, counted from the outside in</p>
 <p>Grade: not measured</p>
-<p class="stale">1 of 3 functions changed since the tests last ran, so there is no grade. Run <code>umlv --metrics</code> to measure again.</p>
+<p class="stale">1 of 3 functions are in files changed since the tests last ran, so there is no grade. Run <code>umlv --metrics</code> to measure again.</p>
 <h3>Functions</h3>
 <table>
 <thead>
@@ -2038,7 +2038,7 @@ checkout → sales/cart/basket</title>
 <p class="stats">This module's level: 2 of 3, counted from the outside in</p>
 <p>This module: not measured</p>
 <p>Grade: not measured</p>
-<p class="stale">1 of 3 functions changed since the tests last ran, so there is no grade. Run <code>umlv --metrics</code> to measure again.</p>
+<p class="stale">1 of 3 functions are in files changed since the tests last ran, so there is no grade. Run <code>umlv --metrics</code> to measure again.</p>
 <p>0 of 2 modules measured</p>
 <button data-open="cart">Open</button>
 <h3>Contents</h3>

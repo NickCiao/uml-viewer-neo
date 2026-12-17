@@ -148,6 +148,28 @@ test('a module\'s card offers its types, and a folder\'s card does not', () => {
   assert.ok(renderCard(zoo, viewAt(zoo, ['sql']), 'sql/driver').includes('<p>1 type</p><button data-types="sql/driver">Open</button>'));
 });
 
+test('a type with a method in a file changed since the tests has no grade, and its card says how many', () => {
+  // as the page is told when sql/more.go has changed: Store has a method there, and the module a function of no type
+  const late = structuredClone(zoo);
+  late.stale = ['sql/more.go'];
+  const sql = late.modules.find((m) => m.id === 'zoo/sql');
+  sql.functions.push({ name: 'Store.Drop', file: 'sql/more.go', line: 4, exported: true, cc: 1 },
+    { name: 'Shut', file: 'sql/more.go', line: 9, exported: true, cc: 1 });
+  for (const part of [sql.types[0], sql.funcs]) Object.assign(part, { grade: 'unlit', stats: undefined });
+  const view = typesAt(late, ['sql']);
+  const why = ' functions are in files changed since the tests last ran, so there is no grade. Run <code>umlv --metrics</code> to measure again.</p><h3>Functions</h3>';
+  const store = renderCard(late, view, 'Store');
+  assert.ok(store.includes(`<p>Grade: not measured</p><p class="stale">1 of 3${why}`), store);
+  // the method in that file says why it has no score, and the two others keep theirs
+  assert.ok(store.includes('>Store.Drop</a></td><td>–</td><td>1</td><td>changed</td></tr>'), store);
+  assert.equal(store.match(/<td>100%<\/td>/g).length, 2);
+  // the functions that are no type's methods are counted the same way: Open, missing.Lost and Shut
+  assert.ok(renderCard(late, view, FUNCS).includes(`<p>Grade: not measured</p><p class="stale">1 of 3${why}`));
+  // a type with nothing in that file is graded as it was
+  const base = renderCard(late, view, 'base');
+  assert.ok(base.includes('<p>Grade: green') && !base.includes('stale') && !base.includes('changed'), base);
+});
+
 test('Esc leaves a module\'s types for the folder its box is in', () => {
   const at = (folder, selected = null) => ({ folder, types: true, selected, arrows: true });
   assert.deepEqual(onEscape(at(['sql'], 'Store'), zoo), at(['sql']));
