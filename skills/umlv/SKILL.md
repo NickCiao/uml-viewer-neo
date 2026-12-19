@@ -137,7 +137,9 @@ Name folders and modules as in `tree` (`"orders/cart"`), never by `id`. Each kee
 under its new place, and what is inside it comes along. `proposals[].id` in `data.json` is the id
 to link to; inside a proposal, `f` and `s` use the proposal's own tree. Write `name` and `omit`
 above `[proposals.groups]`: every key below that line is a group. stderr says when a name matches
-nothing, and when a proposal is left off the page because two modules would land on one place.
+nothing, and when a proposal is left off the page: because two modules would land on one place, or
+because a group has the name of the repo's top module while that module stays where it is (give
+the group another name, or put the top module in a group).
 
 ## Common mistakes
 
