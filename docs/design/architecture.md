@@ -701,7 +701,7 @@ languages cannot drift apart.
 | `levels` | The dependency rule: lists of folders or modules, named as `omit` names them, from the outside in (entry points first, the core last). When several names cover a module the closest wins: the one covering the fewest modules, whichever way each is spelt, so `internal/policy` can sit in another level than `internal`. An import that points to a level further out is marked in the page data; `umlv` says how many there are on standard error. A name in two levels stops the run, and so do two spellings of one folder in two levels. A name that matches nothing gets a note, and so do modules no level covers. Levels that rank no module put no rule on the page | None: nothing is checked |
 | `sources` | What to scan, as `[[sources]]` tables: a `lang`, a `root` folder inside the repo (the repo itself when left out) and, optionally, that source's own coverage `command` and `report`, relative to its root. The same language and folder twice stops the run | Every language found by its marker file |
 | `omit` | Folders or modules left out of the page, its grades and the summary, named by their place in the tree (`orders/legacy`) or, when no box goes by that name, their path in the repo (`src/generated`); an entry also covers what is inside it. A note says how many were left out and names any entry that matched nothing | Nothing |
-| `proposals` | Other ways to group the folders, as `[[proposals]]` tables: a `name`, a `groups` table and, optionally, an `omit` list. Under `groups`, a place in the proposal's tree (`shop`, `"shop/pricing"`) is given the folders or modules to put there, named as the page names them. Each keeps its own name under the new place and what is inside it comes along, so `shop = ["orders"]` turns `orders/cart` into `shop/orders/cart`. When two names cover a module, the longer wins, so a module can leave a folder that goes elsewhere. `omit` leaves modules out of that proposal only, named as the policy's own `omit` names them. Proposals read the scan after `omit` and do not change the page as built, its grades or the summary. A proposal with no letter or digit in its name stops the run; so do two whose names read the same in a link, a group that is not a path, and a name in two groups. So does a group called `omit` or `libraries`: every key written below `[proposals.groups]` is one of its groups, so a list of the policy's own written there by mistake would be taken for one without a word. A proposal that would put two modules on one place is left off the page with a note, and the rest of the page is made: the code can come to that with the policy as it was. A name that matches nothing gets a note | None |
+| `proposals` | Other ways to group the folders, as `[[proposals]]` tables: a `name`, a `groups` table and, optionally, an `omit` list. Under `groups`, a place in the proposal's tree (`shop`, `"shop/pricing"`) is given the folders or modules to put there, named as the page names them. Each keeps its own name under the new place and what is inside it comes along, so `shop = ["orders"]` turns `orders/cart` into `shop/orders/cart`. When two names cover a module, the longer wins, so a module can leave a folder that goes elsewhere. `omit` leaves modules out of that proposal only, named as the policy's own `omit` names them. Proposals read the scan after `omit` and do not change the page as built, its grades or the summary. A proposal with no letter or digit in its name stops the run; so do two whose names read the same in a link, a group that is not a path, and a name in two groups. So does a group called `omit` or `libraries`: every key written below `[proposals.groups]` is one of its groups, so a list of the policy's own written there by mistake would be taken for one without a word. A proposal that would put two modules on one place is left off the page with a note, and the rest of the page is made: the code can come to that with the policy as it was. So is one with a group that has the name of the repo's top module while that module stays where it is, since the page would draw the top module as that group's own. A name that matches nothing gets a note | None |
 | `editor` | Editor for source links: `vscode` or `cursor` | `vscode` |
 | `coverage.command`, `coverage.report` | Replace the first source's test command and report path, where that source does not set its own. A report path must stay inside the folder its tests run in: `umlv` removes the old report before a run | See [Languages](#languages) |
 
@@ -750,14 +750,19 @@ language:
     file's name, `__init__.py`, or with no one file of its own by
     `shop (root)`. That is then its name in the policy too, and a note says
     so, because a policy written before the folder came may still mean it
-    by `shop`.
+    by `shop`. A folder that has no module of its own, only modules in it,
+    counts as well: the top module is not in that folder, and on its place
+    it would be drawn as the folder's own module. A plain file of the name
+    then has the place.
   - Of two alike, the one with a file makes way for one with none, and
     otherwise the later one. It goes by its place with the file's extension
     added, or with no file by a number, `shop (2)`.
 
   The Rust scanner settles its own first: a file that would sit where its
   package's own module does keeps its whole path (see
-  [Scan facts](#scan-facts-scanner-to-cli)).
+  [Scan facts](#scan-facts-scanner-to-cli)). The files below such a file
+  keep their short places, so the package's own module then makes way for
+  their folder and goes by `lib.rs`.
 - An import one source could only call a library becomes an arrow when
   another source has what it means: a Go import path that is a module's ID,
   a package name another TypeScript source goes by, or a relative import
@@ -892,7 +897,7 @@ would only be incomplete.
 | `policy.toml` has a key `umlv` does not know, such as a typo or a key written below a `[table]` header | Stop; name the key |
 | `levels` is not a list of lists, or puts one folder in two levels | Stop; say which |
 | A proposal has no name, shares its link with another, or has a group that cannot be one | Stop; say which |
-| A proposal would put two modules on one place | Leave that proposal out with a note; the page and the other proposals are made |
+| A proposal would put two modules on one place, or has a group of the top module's name that the top module is not in | Leave that proposal out with a note; the page and the other proposals are made |
 | `--serve`: the port is taken | Stop before scanning; name the port and `--port` |
 | `--serve`: the first scan fails | Stop, as a plain run does |
 | `--serve`: a later scan fails | Say why, in the terminal and on the open pages; keep serving the last good scan; scan again at the next change |

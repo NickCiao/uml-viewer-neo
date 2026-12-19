@@ -348,7 +348,7 @@ func TestMergeGivesTheRootModuleAnotherPlaceWhenItsNameIsAFolders(t *testing.T) 
 	// a policy may have named the root module by its old place, so a note says where it went: one note, each time
 	moved := `The repo's top module shares the place "shop" with another module, and goes by "shop (root)", on the page and in the policy.`
 	for name, got := range map[string]facts.Scan{
-		"one scan":    merge([]Source{goSrc}, facts.Scan{Lang: "go", Notes: []string{"from go"}, Modules: []facts.Module{folder, root, below}}),
+		"one scan":    merge([]Source{goSrc}, facts.Scan{Lang: "go", Notes: []string{"from go"}, Modules: []facts.Module{folder, root}}),
 		"two sources": merge([]Source{goSrc, goSrc}, facts.Scan{Lang: "go", Notes: []string{"from go"}, Modules: []facts.Module{root}}, facts.Scan{Lang: "go", Modules: []facts.Module{folder}}),
 	} {
 		if !reflect.DeepEqual(got.Notes, []string{"from go", moved}) {
@@ -357,7 +357,7 @@ func TestMergeGivesTheRootModuleAnotherPlaceWhenItsNameIsAFolders(t *testing.T) 
 	}
 	// and no note when it stays, or when the one that makes way is not the root module
 	shopTS := facts.Module{ID: "shop.ts", Path: "shop", Name: "shop", File: "shop.ts"}
-	if got := merge([]Source{goSrc}, facts.Scan{Modules: []facts.Module{root, shopTS, below}}); got.Notes != nil {
+	if got := merge([]Source{goSrc}, facts.Scan{Modules: []facts.Module{root, shopTS}}); got.Notes != nil {
 		t.Errorf("notes = %q with a root module that kept its place", got.Notes)
 	}
 
@@ -404,11 +404,53 @@ func TestMergeGivesTheRootModuleAnotherPlaceWhenItsNameIsAFolders(t *testing.T) 
 		// and a third for the place the first went to
 		"a third for the new place": {[]facts.Module{initPy, folder, {ID: "odd", Path: "__init__.py", Name: "x", Dir: "odd"}},
 			map[string]string{"__init__.py": "__init__.py.py", "m/shop": "shop", "odd": "__init__.py"}},
-		// a root module whose name nothing else has stays where it is
-		"nothing in its way": {[]facts.Module{root, below}, map[string]string{"m": "shop", "m/shop/cart": "shop/cart"}},
+		// a root module whose name nothing else has stays where it is: not a folder that only starts
+		// with its name, and not a folder of its name further down
+		"nothing in its way": {[]facts.Module{root, {ID: "m/shopping/cart", Path: "shopping/cart", Dir: "shopping/cart"}, {ID: "m/all/shop/cart", Path: "all/shop/cart", Dir: "all/shop/cart"}},
+			map[string]string{"m": "shop", "m/shopping/cart": "shopping/cart", "m/all/shop/cart": "all/shop/cart"}},
 	} {
 		if got := places(merge([]Source{goSrc}, facts.Scan{Modules: c.modules})); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: places = %v, want %v", name, got, c.want)
+		}
+	}
+}
+
+func TestMergeGivesTheRootModuleAnotherPlaceWhenAFolderOfItsNameOnlyHoldsOthers(t *testing.T) {
+	// the folder "shop" has no module of its own, only one in it. The root module is not in that
+	// folder, and on the folder's place it would be drawn as the folder's own.
+	root := facts.Module{ID: "m", Name: "shop", Lang: "go"}
+	below := facts.Module{ID: "m/shop/cart", Path: "shop/cart", Name: "cart", Dir: "shop/cart", Lang: "go"}
+	folder := facts.Module{ID: "m/shop", Path: "shop", Name: "shop", Dir: "shop", Lang: "go"}
+	shopTS := facts.Module{ID: "shop.ts", Path: "shop", Name: "shop", File: "shop.ts"}
+	initPy := facts.Module{ID: "__init__.py", Name: "shop", File: "__init__.py"}
+	named := `The repo's top module has the name of the folder "shop", and goes by "shop (root)", on the page and in the policy.`
+	for name, c := range map[string]struct {
+		got  facts.Scan
+		want map[string]string
+		note string
+	}{
+		"root first": {merge([]Source{goSrc}, facts.Scan{Modules: []facts.Module{root, below}}), map[string]string{"m": "shop (root)", "m/shop/cart": "shop/cart"}, named},
+		"root last":  {merge([]Source{goSrc}, facts.Scan{Modules: []facts.Module{below, root}}), map[string]string{"m": "shop (root)", "m/shop/cart": "shop/cart"}, named},
+		// the folder is one a later source brings
+		"two sources": {merge([]Source{goSrc, tsSrc}, facts.Scan{Modules: []facts.Module{root}}, facts.Scan{Modules: []facts.Module{below}}),
+			map[string]string{"m": "shop (root)", "m/shop/cart": "shop/cart"}, named},
+		// a folder that has a module of its own as well: the one note says it is a folder's name
+		"a module of the folder's too": {merge([]Source{goSrc}, facts.Scan{Modules: []facts.Module{root, folder, below}}),
+			map[string]string{"m": "shop (root)", "m/shop": "shop", "m/shop/cart": "shop/cart"}, named},
+		// the folder holds only folders: what is below it is further down
+		"only folders in it": {merge([]Source{goSrc}, facts.Scan{Modules: []facts.Module{root, {ID: "m/shop/cart/item", Path: "shop/cart/item", Dir: "shop/cart/item"}}}),
+			map[string]string{"m": "shop (root)", "m/shop/cart/item": "shop/cart/item"}, named},
+		// a plain file of its name then has the place to itself, wherever it comes
+		"a file of its name, root first": {merge([]Source{goSrc}, facts.Scan{Modules: []facts.Module{root, shopTS, below}}),
+			map[string]string{"m": "shop (root)", "shop.ts": "shop", "m/shop/cart": "shop/cart"}, named},
+		"a file of its name, root last": {merge([]Source{goSrc}, facts.Scan{Modules: []facts.Module{shopTS, below, root}}),
+			map[string]string{"m": "shop (root)", "shop.ts": "shop", "m/shop/cart": "shop/cart"}, named},
+		// a root module with a file goes by the file's name, as it does beside a folder's own module
+		"with a file": {merge([]Source{goSrc}, facts.Scan{Modules: []facts.Module{initPy, below}}), map[string]string{"__init__.py": "__init__.py", "m/shop/cart": "shop/cart"},
+			`The repo's top module has the name of the folder "shop", and goes by "__init__.py", on the page and in the policy.`},
+	} {
+		if !reflect.DeepEqual(places(c.got), c.want) || !reflect.DeepEqual(c.got.Notes, []string{c.note}) {
+			t.Errorf("%s: places = %v, notes = %q", name, places(c.got), c.got.Notes)
 		}
 	}
 }

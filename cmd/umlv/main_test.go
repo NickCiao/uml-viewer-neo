@@ -543,24 +543,23 @@ func TestARootModuleAndWhatSharesItsNameAreBothOnThePage(t *testing.T) {
 	}
 
 	// Go: the root package has the name of a folder that holds a package. The folder keeps the
-	// place, with what is in it below, and the root package goes beside it.
+	// place, and the root package goes beside it.
 	goRepo := filepath.Join(t.TempDir(), "repo")
 	files(t, goRepo, map[string]string{
-		"go.mod":            "module example.com/shop\n\ngo 1.22\n",
-		"shop.go":           "package shop\n\nimport inner \"example.com/shop/shop\"\n\nfunc Open() int { return inner.Count() }\n",
-		"shop/shop.go":      "package shop\n\nfunc Count() int { return 1 }\n",
-		"shop/cart/cart.go": "package cart\n\nfunc Add() {}\n",
+		"go.mod":       "module example.com/shop\n\ngo 1.22\n",
+		"shop.go":      "package shop\n\nimport inner \"example.com/shop/shop\"\n\nfunc Open() int { return inner.Count() }\n",
+		"shop/shop.go": "package shop\n\nfunc Count() int { return 1 }\n",
 	})
 	p, errOut := scan(goRepo)
-	want := map[string]string{"example.com/shop": "shop (root)", "example.com/shop/shop": "shop", "example.com/shop/shop/cart": "shop/cart"}
+	want := map[string]string{"example.com/shop": "shop (root)", "example.com/shop/shop": "shop"}
 	if !reflect.DeepEqual(trees(p), want) || !strings.Contains(errOut, moved) {
 		t.Fatalf("go: trees %v, stderr %q", trees(p), errOut)
 	}
 	// its new name is the one a policy has for it; the old one is the folder's alone
-	for omit, left := range map[string]int{"shop (root)": 2, "shop": 1} {
+	for omit, left := range map[string]int{"shop (root)": 1, "shop": 1} {
 		files(t, goRepo, map[string]string{".umlv/policy.toml": fmt.Sprintf("omit = [%q]\n", omit)})
-		if p, _ := scan(goRepo); len(p.Modules) != left {
-			t.Errorf("go: with %q left out the page has %v, want %d modules", omit, trees(p), left)
+		if p, _ := scan(goRepo); len(p.Modules) != left || p.Modules[0].Tree[0] == omit {
+			t.Errorf("go: with %q left out the page has %v", omit, trees(p))
 		}
 	}
 
@@ -593,6 +592,45 @@ func TestARootModuleAndWhatSharesItsNameAreBothOnThePage(t *testing.T) {
 	want = map[string]string{"example.com/tool": "main", "main.py": "main.py", "util.py": "util"}
 	if m := byID(p); !reflect.DeepEqual(trees(p), want) || strings.Contains(errOut, "top module") || m["example.com/tool"].Level != 1 || m["main.py"].Level != 2 {
 		t.Fatalf("go and python: trees %v, levels %d and %d, stderr %q", trees(p), m["example.com/tool"].Level, m["main.py"].Level, errOut)
+	}
+}
+
+func TestARootModuleIsNotDrawnAsAFolderItIsNotIn(t *testing.T) {
+	const moved = "umlv: note: The repo's top module has the name of the folder \"shop\", and goes by \"shop (root)\", on the page and in the policy.\n"
+	scan := func(dir string) (facts.Page, string) {
+		t.Helper()
+		code, _, errOut, _ := umlv(t, "--no-open", dir)
+		if code != 0 {
+			t.Fatalf("exit %d: %s", code, errOut)
+		}
+		return readPage(t, dir), errOut
+	}
+	// The folder "shop" has no package of its own, only one in it. The root package, of the same
+	// name, is at the top of the repo: on the place "shop" it would be the folder's box.
+	dir := filepath.Join(t.TempDir(), "repo")
+	files(t, dir, map[string]string{
+		"go.mod":            "module example.com/shop\n\ngo 1.22\n",
+		"shop.go":           "package shop\n\nimport \"example.com/shop/shop/cart\"\n\nfunc Open() { cart.Add() }\n",
+		"shop/cart/cart.go": "package cart\n\nfunc Add() {}\n",
+	})
+	p, errOut := scan(dir)
+	want := map[string]string{"example.com/shop": "shop (root)", "example.com/shop/shop/cart": "shop/cart"}
+	if !reflect.DeepEqual(trees(p), want) || !strings.Contains(errOut, moved) {
+		t.Fatalf("trees %v, stderr %q", trees(p), errOut)
+	}
+	// a policy has the two apart: the folder by its name, the root package by its own
+	for omit, left := range map[string]string{"shop (root)": "example.com/shop/shop/cart", "shop": "example.com/shop"} {
+		files(t, dir, map[string]string{".umlv/policy.toml": fmt.Sprintf("omit = [%q]\n", omit)})
+		if p, _ := scan(dir); len(p.Modules) != 1 || p.Modules[0].ID != left {
+			t.Errorf("with %q left out the page has %v, want only %s", omit, trees(p), left)
+		}
+	}
+	// and a package that comes to the folder later finds the root package where it was
+	files(t, dir, map[string]string{".umlv/policy.toml": "", "shop/shop.go": "package shop\n\nfunc Count() int { return 1 }\n"})
+	p, errOut = scan(dir)
+	want["example.com/shop/shop"] = "shop"
+	if !reflect.DeepEqual(trees(p), want) || !strings.Contains(errOut, moved) {
+		t.Fatalf("with a package in the folder: trees %v, stderr %q", trees(p), errOut)
 	}
 }
 

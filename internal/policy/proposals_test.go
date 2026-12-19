@@ -222,6 +222,34 @@ func TestRegroupedLeavesOutAProposalThatPutsTwoModulesInOnePlace(t *testing.T) {
 	}
 }
 
+func TestRegroupedLeavesOutAProposalThatMakesAFolderOfTheTopModulesName(t *testing.T) {
+	// the top module has no path and goes by its name. A group of that name is a folder the top
+	// module is not in, and the page would draw the top module as that folder's own.
+	scan := facts.Scan{Modules: []facts.Module{{ID: "m", Name: "shop"}, {ID: "m/cart", Path: "cart", Name: "cart"}, {ID: "m/till", Path: "till", Name: "till"}}}
+	note := `Proposal "P" in .umlv/policy.toml is not shown: shop is the repo's top module, and would be drawn as the folder shop the proposal has; give the group another name, or put the top module in a group.`
+	for name, c := range map[string]struct {
+		groups map[string][]string
+		omit   []string
+		shown  bool
+	}{
+		"a group of its name":              {map[string][]string{"shop": {"cart"}}, nil, false},
+		"a group in one of its name":       {map[string][]string{"shop/back": {"cart"}}, nil, false},
+		"with the top module in a group":   {map[string][]string{"shop": {"cart"}, "front": {"shop"}}, nil, true},
+		"with the top module in the group": {map[string][]string{"shop": {"cart", "shop"}}, nil, true},
+		"with the top module left out":     {map[string][]string{"shop": {"cart"}}, []string{"shop"}, true},
+		"a group of another name":          {map[string][]string{"shopping": {"cart"}}, nil, true},
+		"a group of its name further down": {map[string][]string{"all/shop": {"cart"}}, nil, true},
+	} {
+		after, got := Policy{Proposals: []Proposal{{Name: "P", Groups: c.groups, Omit: c.omit}}}.Regrouped(scan)
+		if c.shown && (len(got) != 1 || len(after.Notes) != 0) {
+			t.Errorf("%s: %+v, notes %q; want the proposal and no note", name, got, after.Notes)
+		}
+		if !c.shown && (len(got) != 0 || !reflect.DeepEqual(after.Notes, []string{note})) {
+			t.Errorf("%s: %+v, notes %q; want it left out and said to be", name, got, after.Notes)
+		}
+	}
+}
+
 func TestTheDefaultPolicyShowsHowToWriteAProposalButHasNone(t *testing.T) {
 	root := t.TempDir()
 	if err := Write(root, Policy{Editor: "vscode"}); err != nil {
