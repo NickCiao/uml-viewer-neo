@@ -244,9 +244,10 @@ func (pr Proposal) over(modules []facts.Module) (facts.Regrouping, []string, err
 }
 
 // clash is the error of two modules the regrouping brings together on one
-// place. A scan has no two there by itself.
+// place, or of the repo's top module left on the place of a folder the
+// regrouping makes. A scan has neither by itself.
 func clash(modules []facts.Module, r facts.Regrouping) error {
-	at := map[string]string{}
+	at, folders := map[string]string{}, map[string]bool{}
 	for _, m := range modules {
 		if r.Omit[m.ID] {
 			continue
@@ -259,6 +260,22 @@ func clash(modules []facts.Module, r facts.Regrouping) error {
 			return fmt.Errorf("%s and %s would both be at %s; put them in different groups, or leave one out", first, m.Place(), to)
 		}
 		at[to] = m.Place()
+		if top, _, below := strings.Cut(to, "/"); below {
+			folders[top] = true
+		}
+	}
+	return topAsFolder(modules, r, folders)
+}
+
+// topAsFolder is the error of the repo's top module staying where the
+// regrouping has a folder of its name. It is not in that folder, and the
+// page would draw it as the folder's own module.
+func topAsFolder(modules []facts.Module, r facts.Regrouping, folders map[string]bool) error {
+	for _, m := range modules {
+		if _, isMoved := r.Places[m.ID]; m.Path != "" || isMoved || r.Omit[m.ID] || !folders[m.Name] {
+			continue
+		}
+		return fmt.Errorf("%s is the repo's top module, and would be drawn as the folder %s the proposal has; give the group another name, or put the top module in a group", m.Name, m.Name)
 	}
 	return nil
 }

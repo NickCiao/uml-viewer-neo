@@ -273,21 +273,24 @@ func (s Source) Placed(cov metrics.Coverage) metrics.Coverage {
 //     and a file "page.ts" beside it are, both show: the one with a file
 //     goes by its file name. One scan can have two there as well, when
 //     the repo's root module has the name of a folder or a file beside it:
-//     a note says where a root module that made way went.
+//     a note says where a root module that made way went. It makes way
+//     for a folder with no module of its own too, or it would be drawn as
+//     that folder's.
 //   - An import one source could only call a library is pointed at the
 //     module it means when another source has it: a Go import path that is
 //     a module's ID, or a package name another source goes by.
 func Merge(sources []Source, scans []*facts.Scan) facts.Scan {
+	places := tree{at: map[string]int{}, folders: topFolders(scans)}
 	if len(scans) == 1 {
-		s, places := scans[0], map[string]int{}
+		s := scans[0]
 		for i := range s.Modules {
-			s.Notes = append(s.Notes, settle(s.Modules, i, places)...)
+			s.Notes = append(s.Notes, places.settle(s.Modules, i)...)
 		}
 		return *s
 	}
 	out := facts.Scan{Modules: []facts.Module{}}
 	var names []string
-	ids, places := map[string]int{}, map[string]int{}
+	ids := map[string]int{}
 	packages := map[string]string{}
 	for i, s := range scans {
 		names = append(names, s.Lang)
@@ -306,7 +309,7 @@ func Merge(sources []Source, scans []*facts.Scan) facts.Scan {
 			ids[m.ID] = len(out.Modules)
 			m.Imports = append([]facts.Import{}, m.Imports...)
 			out.Modules = append(out.Modules, m)
-			out.Notes = append(out.Notes, settle(out.Modules, len(out.Modules)-1, places)...)
+			out.Notes = append(out.Notes, places.settle(out.Modules, len(out.Modules)-1)...)
 		}
 	}
 	for i := range out.Modules {
@@ -368,29 +371,66 @@ func rename(refs []facts.TypeRef, renamed map[string]string) {
 	}
 }
 
+// tree is the folder tree as the modules are settled in it: the module at
+// each place, by its index, and the names at the top that are folders, as
+// modules are placed below them.
+type tree struct {
+	at      map[string]int
+	folders map[string]bool
+}
+
+// topFolders is the names at the top of the tree that modules sit below.
+func topFolders(scans []*facts.Scan) map[string]bool {
+	folders := map[string]bool{}
+	for _, s := range scans {
+		for _, m := range s.Modules {
+			if top, _, below := strings.Cut(m.Path, "/"); below {
+				folders[top] = true
+			}
+		}
+	}
+	return folders
+}
+
 // settle finds the module at index i a place of its own in the folder
 // tree. When another module has its place, one of the two gives way and
-// goes by something else it has. The repo's root module is the one a
-// policy is most likely to name, so when it is the one, a note says what
-// it goes by.
-func settle(modules []facts.Module, i int, places map[string]int) (notes []string) {
+// goes by something else it has. The repo's root module gives way to a
+// folder of its name before any module comes for the place: it is not in
+// that folder, and would be drawn as the folder's own module.
+func (t tree) settle(modules []facts.Module, i int) (notes []string) {
 	m := &modules[i]
-	j, taken := places[m.Place()]
+	if m.Path == "" && t.folders[m.Name] {
+		return t.move(m, i, namesFolder)
+	}
+	j, taken := t.at[m.Place()]
 	if !taken {
-		places[m.Place()] = i
+		t.at[m.Place()] = i
 		return nil
 	}
 	if other := &modules[j]; givesWay(other, m) {
-		places[m.Place()] = i
+		t.at[m.Place()] = i
 		m, i = other, j
 	}
+	return t.move(m, i, sharesPlace)
+}
+
+// What the repo's root module made way for, and what it goes by.
+const (
+	sharesPlace = "The repo's top module shares the place %q with another module, and goes by %q, on the page and in the policy."
+	namesFolder = "The repo's top module has the name of the folder %q, and goes by %q, on the page and in the policy."
+)
+
+// move gives a module that has to make way another place. The repo's root
+// module is the one a policy is most likely to name, so when it is the
+// one, a note says why it moved and what it goes by.
+func (t tree) move(m *facts.Module, i int, why string) (notes []string) {
 	root, was := m.Path == "", m.Place()
 	aside(m)
-	claim(m, i, places)
+	t.claim(m, i)
 	if !root {
 		return nil
 	}
-	return []string{fmt.Sprintf("The repo's top module shares the place %q with another module, and goes by %q, on the page and in the policy.", was, m.Place())}
+	return []string{fmt.Sprintf(why, was, m.Place())}
 }
 
 // givesWay is whether the module that has a place gives it up to the one
@@ -442,15 +482,15 @@ func aside(m *facts.Module) {
 
 // claim takes the module's place for it, numbering the module while the
 // place is another's.
-func claim(m *facts.Module, i int, places map[string]int) {
+func (t tree) claim(m *facts.Module, i int) {
 	base := m.Place()
 	for n := 2; ; n++ {
-		if _, taken := places[m.Place()]; !taken {
+		if _, taken := t.at[m.Place()]; !taken {
 			break
 		}
 		m.Path = fmt.Sprintf("%s (%d)", base, n)
 	}
-	places[m.Place()] = i
+	t.at[m.Place()] = i
 }
 
 // Where a package keeps the file other code gets when it imports the
