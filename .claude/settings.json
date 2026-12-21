@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__Linear__get_issue",
+      "mcp__Linear__list_issues",
+      "mcp__Linear__list_comments",
+      "mcp__Linear__save_issue",
+      "mcp__Linear__save_comment"
+    ]
+  }
+}
