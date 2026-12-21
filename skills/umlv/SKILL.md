@@ -37,7 +37,7 @@ umlv --metrics --no-open <repo>   # also runs the repo's tests with coverage: ca
 |---|---|
 | `modules[].id` | What imports point at: a repo-relative file path (TypeScript, Python, Rust), or a Go import path. Two Go modules in one repo with the same name are told apart by folder: `app` and `app (b)` |
 | `modules[].lang` | `go`, `typescript`, `python` or `rust` |
-| `modules[].tree` | Array: the module's place in the folder tree, ending with its own name, e.g. `["cart","basket"]` for `src/cart/basket.ts`. Not the file path |
+| `modules[].tree` | Array: the module's place in the folder tree, ending with its own name, e.g. `["cart","basket"]` for `src/cart/basket.ts`. Not the file path. The repo's top module, when a folder or another module has its name, ends with another one instead (`["shop (root)"]`, `["index.ts"]`, `["lib.rs"]`, `["__init__.py"]`) while `name` stays as it was; a note says so |
 | `modules[].source` | Repo-relative file, or directory for a Go package |
 | `modules[].grade` | `green`, `amber`, `red`, or `unlit` (not measured, or a file of it has changed since the tests ran) |
 | `modules[].stats` | `mu`, `sigma`, `max` of the module's function CRAP scores; absent when unlit, or when the module has no functions (then green) |
@@ -53,7 +53,7 @@ umlv --metrics --no-open <repo>   # also runs the repo's tests with coverage: ca
 | `staleKnown` | `true` when `stale` is every such file, an absent `stale` meaning none: every report read came from a test run of `umlv --metrics`. Absent when a report came from elsewhere (your own test run, CI), or there is none: then files edited after `coverageAt` are scored by the old report and `stale` does not name them |
 | `bands` | Each grade's cut-off on μ + σ, in words |
 | `proposals[]` | Only when the policy has `[[proposals]]`: other ways to group the folders, which the code does not have. `id` (the name as the page's link carries it, `#p=<id>`), `name`, `trees` (for each module the proposal moves, by `id`, its `tree` there), `omit` (IDs of the modules it leaves out; absent when none) and `folders` (as the top-level `folders`, for the proposal's own tree). A module not in `trees` or `omit` is where `modules[].tree` says |
-| `notes` | Optional: what the scan or the policy left out, names in the policy's `omit`, `levels` or `proposals` that matched nothing, and proposals left off the page (also on stderr as `umlv: note:`) |
+| `notes` | Optional: what the scan or the policy left out, names in the policy's `omit`, `levels` or `proposals` that matched nothing, proposals left off the page, and the place the repo's top module goes by when it is not its name (also on stderr as `umlv: note:`) |
 
 ## Recipes
 
@@ -138,7 +138,7 @@ under its new place, and what is inside it comes along. `proposals[].id` in `dat
 to link to; inside a proposal, `f` and `s` use the proposal's own tree. Write `name` and `omit`
 above `[proposals.groups]`: every key below that line is a group. stderr says when a name matches
 nothing, and when a proposal is left off the page: because two modules would land on one place, or
-because a group has the name of the repo's top module while that module stays where it is (give
+because a group is at or below the name of the repo's top module while that module stays where it is (give
 the group another name, or put the top module in a group).
 
 ## Common mistakes

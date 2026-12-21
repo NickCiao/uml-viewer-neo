@@ -532,7 +532,7 @@ func TestAnImportOfASiblingSourceIsAnArrowNotALibrary(t *testing.T) {
 }
 
 func TestARootModuleAndWhatSharesItsNameAreBothOnThePage(t *testing.T) {
-	const moved = "umlv: note: The repo's top module shares the place \"shop\" with another module, and goes by \"shop (root)\", on the page and in the policy.\n"
+	const moved = "umlv: note: The repo's top module shares the place \"shop\" with another module, and goes by \"shop (root)\", on the page and in the policy, where \"shop\" no longer means it.\n"
 	scan := func(dir string) (facts.Page, string) {
 		t.Helper()
 		code, _, errOut, _ := umlv(t, "--no-open", dir)
@@ -596,7 +596,7 @@ func TestARootModuleAndWhatSharesItsNameAreBothOnThePage(t *testing.T) {
 }
 
 func TestARootModuleIsNotDrawnAsAFolderItIsNotIn(t *testing.T) {
-	const moved = "umlv: note: The repo's top module has the name of the folder \"shop\", and goes by \"shop (root)\", on the page and in the policy.\n"
+	const moved = "umlv: note: The repo's top module has the name of the folder \"shop\", and goes by \"shop (root)\", on the page and in the policy, where \"shop\" no longer means it.\n"
 	scan := func(dir string) (facts.Page, string) {
 		t.Helper()
 		code, _, errOut, _ := umlv(t, "--no-open", dir)
@@ -631,6 +631,54 @@ func TestARootModuleIsNotDrawnAsAFolderItIsNotIn(t *testing.T) {
 	want["example.com/shop/shop"] = "shop"
 	if !reflect.DeepEqual(trees(p), want) || !strings.Contains(errOut, moved) {
 		t.Fatalf("with a package in the folder: trees %v, stderr %q", trees(p), errOut)
+	}
+}
+
+func TestARootModuleWithAFileGoesByTheFilesNameBesideAFolderOfItsName(t *testing.T) {
+	note := func(file string) string {
+		return fmt.Sprintf("umlv: note: The repo's top module has the name of the folder \"shop\", and goes by %q, on the page and in the policy, where \"shop\" no longer means it.\n", file)
+	}
+	scan := func(dir string) (facts.Page, string) {
+		t.Helper()
+		code, _, errOut, _ := umlv(t, "--no-open", dir)
+		if code != 0 {
+			t.Fatalf("exit %d: %s", code, errOut)
+		}
+		return readPage(t, dir), errOut
+	}
+	// A TypeScript package "shop": its entry point is the top module, and src/shop a folder with
+	// one file in it and no index of its own. The two import each other, and still do.
+	ts := filepath.Join(t.TempDir(), "shop")
+	files(t, ts, map[string]string{
+		"package.json":     "{\"name\": \"shop\"}\n",
+		"src/index.ts":     "import { add } from './shop/cart';\nexport function open(): number { return add(); }\n",
+		"src/shop/cart.ts": "import { open } from '../index';\nexport function add(): number { return 1; }\nexport function again(): number { return open(); }\n",
+		"src/till.ts":      "export function ring(): number { return 1; }\n",
+	})
+	p, errOut := scan(ts)
+	want := map[string]string{"src/index.ts": "index.ts", "src/shop/cart.ts": "shop/cart", "src/till.ts": "till"}
+	if m := byID(p); !reflect.DeepEqual(trees(p), want) || !strings.Contains(errOut, note("index.ts")) ||
+		!reflect.DeepEqual(m["src/index.ts"].Uses, []string{"src/shop/cart.ts"}) || !reflect.DeepEqual(m["src/shop/cart.ts"].Uses, []string{"src/index.ts"}) {
+		t.Fatalf("typescript: trees %v, uses %v and %v, stderr %q", trees(p), m["src/index.ts"].Uses, m["src/shop/cart.ts"].Uses, errOut)
+	}
+
+	// A Rust package "shop" with a module of its name that has a file below it. The scanner keeps
+	// mod.rs off the package's place by its whole path; the file below still makes "shop" a folder,
+	// so the package's own module goes by lib.rs.
+	if _, err := exec.LookPath("cargo"); err != nil {
+		t.Skip("no cargo to read the Rust package with")
+	}
+	rs := filepath.Join(t.TempDir(), "shop")
+	files(t, rs, map[string]string{
+		"Cargo.toml":       "[package]\nname = \"shop\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+		"src/lib.rs":       "pub mod shop;\n\npub fn open() -> i32 {\n    shop::cart::add()\n}\n",
+		"src/shop/mod.rs":  "pub mod cart;\n",
+		"src/shop/cart.rs": "pub fn add() -> i32 {\n    1\n}\n",
+	})
+	p, errOut = scan(rs)
+	want = map[string]string{"src/lib.rs": "lib.rs", "src/shop/mod.rs": "src/shop/mod", "src/shop/cart.rs": "shop/cart"}
+	if !reflect.DeepEqual(trees(p), want) || !strings.Contains(errOut, note("lib.rs")) {
+		t.Fatalf("rust: trees %v, stderr %q", trees(p), errOut)
 	}
 }
 

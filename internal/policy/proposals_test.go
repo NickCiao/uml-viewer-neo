@@ -225,7 +225,9 @@ func TestRegroupedLeavesOutAProposalThatPutsTwoModulesInOnePlace(t *testing.T) {
 func TestRegroupedLeavesOutAProposalThatMakesAFolderOfTheTopModulesName(t *testing.T) {
 	// the top module has no path and goes by its name. A group of that name is a folder the top
 	// module is not in, and the page would draw the top module as that folder's own.
-	scan := facts.Scan{Modules: []facts.Module{{ID: "m", Name: "shop"}, {ID: "m/cart", Path: "cart", Name: "cart"}, {ID: "m/till", Path: "till", Name: "till"}}}
+	// It is not the first module of every scan: a scanner that tells modules in the order of their
+	// files has the top module's file among the others.
+	scan := facts.Scan{Modules: []facts.Module{{ID: "m/cart", Path: "cart", Name: "cart"}, {ID: "m", Name: "shop"}, {ID: "m/till", Path: "till", Name: "till"}}}
 	note := `Proposal "P" in .umlv/policy.toml is not shown: shop is the repo's top module, and would be drawn as the folder shop the proposal has; give the group another name, or put the top module in a group.`
 	for name, c := range map[string]struct {
 		groups map[string][]string
