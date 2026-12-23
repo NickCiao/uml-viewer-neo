@@ -688,9 +688,11 @@ deeper than it must. It does not expand macros and does not check types.
   Only a `cfg` that holds in a test build alone is acted on (below).
 - A module is a file. `lib.rs` stands for its package and `mod.rs` for its
   folder, and the folder the first target's root is in (usually `src`) is
-  dropped from the tree. A file that would then sit where another does,
-  like `src/shop.rs` in the package `shop`, keeps its whole path. A
-  `mod name { }` inside a file is part of that file.
+  dropped from the tree. Two files can then have one place, like
+  `src/shop.rs` or `src/shop/mod.rs` in the package `shop`: the scanner
+  says so of both, and the merge settles it as for any language (see
+  [Languages](#languages)). A `mod name { }` inside a file is part of
+  that file.
 - An import is a path that leads to another file: in a `use`, or written
   out in code (`crate::db::open()`, `#[derive(serde::Serialize)]`). A path
   is followed from `crate`, `self`, `super`, a child module, a name a `use`
@@ -846,7 +848,7 @@ language:
   what each is:
   - A folder keeps its place before all, since what is in it hangs below
     it: a Go package, or the file that stands for a folder (`index.ts`,
-    `__init__.py`).
+    `__init__.py`, `mod.rs`).
   - The module at the top of the repo keeps its place before a plain file.
     A policy may name it, and its name is all it has.
   - A plain file makes way for either, and goes by its file name: `page.ts`
@@ -866,11 +868,12 @@ language:
     otherwise the later one. It goes by its place with the file's extension
     added, or with no file by a number, `shop (2)`.
 
-  The Rust scanner settles its own first: a file that would sit where its
-  package's own module does keeps its whole path (see
-  [Scan facts](#scan-facts-scanner-to-cli)). The files below such a file
-  keep their short places, so the package's own module then makes way for
-  their folder and goes by `lib.rs`.
+  Rust goes by the same rules. In a package `shop`, `src/shop/mod.rs`
+  stands for the folder `shop` and has its place, and so has a
+  `src/shop.rs` with files in `src/shop/` below it; the package's own
+  module makes way and goes by `lib.rs`. A `src/shop.rs` with no folder
+  is a plain file: the package's own module keeps `shop`, and the file
+  goes by `shop.rs`.
 - An import one source could only call a library becomes an arrow when
   another source has what it means: a Go import path that is a module's ID,
   a package name another TypeScript source goes by, or a relative import

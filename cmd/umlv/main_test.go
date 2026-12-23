@@ -698,9 +698,9 @@ func TestARootModuleWithAFileGoesByTheFilesNameBesideAFolderOfItsName(t *testing
 		t.Fatalf("typescript: trees %v, uses %v and %v, stderr %q", trees(p), m["src/index.ts"].Uses, m["src/shop/cart.ts"].Uses, errOut)
 	}
 
-	// A Rust package "shop" with a module of its name that has a file below it. The scanner keeps
-	// mod.rs off the package's place by its whole path; the file below still makes "shop" a folder,
-	// so the package's own module goes by lib.rs.
+	// A Rust package "shop" with a module of its name that has a file below it. mod.rs is the
+	// folder's own module and sits on its place, as index.ts does above, and the package's own
+	// module, which is not in that folder, goes by lib.rs.
 	if _, err := exec.LookPath("cargo"); err != nil {
 		t.Skip("no cargo to read the Rust package with")
 	}
@@ -712,9 +712,29 @@ func TestARootModuleWithAFileGoesByTheFilesNameBesideAFolderOfItsName(t *testing
 		"src/shop/cart.rs": "pub fn add() -> i32 {\n    1\n}\n",
 	})
 	p, errOut = scan(rs)
-	want = map[string]string{"src/lib.rs": "lib.rs", "src/shop/mod.rs": "src/shop/mod", "src/shop/cart.rs": "shop/cart"}
+	want = map[string]string{"src/lib.rs": "lib.rs", "src/shop/mod.rs": "shop", "src/shop/cart.rs": "shop/cart"}
 	if !reflect.DeepEqual(trees(p), want) || !strings.Contains(errOut, note("lib.rs")) {
 		t.Fatalf("rust: trees %v, stderr %q", trees(p), errOut)
+	}
+	if m := byID(p)["src/shop/mod.rs"]; m.Name != "shop" {
+		t.Fatalf("rust: mod.rs is named %q", m.Name)
+	}
+	// The same module written the other way, as src/shop.rs beside its folder, has the same place.
+	os.Remove(filepath.Join(rs, "src/shop/mod.rs"))
+	files(t, rs, map[string]string{"src/shop.rs": "pub mod cart;\n"})
+	p, errOut = scan(rs)
+	want = map[string]string{"src/lib.rs": "lib.rs", "src/shop.rs": "shop", "src/shop/cart.rs": "shop/cart"}
+	if !reflect.DeepEqual(trees(p), want) || !strings.Contains(errOut, note("lib.rs")) {
+		t.Fatalf("rust, shop.rs beside its folder: trees %v, stderr %q", trees(p), errOut)
+	}
+	// With no folder of its name, the package's own module keeps the place, and the plain file
+	// goes by its file name: nothing that a policy may name has moved, so nothing is noted.
+	os.RemoveAll(filepath.Join(rs, "src/shop"))
+	files(t, rs, map[string]string{"src/shop.rs": "pub fn add() -> i32 {\n    1\n}\n", "src/lib.rs": "pub mod shop;\n\npub fn open() -> i32 {\n    shop::add()\n}\n"})
+	p, errOut = scan(rs)
+	want = map[string]string{"src/lib.rs": "shop", "src/shop.rs": "shop.rs"}
+	if !reflect.DeepEqual(trees(p), want) || strings.Contains(errOut, "note:") {
+		t.Fatalf("rust, shop.rs alone: trees %v, stderr %q", trees(p), errOut)
 	}
 }
 

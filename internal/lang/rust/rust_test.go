@@ -149,10 +149,9 @@ func TestScanFindsEachModulesFileTheWayRustDoes(t *testing.T) {
 		"src/sys/helper.rs": "sys/helper (helper)", "src/outer/inner.rs": "outer/inner (inner)",
 		// a path is from the folder of the file it is written in; only the crate's own lib.rs stands for a folder
 		"src/a/side/e.rs": "a/side/e (e)", "src/type.rs": "type (type)", "src/type/lib.rs": "type/lib (lib)",
-		// two files that would sit in one place: the second keeps its whole path
-		"src/foo.rs": "foo (foo)", "src/foo/mod.rs": "src/foo/mod (mod)",
-		// and so does one named like the package, whose place the package's own file has
-		"src/app.rs": "src/app (app)",
+		// two files on one place both say so, and so does one named like the package, whose own file
+		// goes by the package's name: who keeps the place is settled when the scans are merged
+		"src/foo.rs": "foo (foo)", "src/foo/mod.rs": "foo (foo)", "src/app.rs": "app (app)",
 		// a file for each cfg is each read, and the usual place is looked in when none is sure; a file that is
 		// all tests is no module; a module a macro is given is one
 		"src/os/a.rs": "os/a (a)", "src/os/b.rs": "os/b (b)", "src/usual.rs": "usual (usual)", "src/in_macro.rs": "in_macro (in_macro)",
