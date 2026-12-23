@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -144,12 +145,16 @@ func TestBeginClearsAwayTheFoldersOfRunsLongDeadAndNoOthers(t *testing.T) {
 		"run-dead/out.txt": "half\n", "run-young/out.txt": "half\n", "cover.out": "a report\n", "web/run-dead/kept.txt": "not a run's\n",
 		"runs-of-theirs/kept.txt": "not a run's\n", "run-file": "not a folder\n",
 	})
-	long := time.Now().Add(-2 * stale)
-	for _, old := range []string{"run-dead", "runs-of-theirs", "run-file", "cover.out"} {
-		if err := os.Chtimes(filepath.Join(scratch, old), long, long); err != nil {
+	age := func(name string, d time.Duration) {
+		t.Helper()
+		if err := os.Chtimes(filepath.Join(scratch, name), time.Now().Add(-d), time.Now().Add(-d)); err != nil {
 			t.Fatal(err)
 		}
 	}
+	for _, old := range []string{"run-dead", "runs-of-theirs", "run-file", "cover.out"} {
+		age(old, 25*time.Hour)
+	}
+	age("run-young", 23*time.Hour) // a day is what a run is given
 	a, err := Command{Args: []string{"sh", "-c", ": {report}"}, Report: "cov/out.txt"}.Begin(root, scratch)
 	if err != nil {
 		t.Fatal(err)
@@ -591,15 +596,12 @@ func mustEval(t *testing.T, path string) string {
 	return real
 }
 
-func TestAStoppedRunDoesNotWaitForWhatItsCommandLeftRunning(t *testing.T) {
-	// tests start workers, and a worker that outlives them holds their output open
-	ctx, cancel := context.WithCancel(context.Background())
-	out := &tells{word: "started", tell: cancel}
-	a, _ := begin(t, t.TempDir(), Command{Args: []string{"sh", "-c", `sleep 8 & echo "start""ed"; wait`}, Report: "r.txt"})
-	began := time.Now()
-	if err := a.Run(ctx, out); err == nil || time.Since(began) > 6*time.Second {
-		t.Errorf("stopped with a worker left running: returned %v after %v; want an error soon after the stop", err, time.Since(began))
-	}
+// within gives tests that are stopped d to end in, for the length of a test.
+func within(t *testing.T, d time.Duration) {
+	t.Helper()
+	was := Teardown
+	Teardown = d
+	t.Cleanup(func() { Teardown = was })
 }
 
 // tells calls tell when the word is written to it.
@@ -615,13 +617,67 @@ func (w *tells) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func TestRunStopsTheToolWhenItIsToldTo(t *testing.T) {
+// clearingUp is tests that take a moment to clear up when they are told to
+// end, by either signal, and leave tidy to show that they did. They say
+// their process id and then the word begun, and told in the file of that
+// name says how often they were told.
+const clearingUp = `trap 'echo told >> told; sleep 0.2; echo tidy > tidy; kill $worker; exit 3' INT TERM; sleep 5 & worker=$!; echo "pid $$"; echo "beg""un"; wait`
+
+func TestAStopTheTestsHaveNotHeardOfIsPassedOnToThem(t *testing.T) {
+	// a kill of umlv alone: the tests would run on, or be killed with nothing cleared up
+	within(t, 10*time.Second)
+	root := t.TempDir()
+	ctx, cancel := context.WithCancelCause(context.Background())
+	heard := &tells{word: "begun", tell: func() { cancel(PassOn{syscall.SIGTERM}) }}
+	a, _ := begin(t, root, Command{Args: []string{"sh", "-c", clearingUp}, Report: "r.txt"})
+	began := time.Now()
+	err := a.Run(ctx, heard)
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != 3 || time.Since(began) > 5*time.Second {
+		t.Errorf("returned %v after %v; want the tests' own exit, soon", err, time.Since(began))
+	}
+	if got := under(t, root); got["tidy"] != "tidy\n" || got["told"] != "told\n" {
+		t.Errorf("the tests left %q; want them told once, and tidy", got)
+	}
+	if said := (PassOn{syscall.SIGTERM}).Error(); said != "stopped by terminated" {
+		t.Errorf("the cause says %q", said)
+	}
+}
+
+func TestTestsThatDoNotEndWhenStoppedAreKilledInTheEnd(t *testing.T) {
+	within(t, 200*time.Millisecond)
 	ctx, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(50*time.Millisecond, cancel)
 	began := time.Now()
 	a, _ := begin(t, t.TempDir(), Command{Args: []string{"sleep", "30"}, Report: "r.txt"})
 	var exit *exec.ExitError
-	if err := a.Run(ctx, &bytes.Buffer{}); !errors.As(err, &exit) || time.Since(began) > 10*time.Second {
-		t.Errorf("a tool told to stop after 50 ms returned %v after %v; want an error at once", err, time.Since(began))
+	err := a.Run(ctx, &bytes.Buffer{})
+	if took := time.Since(began); !errors.As(err, &exit) || exit.Exited() || took < 200*time.Millisecond || took > 10*time.Second {
+		t.Errorf("tests that do not end returned %v after %v; want them killed, and not before they had their time", err, took)
+	}
+	// nor is a stop that came before the tests began any reason to run them
+	if err := a.Run(ctx, &bytes.Buffer{}); !errors.Is(err, context.Canceled) {
+		t.Errorf("run after the stop: %v", err)
+	}
+}
+
+func TestARunDoesNotWaitLongForWhatItsCommandLeftRunning(t *testing.T) {
+	// tests start workers, and a worker that outlives them holds their output open
+	within(t, 200*time.Millisecond)
+	root := t.TempDir()
+	a, _ := begin(t, root, Command{Args: []string{"sh", "-c", `sleep 8 & echo new > "$0"`, "{report}"}, Report: "r.txt"})
+	began := time.Now()
+	if err := a.Run(context.Background(), &bytes.Buffer{}); err != nil || time.Since(began) > 6*time.Second {
+		t.Errorf("tests that ended well with a worker left running: %v after %v; want them to have ended well, soon", err, time.Since(began))
+	}
+	if left, err := a.Place(); left != nil || err != nil || under(t, root)["r.txt"] != "new\n" {
+		t.Errorf("their report: %v, %v, %q", left, err, under(t, root))
+	}
+	// and stopped, the same
+	ctx, cancel := context.WithCancel(context.Background())
+	a, _ = begin(t, root, Command{Args: []string{"sh", "-c", `sleep 8 & echo "beg""un"; wait`}, Report: "r.txt"})
+	began = time.Now()
+	if err := a.Run(ctx, &tells{word: "begun", tell: cancel}); err == nil || time.Since(began) > 6*time.Second {
+		t.Errorf("stopped with a worker left running: %v after %v; want an error soon after the stop", err, time.Since(began))
 	}
 }

@@ -620,8 +620,10 @@ func TestTestsThatDieOfTheStopAreNotSpokenOf(t *testing.T) {
 		{"died of a signal with no stop coming", context.Background(), died, true, "umlv: tests exited with code -1; using whatever report they wrote\n"},
 		{"failed as umlv was stopped", stopped, failed, false, ""}, // as tests do that catch the Ctrl-C and exit
 		{"failed with no stop coming", context.Background(), failed, true, "umlv: tests exited with code 3; using whatever report they wrote\n"},
-		{"passed", stopped, nil, true, ""},
+		{"passed", context.Background(), nil, true, ""},
 		{"could not be started", context.Background(), errors.New("no such tool"), false, "umlv: no such tool\n"},
+		{"ended well when told to, as umlv was stopped", stopped, context.Canceled, false, ""},
+		{"ended as if all were well, as umlv was stopped", stopped, nil, false, ""},
 	} {
 		var said bytes.Buffer
 		if ran := ended(c.ctx, c.err, &said); ran != c.ran || said.String() != c.says {
@@ -758,5 +760,17 @@ func TestPortIsAPortAndGoesWithServe(t *testing.T) {
 	}
 	if o, _ := parseArgs([]string{"--serve", dir}, io.Discard); o.port != 8658 || !o.serve {
 		t.Errorf("--serve alone: port %d, serve %v; want port 8658", o.port, o.serve)
+	}
+}
+
+func TestTestsThatEndWellJustBeforeUmlvHearsOfTheStopDidNotRunToTheirEnd(t *testing.T) {
+	// A Ctrl-C reaches the tests when it reaches umlv, and tests that take it
+	// to mean "end now, and well" may have ended before umlv has heard.
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	time.AfterFunc(20*time.Millisecond, cancel)
+	var said bytes.Buffer
+	if ended(ctx, nil, &said) || said.Len() != 0 {
+		t.Errorf("tests that ended well a moment before the stop was heard ran to their end, or were spoken of: %q", said.String())
 	}
 }

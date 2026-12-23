@@ -347,25 +347,41 @@ their report:
   holds the same for the report that was in place, so whoever reads in
   the moment between the two still finds the old report known. A command
   that is told where to write and writes to the report's place all the
-  same has its report left there. Tests that run to their end and write
-  no report leave none.
-- **A run that is stopped** leaves the report before it as it was. Stopped
-  means `umlv` is: by Ctrl-C, or by the signal a plain `kill` sends. It
-  stops the tests, clears their folder away, and ends with exit code 130
-  (a served page's `umlv` ends as it always does). However the tests took
+  same has its report left there, when it writes it anew at every run.
+  Tests that run to their end and write no report leave none.
+- **A run that is stopped** leaves the report before it as it was: of the
+  tests that were running, and of those that had not begun. (Tests of
+  another source that had ended by then have their report in place.)
+  Stopped means `umlv` is: by Ctrl-C, or by the signal a plain `kill`
+  sends. The tests are not killed for it. A Ctrl-C at a terminal reaches
+  them as it reaches `umlv`, and a `kill` of `umlv` alone is passed on to
+  them; they then have ten seconds to end, clearing up after themselves
+  as they would with no `umlv` there, and are killed only when that is
+  up. `umlv` waits for them, clears their folder away, and ends with exit
+  code 130 (a served page's `umlv` ends as it always does). A second
+  Ctrl-C ends `umlv` at once, with nothing cleared. However the tests took
   the stop, what they wrote is dropped. Tests that are killed by
   themselves, with `umlv` left running, are tests that failed: `umlv`
   uses whatever report they wrote, as it does for any failing run. An
   `umlv` that is killed outright clears nothing; a later run with
   `--metrics` clears away the folders of runs a day old.
-- **What it cannot tell.** Two things are left:
+- **What the tests say** goes straight to where `umlv`'s own words go, not
+  by way of `umlv`: a terminal is one to them too, and `umlv` does not
+  wait for what they leave running once they have ended.
+- **What it cannot tell.** Three things are left:
+  - Two runs of the tests that end in the same instant can leave the
+    report of one in place with what `umlv` keeps of the other. The
+    report is then one `umlv` knows nothing of, and is taken as it is
+    until the tests next run.
   - A coverage command of your own that is not told where to write, having
     neither `{report}` nor `{reportdir}` in it, writes straight to the
     report's place. While it runs under `umlv --metrics`, a page served
     from another terminal reads what is there: nothing at first, then a
     report that may be half written, and that `umlv` knows nothing of
     until the run ends. A file saved meanwhile is then scored by the old
-    lines. When the run ends the page is right.
+    lines. When the run ends the page is right. Stopped half way, such a
+    run leaves there whatever it had written by then, and not the report
+    before it.
   - A coverage command that itself writes into a source file on every run
     leaves that file changed "while the tests ran" each time.
 
@@ -435,8 +451,9 @@ closes its card. The header says `live` while the page is being told.
 Ctrl-C stops it, in the middle of a scan too. A scan that was running is
 given up: its tests are stopped, and nothing of it is written, served or
 opened. So the page on disk is always a scan that finished. Tests that
-were running are given two seconds at most to end, so that what they
-wrote can be cleared away.
+were running are waited for as a plain run waits for them, ten seconds
+at most, so that they can clear up and what they wrote can be cleared
+away; a second Ctrl-C ends `umlv` at once.
 
 **Watching.** Twice a second `umlv` takes a stamp of the files a scan
 reads: the path, size and time of writing of every source of the languages
@@ -988,7 +1005,8 @@ would only be incomplete.
 | `--serve`: a later scan fails | Say why, in the terminal and on the open pages; keep serving the last good scan; scan again at the next change |
 | `--port` without `--serve`, or not a port | Stop; usage |
 | The test run fails | Warn; use whatever report it wrote |
-| `umlv` is stopped while the tests run, or they cannot start | The report before them stays as it was, where the command can be told where to write; a stopped plain run ends with exit code 130 |
+| `umlv` is stopped while the tests run, or before they begin | The tests are left ten seconds to end by themselves; their report from before stays as it was; a stopped plain run ends with exit code 130 |
+| The tests cannot start | The report before them stays as it was, where the command can be told where to write |
 | The report a test run wrote cannot be moved to its place | Warn; that source is not measured in this run |
 | Another file a test run wrote beside its report cannot be moved to its place | Warn, naming up to three such files; the report is in place and is used |
 | A source file has changed since the tests that wrote its coverage report ran | Warn, naming up to three such files and counting the rest; leave their functions unmeasured, and what has one of them ungraded |

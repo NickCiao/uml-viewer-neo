@@ -94,9 +94,15 @@ func (a *Attempt) staged() string {
 
 // Run runs the command, streaming the tool's output to out. A failing test
 // run comes back as *exec.ExitError, and whatever report it wrote is kept.
-// The run is stopped when ctx is done: the command is killed, and what it
-// started may live on with the command's output still open, which is
-// waited for no longer than lingering.
+//
+// The run is stopped when ctx is done. Tests have things of their own to
+// clear away, so they are not killed at once: they are given Teardown to
+// end in, and killed only after it. A stop that reached umlv alone is
+// passed on to them first, which the cause of ctx says: see PassOn.
+//
+// What a command started may live on when it has ended, with the
+// command's output still open. That is waited for no longer than Teardown
+// either, and a command that ended well has ended well all the same.
 func (a *Attempt) Run(ctx context.Context, out io.Writer) error {
 	report := a.c.ReportIn(a.dir)
 	if a.own != "" {
@@ -111,26 +117,39 @@ func (a *Attempt) Run(ctx context.Context, out io.Writer) error {
 	cmd.Dir = a.dir
 	cmd.Env = append(os.Environ(), a.c.Env...)
 	cmd.Stdout, cmd.Stderr = out, out
-	if err := cmd.Start(); err != nil {
+	cmd.Cancel = func() error { return passOn(ctx, cmd.Process) }
+	cmd.WaitDelay = Teardown
+	if err := cmd.Run(); !errors.Is(err, exec.ErrWaitDelay) {
 		return err
 	}
-	ended := make(chan error, 1)
-	go func() { ended <- cmd.Wait() }()
-	select {
-	case err := <-ended:
-		return err
-	case <-ctx.Done():
-	}
-	select {
-	case err := <-ended:
-		return err
-	case <-time.After(lingering):
-		return ctx.Err()
-	}
+	return nil
 }
 
-// lingering is how long a command that was stopped is waited for.
-const lingering = time.Second
+// Teardown is how long tests that were stopped are given to end by
+// themselves before they are killed. It is a variable for tests to
+// shorten.
+var Teardown = 10 * time.Second
+
+// PassOn is the cause of a context that was done by a signal the tests
+// have not had themselves, as when umlv alone is killed. A Ctrl-C at a
+// terminal is none: it reaches the tests as it reaches umlv, and many take
+// a second one to mean that they are to end without clearing up.
+type PassOn struct{ Signal os.Signal }
+
+func (p PassOn) Error() string { return "stopped by " + p.Signal.String() }
+
+// passOn tells a command of the stop that ended ctx, when it has not heard
+// of it itself.
+func passOn(ctx context.Context, command *os.Process) error {
+	var by PassOn
+	if !errors.As(context.Cause(ctx), &by) {
+		return nil
+	}
+	if err := command.Signal(by.Signal); err != nil {
+		return command.Kill() // where a program cannot be told, as on Windows
+	}
+	return nil
+}
 
 // findProgram checks that prog can be run: a relative path with a separator,
 // like "./scripts/cov.sh", is looked for under root; anything else on PATH.
@@ -241,8 +260,12 @@ func copyBeside(from, to string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	mode := fs.FileMode(0o644)
+	if info, err := in.Stat(); err == nil {
+		mode = info.Mode().Perm() // as the tool made it
+	}
 	_, err = io.Copy(out, in)
-	if err = cmp.Or(err, out.Close(), os.Chmod(out.Name(), 0o644)); err != nil {
+	if err = cmp.Or(err, out.Close(), os.Chmod(out.Name(), mode)); err != nil {
 		os.Remove(out.Name())
 		return "", err
 	}

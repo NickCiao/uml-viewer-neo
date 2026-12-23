@@ -25,7 +25,9 @@ umlv --metrics --no-open <repo>   # also runs the repo's tests with coverage: ca
 - It writes only inside `<repo>/.umlv/` and does not git-ignore it. Keep it out of commits. The one
   exception: with `--metrics`, a policy that sets its own `report` path has the coverage report (and
   what else the test tool writes beside it) put there.
-- `--metrics` stopped by Ctrl-C or `kill` exits 130 and leaves the last coverage report as it was.
+- A plain `--metrics` run stopped by Ctrl-C or `kill` exits 130 (it may wait up to ten seconds for
+  the tests to end). The coverage report of the tests that were running, or had not begun, is left
+  as it was, unless a custom command names neither `{report}` nor `{reportdir}`.
 - A repo with several languages is scanned as one: every language with a marker file at the top,
   plus other languages found in sub-folders (Go with a `web/package.json` also scans `web` as
   TypeScript). `--lang` scans just that one from the top. `--metrics` runs each language's tests.

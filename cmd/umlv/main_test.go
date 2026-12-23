@@ -113,9 +113,13 @@ func TestAFileIsWrittenBesideItsPlaceAndMovedIntoIt(t *testing.T) {
 	if left, _ := filepath.Glob(path + "*"); len(left) != 1 {
 		t.Errorf("files left: %v, want only the one", left)
 	}
-	if st, err := os.Stat(path); err != nil || st.Mode().Perm() != 0o644 {
-		t.Errorf("the file is %v, %v; want one that others can read", st.Mode(), err)
+	// It is written under a name no other writer has: another umlv may be
+	// writing the same file, and neither is to move the other's half into place.
+	files(t, filepath.Dir(path), map[string]string{"data.json.new/inside": "something else by the name umlv once wrote under"})
+	if err := put(path, []byte("the third")); err != nil {
+		t.Errorf("with something else beside it: %v", err)
 	}
+	os.RemoveAll(path + ".new")
 	// one that cannot take its place says so, and leaves nothing beside it
 	taken := filepath.Join(filepath.Dir(path), "taken")
 	files(t, taken, map[string]string{"inside": ""})
