@@ -22,17 +22,36 @@ type token struct {
 	to        int
 }
 
-// lexer walks Rust source text a byte at a time.
+// fault is what shows that a text is not Rust as it stands: a bracket with
+// no other half, or a string or comment that never ends. It is on line, and
+// line 0 means there is none. What is read past one is a guess: the rest of
+// the file may be inside it.
+type fault struct {
+	line int
+	why  string
+}
+
+// or is f when there is one, and else g.
+func (f fault) or(g fault) fault {
+	if f.line > 0 {
+		return f
+	}
+	return g
+}
+
+// lexer walks Rust source text a byte at a time. fault is the first string
+// or comment it found that never ends.
 type lexer struct {
 	src       string
 	at        int
 	line, col int
 	out       []token
+	fault     fault
 }
 
 // lex cuts src into tokens, leaving out comments and white space, and pairs
-// up its brackets.
-func lex(src string) []token {
+// up its brackets. It returns the first fault it found as well.
+func lex(src string) ([]token, fault) {
 	l := &lexer{src: src, line: 1, col: 1}
 	if strings.HasPrefix(src, "#!") && !strings.HasPrefix(src, "#![") {
 		l.through(func(c byte) bool { return c != '\n' })
@@ -40,8 +59,14 @@ func lex(src string) []token {
 	for l.at < len(l.src) {
 		l.next()
 	}
-	pair(l.out)
-	return l.out
+	return l.out, l.fault.or(pair(l.out))
+}
+
+// unended notes that what started on line never ends, unless it does.
+func (l *lexer) unended(ended bool, line int, what string) {
+	if !ended {
+		l.fault = l.fault.or(fault{line, what + " is never closed"})
+	}
 }
 
 // step moves on n bytes, keeping count of lines and columns.
@@ -114,6 +139,12 @@ func (l *lexer) next() {
 
 // comment passes over a block comment, which can hold others.
 func (l *lexer) comment() {
+	line := l.line
+	l.unended(l.commentEnds(), line, "a comment")
+}
+
+// commentEnds passes over a block comment and says whether it ends.
+func (l *lexer) commentEnds() bool {
 	depth := 0
 	for l.at < len(l.src) {
 		switch {
@@ -124,12 +155,13 @@ func (l *lexer) comment() {
 			depth--
 			l.step(2)
 			if depth == 0 {
-				return
+				return true
 			}
 		default:
 			l.step(1)
 		}
 	}
+	return false
 }
 
 // The letters that can stand before a string's opening quote.
@@ -150,36 +182,42 @@ func (l *lexer) quoted() bool {
 		if !strings.HasPrefix(after[hashes:], `"`) {
 			continue
 		}
+		line := l.line
 		l.step(len(p) + hashes + 1)
 		if strings.HasSuffix(p, "r") {
-			l.rawString(hashes)
+			l.unended(l.rawString(hashes), line, "a string")
 		} else {
-			l.plainString()
+			l.unended(l.plainString(), line, "a string")
 		}
 		return true
 	}
 	return false
 }
 
-// plainString reads to the closing quote, minding escapes.
-func (l *lexer) plainString() {
+// plainString reads to the closing quote, minding escapes, and says
+// whether there is one.
+func (l *lexer) plainString() bool {
 	for l.at < len(l.src) && l.src[l.at] != '"' {
 		if l.src[l.at] == '\\' {
 			l.step(1)
 		}
 		l.step(1)
 	}
+	closed := l.at < len(l.src)
 	l.step(1)
+	return closed
 }
 
-// rawString reads to a quote followed by as many hashes as opened it.
-func (l *lexer) rawString(hashes int) {
+// rawString reads to a quote followed by as many hashes as opened it, and
+// says whether there is one.
+func (l *lexer) rawString(hashes int) bool {
 	end := `"` + strings.Repeat("#", hashes)
 	if i := strings.Index(l.rest(), end); i >= 0 {
 		l.step(i + len(end))
-		return
+		return true
 	}
 	l.step(len(l.rest()))
+	return false
 }
 
 // tick reads what a single quote starts: a character like 'x' or '\n', or
@@ -243,29 +281,55 @@ func mark(s string) string {
 
 var closes = map[string]string{")": "(", "]": "[", "}": "{"}
 
+// pairing is the brackets still open as pair goes through the tokens, how
+// many of each kind, and the first bracket found with no other half.
+type pairing struct {
+	toks    []token
+	open    []int
+	waiting map[string]int
+	first   fault
+}
+
+// alone notes that the bracket at i has no other half.
+func (p *pairing) alone(i int, why string) {
+	p.first = p.first.or(fault{p.toks[i].line, "'" + p.toks[i].text + "' " + why})
+}
+
+// close points the closing bracket at i and the nearest opener of its kind
+// at each other. The openers it passes on the way are never closed.
+func (p *pairing) close(i int, opener string) {
+	if p.waiting[opener] == 0 {
+		p.alone(i, "closes nothing")
+		return
+	}
+	j := len(p.open) - 1
+	for ; p.toks[p.open[j]].text != opener; j-- {
+		p.waiting[p.toks[p.open[j]].text]--
+		p.alone(p.open[j], "is never closed")
+	}
+	p.toks[p.open[j]].to, p.toks[i].to = i, p.open[j]
+	p.open, p.waiting[opener] = p.open[:j], p.waiting[opener]-1
+}
+
 // pair points each bracket at its other half. A closing bracket with no
 // opener, or the wrong one, is left alone, as is an opener never closed:
-// code that does not compile should still scan.
-func pair(toks []token) {
-	var open []int
-	waiting := map[string]int{}
+// code that does not compile should still scan. The first of them is
+// returned as a fault, for there is none in Rust that compiles, not even
+// in what a macro is given.
+func pair(toks []token) fault {
+	p := &pairing{toks: toks, waiting: map[string]int{}}
 	for i, t := range toks {
-		if t.kind != punct {
-			continue
+		opener, closer := closes[t.text]
+		switch {
+		case t.kind != punct:
+		case closer:
+			p.close(i, opener)
+		case t.text == "(" || t.text == "[" || t.text == "{":
+			p.open, p.waiting[t.text] = append(p.open, i), p.waiting[t.text]+1
 		}
-		if t.text == "(" || t.text == "[" || t.text == "{" {
-			open, waiting[t.text] = append(open, i), waiting[t.text]+1
-			continue
-		}
-		opener := closes[t.text]
-		if waiting[opener] == 0 {
-			continue
-		}
-		j := len(open) - 1
-		for ; toks[open[j]].text != opener; j-- {
-			waiting[toks[open[j]].text]--
-		}
-		toks[open[j]].to, toks[i].to = i, open[j]
-		open, waiting[opener] = open[:j], waiting[opener]-1
 	}
+	if len(p.open) > 0 {
+		p.alone(p.open[0], "is never closed")
+	}
+	return p.first
 }

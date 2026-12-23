@@ -228,16 +228,78 @@ func TestModulePathIsTheFirstPackagesModuleOrNothing(t *testing.T) {
 	}
 }
 
-func TestFunctionsSkipFilesThatDoNotParse(t *testing.T) {
-	dir := t.TempDir()
-	for name, src := range map[string]string{"bad.go": "package p\nfunc (", "good.go": "package p\nfunc Good() {}\n"} {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(src), 0o644); err != nil {
+// write puts the files, named by their paths from dir, in dir.
+func write(t *testing.T, dir string, files map[string]string) {
+	t.Helper()
+	for name, src := range files {
+		full := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(src), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
+}
+
+func TestAFileThatDoesNotParseIsLeftOutAndNotedAsUnread(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, map[string]string{"bad.go": "package p\nfunc Lost() {}\nfunc (", "good.go": "package p\nfunc Good() {}\n"})
 	fset := token.NewFileSet()
-	got := functions(fset, "p", parse(dir, fset, listed{Dir: dir, GoFiles: []string{"bad.go", "good.go"}}, nil))
-	if len(got) != 1 || got[0].Name != "Good" || got[0].File != "good.go" {
+	p := parse(dir, fset, listed{Dir: dir, GoFiles: []string{"bad.go", "good.go", "gone.go"}}, nil)
+	// nothing of the file that does not parse is kept, not even what comes before the mistake
+	if got := functions(fset, "p", p); len(got) != 1 || got[0].Name != "Good" || got[0].File != "good.go" {
+		t.Fatalf("got %+v", got)
+	}
+	// it is noted with the parser's first complaint and its line; a file that is not there, with why it could not be
+	// opened, less its path, which is not the repo's
+	if len(p.unread) != 2 {
+		t.Fatalf("unread = %+v", p.unread)
+	}
+	if bad := p.unread[0]; bad.File != "bad.go" || bad.Line != 3 || !strings.HasPrefix(bad.Why, "expected ") {
+		t.Fatalf("bad = %+v", bad)
+	}
+	if gone := p.unread[1]; gone.File != "gone.go" || gone.Line != 0 || gone.Why == "" || strings.Contains(gone.Why, dir) {
+		t.Fatalf("gone = %+v", gone)
+	}
+}
+
+func TestScanSaysWhichFilesOfAPackageItCouldNotRead(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, map[string]string{
+		"go.mod":          "module x\n\ngo 1.22\n",
+		"report/sum.go":   "package report\n\nfunc Sum() {}\n",
+		"report/daily.go": "package report\n\nfunc Daily() {}\n\nfunc broken( {\n",
+		"whole/whole.go":  "package whole\n\nfunc Whole() {}\n",
+		"lost/lost.go":    "packge lost\n\nfunc Lost() {}\n",
+	})
+	s, err := Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := map[string]facts.Module{}
+	for _, m := range s.Modules {
+		byID[m.ID] = m
+	}
+	report := byID["x/report"]
+	if len(report.Functions) != 1 || report.Functions[0].Name != "Sum" {
+		t.Fatalf("functions = %+v", report.Functions)
+	}
+	if len(report.Unread) != 1 || report.Unread[0].File != "report/daily.go" || report.Unread[0].Line != 5 || report.Unread[0].Why == "" {
+		t.Fatalf("unread = %+v", report.Unread)
+	}
+	if whole := byID["x/whole"]; whole.Unread != nil || len(whole.Functions) != 1 {
+		t.Fatalf("whole = %+v", whole)
+	}
+	// a package none of whose files say what it is called is still on the page, by its folder's name
+	lost := byID["x/lost"]
+	if lost.Name != "lost" || len(lost.Functions) != 0 || len(lost.Unread) != 1 || lost.Unread[0].File != "lost/lost.go" || lost.Unread[0].Line != 1 {
+		t.Fatalf("lost = %+v", lost)
+	}
+}
+
+func TestUnreadKeepsWhateverElseWentWrong(t *testing.T) {
+	if got := unread("a.go", errors.New("out of luck")); got != (facts.Unread{File: "a.go", Why: "out of luck"}) {
 		t.Fatalf("got %+v", got)
 	}
 }

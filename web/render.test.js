@@ -467,3 +467,60 @@ test('a page with proposals lists its diagrams in the header, the open one marke
     assert.doesNotMatch(renderHeader(none, viewAt(none, []), null, { arrows: true }), /diagrams|grouped/);
   }
 });
+
+const UNREAD = ' could not be read as code. Its functions are not listed, so there is no grade.</p>';
+
+test('a module with a file that could not be read as code has no grade, and the header and its card say which file', () => {
+  // as a Go package of several files is, when one of them has a mistake: the rest of its functions keep their scores
+  const broken = structuredClone(page);
+  const checkout = broken.modules.find((m) => m.id === 'src/checkout.ts');
+  const scoredRows = checkout.functions.length;
+  Object.assign(checkout, { grade: 'unlit', stats: undefined, unread: [{ file: 'src/daily.ts', line: 52, why: "expected ')', found '{'" }] });
+  const view = viewAt(broken, []);
+  assert.ok(renderHeader(broken, view, null, on).includes('</time> · <span class="stale" title="src/daily.ts">1 file not read</span> · <span class="label">coverage</span>'));
+  // the card names the file, with a link to where its scanner stopped and what it says is wrong there
+  const html = renderCard(broken, view, 'checkout');
+  assert.ok(html.includes('<p>Grade: not measured</p><p class="stale"><a href="vscode://file/repo/src/daily.ts:52">src/daily.ts</a>' +
+    ` (line 52: expected &#39;)&#39;, found &#39;{&#39;)${UNREAD}<h3>Functions</h3>`), html);
+  assert.equal(html.match(/<td>\d+%<\/td>/g).length, scoredRows);
+  // a file that is its whole module leaves no functions to list
+  checkout.functions = [];
+  const alone = renderCard(broken, viewAt(broken, []), 'checkout');
+  assert.ok(alone.includes(UNREAD) && !alone.includes('<h3>Functions</h3>'), alone);
+  // the line and what is wrong are each said when the scanner gives them
+  const said = (unread) => (renderCard({ ...broken, modules: broken.modules.map((m) => (m === checkout ? { ...m, unread } : m)) }, view, 'checkout')
+    .match(/<p class="stale">(.*?) could not be read as code\. (\w+) functions/) || []).slice(1);
+  assert.deepEqual(said([{ file: 'a.py' }]), ['<a href="vscode://file/repo/a.py">a.py</a>', 'Its']);
+  assert.deepEqual(said([{ file: 'a.py', line: 3 }]), ['<a href="vscode://file/repo/a.py:3">a.py</a> (line 3)', 'Its']);
+  assert.deepEqual(said([{ file: 'a<b>.ts', why: 'its code nests <too> deep' }]),
+    ['<a href="vscode://file/repo/a%3Cb%3E.ts">a&lt;b&gt;.ts</a> (its code nests &lt;too&gt; deep)', 'Its']);
+  // a page with nothing unread says no such thing, and an empty list is nothing unread
+  assert.ok(!renderHeader(page, top, null, on).includes('not read') && !renderCard(page, top, 'checkout').includes('could not be read'));
+  assert.deepEqual(said([]), []);
+});
+
+test('a folder that holds a file that could not be read has no grade, and its card names a few of them', () => {
+  const broken = structuredClone(page);
+  const basket = broken.modules.find((m) => m.id === 'src/cart/basket.ts');
+  Object.assign(basket, { grade: 'unlit', stats: undefined, unread: [{ file: 'src/cart/basket.ts', line: 4, why: "'}' expected." }] });
+  broken.folders = {};
+  // a folder whose name only starts as this one's does is not in it
+  broken.modules.push({ id: 'src/carton/box.ts', tree: ['carton', 'box'], name: 'box', source: 'src/carton/box.ts', grade: 'unlit', uses: [],
+    functions: [], unread: [{ file: 'src/carton/box.ts' }] });
+  const html = renderCard(broken, viewAt(broken, []), 'cart');
+  assert.ok(html.includes('<p>Grade: not measured</p><p class="stale"><a href="vscode://file/repo/src/cart/basket.ts:4">src/cart/basket.ts</a>' +
+    ` (line 4: &#39;}&#39; expected.)${UNREAD}`), html);
+  assert.ok(!html.includes('carton'), html);
+  // the header counts every unread file of the page, and names them to whoever points at the count
+  assert.ok(renderHeader(broken, viewAt(broken, []), null, on)
+    .includes('<span class="stale" title="src/cart/basket.ts, src/carton/box.ts">2 files not read</span>'));
+  // with many, the card names the first few and counts the rest; the folder's own module's are among them
+  basket.unread = ['a', 'b', 'c', 'd'].map((n) => ({ file: `src/cart/${n}.ts` }));
+  broken.modules.find((m) => m.id === 'src/cart/index.ts').unread = [{ file: 'src/cart/index.ts' }];
+  const many = renderCard(broken, viewAt(broken, []), 'cart');
+  assert.ok(many.includes('src/cart/c.ts</a> and 2 more could not be read as code. Their functions are not listed, so there is no grade.</p>'), many);
+  assert.ok(!many.includes('d.ts'), many);
+  // a folder that was only never measured says no such thing
+  const never = { ...broken, modules: broken.modules.map((m) => ({ ...m, unread: undefined })) };
+  assert.ok(!renderCard(never, viewAt(never, []), 'cart').includes('could not be read'));
+});

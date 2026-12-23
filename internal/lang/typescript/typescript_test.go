@@ -245,7 +245,8 @@ func TestScanSaysWhichImportsAClassExtendsOrImplements(t *testing.T) {
 
 // kindsOf scans the files as a project and gives "module -> import": kind
 // for every import, of a project module or of a package.
-func kindsOf(t *testing.T, files map[string]string) (map[string]string, []string) {
+// scanOf scans a folder that holds the files.
+func scanOf(t *testing.T, files map[string]string) facts.Scan {
 	t.Helper()
 	root := t.TempDir()
 	for name, src := range files {
@@ -257,18 +258,24 @@ func kindsOf(t *testing.T, files map[string]string) (map[string]string, []string
 	if err != nil {
 		t.Fatal(err)
 	}
+	return s
+}
+
+// kindsOf is the kind of each import a scan of the files finds.
+func kindsOf(t *testing.T, files map[string]string) map[string]string {
+	t.Helper()
 	got := map[string]string{}
-	for _, m := range s.Modules {
+	for _, m := range scanOf(t, files).Modules {
 		for _, imp := range m.Imports {
 			got[m.ID+" -> "+imp.To] = imp.Kind
 		}
 	}
-	return got, s.Notes
+	return got
 }
 
 func TestScanReadsABaseByTheNamesInScopeAndThroughWrappers(t *testing.T) {
 	const shape = "import { Shape } from './shapes';\n"
-	got, _ := kindsOf(t, map[string]string{
+	got := kindsOf(t, map[string]string{
 		"package.json": `{"name": "shapes"}`,
 		"shapes.ts":    "export class Shape {}\nexport interface Drawable {}\n",
 		"other.ts":     "export interface Named {}\n",
@@ -307,16 +314,60 @@ func TestScanReadsABaseByTheNamesInScopeAndThroughWrappers(t *testing.T) {
 }
 
 func TestScanGivesUpOnlyTheFunctionsOfAFileNestedTooDeep(t *testing.T) {
-	got, notes := kindsOf(t, map[string]string{
+	s := scanOf(t, map[string]string{
 		"shapes.ts": "export class Shape {}\n",
 		"deep.ts": "import { Shape } from './shapes';\nexport const s = 'a'" + strings.Repeat(" + 'a'", 20000) +
-			";\nexport class Deep extends Shape {}\n",
+			";\nexport function lost() {}\nexport class Deep extends Shape {}\n",
 	})
-	if !reflect.DeepEqual(got, map[string]string{"deep.ts -> shapes.ts": facts.Inherits}) {
-		t.Fatalf("kinds = %v", got)
+	byID := map[string]facts.Module{}
+	for _, m := range s.Modules {
+		byID[m.ID] = m
 	}
-	if len(notes) != 1 || notes[0] != "Left out the functions of deep.ts: its code nests too deep to read." {
-		t.Fatalf("notes = %q", notes)
+	deep := byID["deep.ts"]
+	if len(deep.Imports) != 1 || deep.Imports[0].To != "shapes.ts" || deep.Imports[0].Kind != facts.Inherits {
+		t.Fatalf("imports = %+v", deep.Imports)
+	}
+	// the file is noted as unread, which leaves its module without a grade: it has functions the scan does not
+	if want := []facts.Unread{{File: "deep.ts", Why: "its code nests too deep to read"}}; len(deep.Functions) != 0 || !reflect.DeepEqual(deep.Unread, want) {
+		t.Fatalf("deep = %+v", deep)
+	}
+	if len(s.Notes) != 0 || byID["shapes.ts"].Unread != nil {
+		t.Fatalf("notes = %q, shapes = %+v", s.Notes, byID["shapes.ts"])
+	}
+}
+
+func TestScanLeavesOutTheFunctionsOfAFileWithAMistakeAndSaysWhere(t *testing.T) {
+	s := scanOf(t, map[string]string{
+		"shapes.ts": "export class Shape {}\n",
+		// the parser makes a tree of anything: here it would lose daily in a text that never ends
+		"daily.ts":  "import { Shape } from './shapes';\nexport function first() {}\nconst t = `never closed\nexport function daily() {}\n",
+		"brace.ts":  "export function early() { if (1) { }\nexport function late() {}\n",
+		"merge.ts":  "export function a() {}\n<<<<<<< HEAD\nexport function b() {}\n=======\n>>>>>>> theirs\n",
+		"whole.ts":  "import { first } from './daily';\nexport function whole() { return first; }\n",
+		"script.js": "const red = '\\033[31m';\nconst mode = 0755;\nconst odd = '\\8';\nfunction old() { return red + mode + odd; }\n",
+	})
+	byID := map[string]facts.Module{}
+	for _, m := range s.Modules {
+		byID[m.ID] = m
+	}
+	// the line is where the parser gave up: for a text never closed, the end of the file
+	for id, line := range map[string]int{"daily.ts": 5, "brace.ts": 3, "merge.ts": 2} {
+		m := byID[id]
+		if len(m.Functions) != 0 || len(m.Unread) != 1 || m.Unread[0].File != id || m.Unread[0].Line != line || m.Unread[0].Why == "" {
+			t.Errorf("%s = %+v", id, m)
+		}
+	}
+	// its imports are still read, and what imports it still finds it
+	if imps := byID["daily.ts"].Imports; len(imps) != 1 || imps[0].To != "shapes.ts" {
+		t.Errorf("imports of daily = %+v", imps)
+	}
+	whole := byID["whole.ts"]
+	if whole.Unread != nil || !reflect.DeepEqual(names(whole.Functions), []string{"whole"}) || len(whole.Imports) != 1 || whole.Imports[0].To != "daily.ts" {
+		t.Errorf("whole = %+v", whole)
+	}
+	// an old script's octal numbers and escapes are no mistake: it runs, and it is read
+	if script := byID["script.js"]; script.Unread != nil || !reflect.DeepEqual(names(script.Functions), []string{"old"}) {
+		t.Errorf("script = %+v", script)
 	}
 }
 
@@ -395,8 +446,6 @@ func TestScanSaysWhichLinesOfAFunctionHoldNoCode(t *testing.T) {
 		}, "\n"),
 		// CRLF line ends
 		"b.js": "export function g() {\r\n  // one\r\n  return 1;\r\n}\r\n",
-		// a function never closed ends with its last statement, whatever comes after
-		"c.js": "export function open() {\n  return 1;\n  // the end",
 		// a token that ends alone on a line; an empty line after a function is not one of its lines
 		"d.js": strings.Join([]string{
 			"export function t() {", // 1
@@ -441,7 +490,7 @@ func TestScanSaysWhichLinesOfAFunctionHoldNoCode(t *testing.T) {
 		}
 	}
 	want := map[string][]int{
-		"f": {3, 4, 5, 6, 11, 13, 15}, "none": nil, "K.m": {32}, "g": {2}, "open": nil,
+		"f": {3, 4, 5, 6, 11, 13, 15}, "none": nil, "K.m": {32}, "g": {2},
 		"t": {2}, "u": {12}, "V": nil, "p": nil, "q": nil, "r": nil,
 	}
 	if !reflect.DeepEqual(got, want) {

@@ -441,26 +441,48 @@ function main() {
     return out;
   }
 
+  // What the parser says of a file that is no mistake in code that runs: an
+  // octal number or escape, as old scripts have, and an escape that means
+  // nothing. It reads all of them as what they are.
+  const HARMLESS = new Set([1121, 1487, 1488]);
+
+  // What the parser found wrong with a file, and on which line: the first
+  // thing that is a mistake. It makes a tree of any text, so what it read
+  // past a mistake is a guess, and a file with one is not read as code.
+  function mistake(sf) {
+    const found = sf.parseDiagnostics.find((d) => !HARMLESS.has(d.code));
+    if (!found) return null;
+    return { line: sf.getLineAndCharacterOfPosition(found.start).line + 1, why: ts.flattenDiagnosticMessageText(found.messageText, ' ') };
+  }
+
+  // A file's functions, or why they could not be read: the file has a
+  // mistake in it, or it is a generated one that nests an expression deeper
+  // than the stack goes.
+  function read(file, sf) {
+    const wrong = mistake(sf);
+    if (wrong) return { functions: [], unread: wrong };
+    try {
+      return { functions: functionsOf(file, sf) };
+    } catch (err) {
+      if (!(err instanceof RangeError)) throw err;
+      return { functions: [], unread: { why: 'its code nests too deep to read' } };
+    }
+  }
+
   const taken = new Set();
-  const notes = [];
   const modules = files.map((file) => {
     const text = fs.readFileSync(file, 'utf8');
     const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true); // parsed once, read twice
     let tree = treePath(rel(file));
     if (taken.has(tree)) tree = rel(file).replace(SOURCE, ''); // foo.ts beside foo/index.ts
     taken.add(tree);
-    // A generated file can nest an expression deeper than the stack goes.
-    // Its imports are read without recursion; its functions are given up.
-    let functions = [];
-    try {
-      functions = functionsOf(file, sf);
-    } catch (err) {
-      if (!(err instanceof RangeError)) throw err;
-      notes.push(`Left out the functions of ${rel(file)}: its code nests too deep to read.`);
-    }
+    // An unread file is a module all the same, with no functions: its
+    // imports are read without recursion, and what imports it still finds it.
+    const { functions, unread } = read(file, sf);
     return {
       ns: rel(file), path: tree, name: path.basename(tree) || path.basename(root),
       file: rel(file), imports: importsOf(file, text, sf), functions,
+      ...(unread && { unread: [{ file: rel(file), ...unread }] }),
     };
   });
 
@@ -481,7 +503,7 @@ function main() {
     if (own) packages[own] = '';
   } catch (_) { /* no manifest at the top, or not a readable one */ }
 
-  process.stdout.write(JSON.stringify({ lang: 'typescript', prefix, modules, notes, packages }));
+  process.stdout.write(JSON.stringify({ lang: 'typescript', prefix, modules, packages }));
 }
 
 main();

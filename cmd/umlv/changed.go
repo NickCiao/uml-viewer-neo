@@ -133,6 +133,15 @@ func unscored(scan facts.Scan, scores facts.Scores, changed map[string]bool) []s
 // The most files a warning names: the page has them all.
 const staleNamed = 3
 
+// aFew names the first few of the files, and counts the rest.
+func aFew(files []string) string {
+	names := strings.Join(files[:min(len(files), staleNamed)], ", ")
+	if more := len(files) - staleNamed; more > 0 {
+		names += fmt.Sprintf(" and %d more", more)
+	}
+	return names
+}
+
 // sayStale warns of the files whose functions are not measured because
 // they have changed since the tests began, and says what measures them
 // again. After a test run of this very scan, they changed during it.
@@ -148,9 +157,5 @@ func sayStale(stale []string, tested bool, stderr io.Writer) {
 	if tested {
 		when, again = "changed while the tests ran", "Run umlv --metrics again to measure them."
 	}
-	names := strings.Join(stale[:min(len(stale), staleNamed)], ", ")
-	if more := len(stale) - staleNamed; more > 0 {
-		names += fmt.Sprintf(" and %d more", more)
-	}
-	fmt.Fprintf(stderr, "umlv: %d %s %s, so %s functions are not measured: %s. %s\n", len(stale), what, when, their, names, again)
+	fmt.Fprintf(stderr, "umlv: %d %s %s, so %s functions are not measured: %s. %s\n", len(stale), what, when, their, aFew(stale), again)
 }

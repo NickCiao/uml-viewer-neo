@@ -234,6 +234,9 @@ func (s Source) place(m *facts.Module) {
 	for i := range m.Types {
 		m.Types[i].File = in(m.Types[i].File)
 	}
+	for i := range m.Unread {
+		m.Unread[i].File = in(m.Unread[i].File)
+	}
 	if !s.Lang.FileIDs {
 		return
 	}

@@ -473,21 +473,31 @@ type modDecl struct {
 }
 
 // reading is one file as the scanner reads it. full is the longer name of
-// each method that implements a trait, by its place in funcs.
+// each method that implements a trait, by its place in funcs. unread says
+// so when the file could not be read as code, and why: it then has no
+// funcs, though what it declares and uses is kept as far as it was made out.
 type reading struct {
 	*source
-	file  string
-	top   *level
-	funcs []facts.Function
-	full  map[int]string
+	file   string
+	top    *level
+	funcs  []facts.Function
+	full   map[int]string
+	unread []facts.Unread
 }
 
-// read reads the Rust source text of the file named file.
+// read reads the Rust source text of the file named file. A text with a
+// fault in it still tells which other files belong to the crate, so those
+// stay on the page; its functions are not told, for some may be lost in
+// the fault and the rest would pass for all of them.
 func read(file, text string) *reading {
 	text = strings.TrimPrefix(text, "\ufeff")
-	r := &reading{source: &source{lex(text)}, file: file, top: &level{private: map[string]bool{}}, full: map[int]string{}}
+	toks, wrong := lex(text)
+	r := &reading{source: &source{toks}, file: file, top: &level{private: map[string]bool{}}, full: map[int]string{}}
 	r.module(0, len(r.toks), r.top, "", true)
 	r.tellApart()
+	if wrong.line > 0 {
+		r.funcs, r.unread = nil, []facts.Unread{{File: file, Line: wrong.line, Why: wrong.why}}
+	}
 	return r
 }
 
