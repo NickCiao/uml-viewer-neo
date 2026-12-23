@@ -64,12 +64,23 @@ type Type struct {
 	Uses      []TypeRef `json:"uses,omitempty"`
 }
 
+// Unread is a source file a scanner could not read as code, and why, in its
+// parser's own words. Line is where the parser gave up, 0 when it does not
+// say.
+type Unread struct {
+	File string `json:"file"`
+	Line int    `json:"line,omitempty"`
+	Why  string `json:"why,omitempty"`
+}
+
 // Module is the unit a language imports. ID is what imports point at; Path
 // is its place in the folder tree ("" for the repo's root module, which
 // goes by its name: see Place). Lang is
 // the language it is written in, filled in once its source is known. Types
 // are the types it declares and FuncUses what its functions on no type use,
-// when its scanner reads types.
+// when its scanner reads types. Unread are the files of the module that
+// its scanner could not read as code: none of their functions is in
+// Functions, so the functions that are there are not all it has.
 type Module struct {
 	ID        string     `json:"ns"`
 	Lang      string     `json:"lang,omitempty"`
@@ -81,6 +92,7 @@ type Module struct {
 	Functions []Function `json:"functions"`
 	Types     []Type     `json:"types,omitempty"`
 	FuncUses  []TypeRef  `json:"func_uses,omitempty"`
+	Unread    []Unread   `json:"unread,omitempty"`
 }
 
 // Source is the repo-relative path a source link should open: the module's
@@ -182,6 +194,9 @@ type Page struct {
 // Uses it inherits from or implements, by module ID. Types are the types it
 // declares, and Funcs its functions that are no type's methods; both are
 // absent for a module whose scanner reads no types, or that declares none.
+// Unread are its files that could not be read as code. Their functions are
+// not in Functions, so a module that has one is not graded, and nor are its
+// types: the functions left would pass for all of them.
 type PageModule struct {
 	ID        string            `json:"id"`
 	Lang      string            `json:"lang,omitempty"`
@@ -197,6 +212,7 @@ type PageModule struct {
 	Kinds     map[string]string `json:"kinds,omitempty"`
 	Types     []PageType        `json:"types,omitempty"`
 	Funcs     *PageFuncs        `json:"funcs,omitempty"`
+	Unread    []Unread          `json:"unread,omitempty"`
 }
 
 // PageType is a type as the page sees it. Its methods are the module's
@@ -244,7 +260,7 @@ type FolderScore struct {
 
 // Folders is keyed by folder path ("orders", "orders/cart"). A folder
 // missing from it is unlit: nothing under it was measured, or a file
-// under it has changed since the tests ran.
+// under it has changed since the tests ran or could not be read as code.
 type Folders map[string]FolderScore
 
 // Regrouping is a proposal of the policy, resolved against a scan: the

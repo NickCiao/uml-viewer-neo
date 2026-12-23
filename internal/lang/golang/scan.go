@@ -8,12 +8,16 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/parser"
+	"go/scanner"
 	"go/token"
+	"io/fs"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -65,15 +69,25 @@ func Scan(root string) (facts.Scan, error) {
 		scan.Modules = append(scan.Modules, facts.Module{
 			ID:        p.ImportPath,
 			Path:      rel,
-			Name:      p.Name,
+			Name:      packageName(p),
 			Dir:       rel,
 			Imports:   imports(p.Imports, prefix, requires, t.kinds),
 			Functions: functions(fset, p.Name, parsed[p.ImportPath]),
 			Types:     t.types,
 			FuncUses:  t.funcUses,
+			Unread:    parsed[p.ImportPath].unread,
 		})
 	}
 	return scan, nil
+}
+
+// packageName is the name the package's files give it. When none of them
+// can be read as far as its package clause, it goes by its folder's name.
+func packageName(p listed) string {
+	if p.Name == "" {
+		return path.Base(p.ImportPath)
+	}
+	return p.Name
 }
 
 // parseAll reads the syntax of every package's files, once.
@@ -92,18 +106,20 @@ func parseAll(root string, fset *token.FileSet, pkgs []listed) project {
 }
 
 // parse reads a package's files in name order. A file that does not parse
-// is left out, as it always was.
+// is left out and noted as unread: what the parser made of it up to the
+// mistake is not to be trusted with what comes after.
 func parse(root string, fset *token.FileSet, p listed, names map[string]string) *pkg {
 	out := &pkg{path: p.ImportPath}
 	files := append(append([]string{}, p.GoFiles...), p.CgoFiles...)
 	sort.Strings(files)
 	for _, name := range files {
 		full := filepath.Join(p.Dir, name)
+		rel, _ := filepath.Rel(root, full)
 		syntax, err := parser.ParseFile(fset, full, nil, parser.SkipObjectResolution)
 		if err != nil {
+			out.unread = append(out.unread, unread(filepath.ToSlash(rel), err))
 			continue
 		}
-		rel, _ := filepath.Rel(root, full)
 		f := &file{syntax: syntax, rel: filepath.ToSlash(rel), imports: map[string]string{}}
 		for _, spec := range syntax.Imports {
 			path, _ := strconv.Unquote(spec.Path.Value)
@@ -115,6 +131,21 @@ func parse(root string, fset *token.FileSet, p listed, names map[string]string) 
 	}
 	out.gather()
 	return out
+}
+
+// unread is a file the parser gave up on, with the first thing it says is
+// wrong and the line that is on. A file that could not be opened says why
+// without its path, which the file's name already gives.
+func unread(file string, err error) facts.Unread {
+	var syntax scanner.ErrorList
+	var opening *fs.PathError
+	switch {
+	case errors.As(err, &syntax) && len(syntax) > 0:
+		return facts.Unread{File: file, Line: syntax[0].Pos.Line, Why: syntax[0].Msg}
+	case errors.As(err, &opening):
+		return facts.Unread{File: file, Why: opening.Err.Error()}
+	}
+	return facts.Unread{File: file, Why: err.Error()}
 }
 
 func goList(root string) ([]listed, error) {

@@ -140,7 +140,8 @@ func found() facts.Scan {
 			{ID: "example.com/m/cart", Path: "cart", Name: "cart", Dir: "cart",
 				Imports:   []facts.Import{{To: "example.com/m", Project: true}},
 				Functions: []facts.Function{{Name: "Add", File: "cart/cart.go", Start: 9}},
-				Types:     []facts.Type{{Name: "Cart", File: "cart/cart.go", Line: 3}}},
+				Types:     []facts.Type{{Name: "Cart", File: "cart/cart.go", Line: 3}},
+				Unread:    []facts.Unread{{File: "cart/half.go", Line: 4, Why: "expected '}'"}}},
 		}}
 }
 
@@ -182,6 +183,10 @@ func TestScanPlacesASubFolderSourceInTheRepo(t *testing.T) {
 		cart.Imports[0].To != "example.com/m" || cart.Functions[0].File != "backend/cart/cart.go" ||
 		cart.Types[0].File != "backend/cart/cart.go" || cart.Lang != "go" {
 		t.Fatalf("cart = %+v", cart)
+	}
+	// a file that could not be read is in the repo where its module is, with what was said of it as it was
+	if want := (facts.Unread{File: "backend/cart/half.go", Line: 4, Why: "expected '}'"}); len(cart.Unread) != 1 || cart.Unread[0] != want {
+		t.Fatalf("unread = %+v", cart.Unread)
 	}
 }
 

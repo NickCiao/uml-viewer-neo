@@ -1,6 +1,10 @@
 package rust
 
-import "testing"
+import (
+	"testing"
+
+	"uml-viewer-neo/internal/facts"
+)
 
 func TestEachDecisionAddsOneToAFunctionsComplexity(t *testing.T) {
 	for body, want := range map[string]int{
@@ -95,8 +99,24 @@ func TestCodeThatDoesNotCompileStillScans(t *testing.T) {
 	if fns := functionsOf("#![allow(test)] fn real() {}"); fns["real"].CC != 1 {
 		t.Errorf("functions = %v", fns)
 	}
-	// an item after a stray closing brace is still read
-	if fns := functionsOf("} ; fn g() { if a {} }"); fns["g"].CC != 2 {
-		t.Errorf("functions = %v", fns)
+}
+
+func TestAFileWithAFaultKeepsWhatItDeclaresAndTellsNoFunctions(t *testing.T) {
+	// a module declared before a brace that is never closed is still found, so its file stays on the page
+	r := read("src/lib.rs", "mod cart;\nfn whole() {}\nfn open() {\n")
+	if len(r.top.mods) != 1 || r.top.mods[0].name != "cart" {
+		t.Errorf("mods = %+v", r.top.mods)
+	}
+	// none of the file's functions is told, not even one that reads well: others may be lost in the fault
+	if want := (facts.Unread{File: "src/lib.rs", Line: 3, Why: "'{' is never closed"}); len(r.funcs) != 0 || len(r.unread) != 1 || r.unread[0] != want {
+		t.Errorf("funcs = %+v, unread = %+v", r.funcs, r.unread)
+	}
+	// so is it after a stray closing brace
+	if r := read("f.rs", "} ; fn g() { if a {} }"); len(r.funcs) != 0 || len(r.unread) != 1 || r.unread[0].Why != "'}' closes nothing" {
+		t.Errorf("funcs = %+v, unread = %+v", r.funcs, r.unread)
+	}
+	// a file with no fault has nothing noted
+	if r := read("f.rs", "fn g() { if a {} }"); len(r.funcs) != 1 || r.unread != nil {
+		t.Errorf("funcs = %+v, unread = %+v", r.funcs, r.unread)
 	}
 }

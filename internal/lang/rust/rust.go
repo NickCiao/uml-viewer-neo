@@ -260,7 +260,7 @@ func (p *project) modules() []facts.Module {
 		if at == "" {
 			name = pk.name
 		}
-		out = append(out, facts.Module{ID: f, Path: at, Name: name, File: f, Imports: p.importsOf(f), Functions: p.files[f].funcs})
+		out = append(out, facts.Module{ID: f, Path: at, Name: name, File: f, Imports: p.importsOf(f), Functions: p.files[f].funcs, Unread: p.files[f].unread})
 	}
 	return out
 }

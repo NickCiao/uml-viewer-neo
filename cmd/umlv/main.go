@@ -202,6 +202,7 @@ func generate(ctx context.Context, o options, stderr io.Writer, now func() time.
 	for _, n := range scan.Notes {
 		fmt.Fprintln(stderr, "umlv: note:", n)
 	}
+	sayUnread(unread(scan), stderr)
 	scores, fresh := coverage(ctx, o, parts, scan, stderr)
 	p := page.Build(scan, scores, page.Options{
 		Repo: filepath.Base(o.root), ScannedAt: now().UTC().Format(time.RFC3339),

@@ -175,6 +175,11 @@ changed because it remembers each file as it was when it ran the tests, so let i
 report from a test run of your own is taken as it is. A file that is new or renamed since the
 tests ran counts as changed too.
 
+A file you save half typed cannot be read as code, so `umlv` does not guess at it: its functions
+leave the page, the lamps of its module and of the folders it is in go out, and the header says
+`1 file not read`. The terminal and the module's card name the file and the line where the
+reading stopped. Mend the file and the page has it again at the next save.
+
 If a scan fails, say because of a typo in the policy, the page keeps the last good picture and says
 what went wrong until the next scan works. A tab you leave in the background catches up when you
 come back to it. Ctrl-C stops `umlv --serve`. The page is only served to your own machine.

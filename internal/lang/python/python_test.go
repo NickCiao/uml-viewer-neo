@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"uml-viewer-neo/internal/facts"
@@ -300,5 +301,57 @@ func TestScanReadsABaseByTheNamesInScopeAtItsClass(t *testing.T) {
 func TestLangIsRecognisedByPyproject(t *testing.T) {
 	if Lang.Name != "python" || Lang.Markers[0] != "pyproject.toml" || Lang.Markers[1] != "setup.py" {
 		t.Fatalf("Lang = %+v", Lang)
+	}
+}
+
+func TestScanKeepsAFileItCouldNotReadAsAnEmptyModuleAndSaysWhy(t *testing.T) {
+	root := t.TempDir()
+	files := map[string]string{
+		"pkg/__init__.py": "",
+		"pkg/daily.py":    "def daily():\n    pass\n\ndef broken(:\n",
+		"pkg/old.py":      "print \"python 2\"\n",
+		"pkg/deep.py":     "x = 1" + strings.Repeat(" + 1", 200000) + "\n",
+		"pkg/whole.py":    "from pkg import daily\nfrom . import old\n\ndef whole():\n    pass\n",
+	}
+	for name, src := range files {
+		os.MkdirAll(filepath.Join(root, filepath.Dir(name)), 0o755)
+		if err := os.WriteFile(filepath.Join(root, name), []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, err := Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := map[string]facts.Module{}
+	for _, m := range s.Modules {
+		byID[m.ID] = m
+	}
+	// the file is still a module, with none of its functions: not even the one before the mistake
+	daily := byID["pkg/daily.py"]
+	if daily.Name != "daily" || len(daily.Functions) != 0 || len(daily.Imports) != 0 {
+		t.Fatalf("daily = %+v", daily)
+	}
+	// it is noted with the line the parser stopped on and what it says of it, in whatever words this Python has
+	if u := daily.Unread; len(u) != 1 || u[0].File != "pkg/daily.py" || u[0].Line != 4 || u[0].Why == "" {
+		t.Fatalf("unread = %+v", u)
+	}
+	if old := byID["pkg/old.py"].Unread; len(old) != 1 || old[0].File != "pkg/old.py" || old[0].Line != 1 || old[0].Why == "" {
+		t.Fatalf("old = %+v", old)
+	}
+	// code that nests deeper than the parser goes is unread too, where it once stopped the scan
+	if deep := byID["pkg/deep.py"].Unread; len(deep) != 1 || deep[0].Line != 0 || deep[0].Why == "" {
+		t.Fatalf("deep = %+v", deep)
+	}
+	// what imports an unread module still finds it, and a module that was read has nothing noted
+	whole := byID["pkg/whole.py"]
+	var to []string
+	for _, imp := range whole.Imports {
+		if imp.Project {
+			to = append(to, imp.To)
+		}
+	}
+	if whole.Unread != nil || len(whole.Functions) != 1 || !reflect.DeepEqual(to, []string{"pkg/daily.py", "pkg/old.py"}) {
+		t.Fatalf("whole = %+v", whole)
 	}
 }

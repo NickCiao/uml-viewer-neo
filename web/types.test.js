@@ -190,3 +190,22 @@ test('a link to the types of a module that has none any more opens the top with 
   // a link that asks for types and names no module
   assert.equal(restore(zoo, { folder: [], types: true, selected: null, arrows: true }).notice, 'zoo has no types in this scan; showing the top level.');
 });
+
+test('a type of a module with a file that could not be read says why it has no grade', () => {
+  // any of the module's types may have methods in the file, so none of them is graded
+  const broken = structuredClone(zoo);
+  const sql = broken.modules.find((m) => m.id === 'zoo/sql');
+  sql.unread = [{ file: 'sql/more.go', line: 7, why: "expected ';', found 'EOF'" }];
+  for (const part of [...sql.types, sql.funcs]) Object.assign(part, { grade: 'unlit', stats: undefined });
+  const view = typesAt(broken, ['sql']);
+  const WHY = '<p>Grade: not measured</p><p class="stale"><a href="vscode://file/r/sql/more.go:7">sql/more.go</a>' +
+    ' (line 7: expected &#39;;&#39;, found &#39;EOF&#39;) could not be read as code. Its functions are not listed, so there is no grade.</p>';
+  for (const key of ['Store', FUNCS]) {
+    const html = renderCard(broken, view, key);
+    assert.ok(html.includes(WHY), html);
+  }
+  // the methods that were read are listed with their scores all the same
+  assert.ok(renderCard(broken, view, 'Store').includes(`${WHY}<h3>Functions</h3>`));
+  // and a type of a module that was read whole says no such thing
+  assert.ok(!renderCard(zoo, typesAt(zoo, ['sql']), 'Store').includes('could not be read'));
+});

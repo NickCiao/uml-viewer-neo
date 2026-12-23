@@ -289,4 +289,13 @@ func TestAFolderThatHoldsAFileChangedSinceTheTestsHasNoGrade(t *testing.T) {
 	if got := graded("a/x/notes.go"); !reflect.DeepEqual(got, []string{"a", "a/x", "a/y", "b"}) {
 		t.Fatalf("with nothing of theirs changed, graded = %v", got)
 	}
+
+	// A file that could not be read as code has none of its functions on the page, so no file of the
+	// page is changed: its module says it has one, and the folders it is in are no more graded than
+	// with a file changed. The module may have nothing else, as a Python file that does not parse.
+	modules[2].Unread = []facts.Unread{{File: "a/y/r/half.go"}}
+	modules = append(modules, facts.PageModule{Tree: []string{"b", "t"}, Unread: []facts.Unread{{File: "b/t.py"}}})
+	if got := graded(); !reflect.DeepEqual(got, []string{"a/x"}) {
+		t.Fatalf("with a file of a/y/r and the file of b/t unread, graded = %v", got)
+	}
 }

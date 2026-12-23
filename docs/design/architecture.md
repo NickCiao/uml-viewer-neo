@@ -265,7 +265,7 @@ darkens a module whose average looks fine.
 | Green: low risk | 8 or less |
 | Amber: medium risk | over 8, up to 12 |
 | Red: high risk | over 12 |
-| Unlit: not measured | none of its functions measured, or one of them is in a file that has changed since the tests ran |
+| Unlit: not measured | none of its functions measured, or one of them is in a file that has changed since the tests ran, or one of its files could not be read as code |
 
 The cut-offs come from the fork, which took them from unclebob's tool; we
 revisit them once `umlv` has numbers of its own.
@@ -280,7 +280,7 @@ a folder that is not red, and the card names the worst module.
 Unmeasured functions stay out of the pool, unlike upstream, which counts
 them as red: an unmeasured module never passes for a bad one. A folder is
 unlit when nothing under it was measured, or when a file under it has
-changed since the tests ran (see below). Its card says how many of its
+changed since the tests ran or could not be read as code (see below). Its card says how many of its
 modules were measured ("6 of 9 measured"), so an unmeasured module cannot
 hide either.
 
@@ -333,10 +333,7 @@ their report:
   scored by the old lines, and `data.json` has no `staleKnown`. Let
   `umlv --metrics` run the tests, with your own command under `[coverage]`
   if need be, and it keeps track.
-- **What it cannot tell.** Three things are left:
-  - A file the scanner cannot read as code, say a Go file with a syntax
-    error, is not on the page at all, so its functions are not missed: the
-    rest of its package is graded without them, and can look better for it.
+- **What it cannot tell.** Two things are left:
   - Under `--serve`, while `umlv --metrics` runs in another terminal, the
     report on disk is one the tests are still writing, and what that run
     keeps of the files comes only when it ends. Until then the page takes
@@ -344,6 +341,39 @@ their report:
     the run ends the page is right.
   - A coverage command that itself writes into a source file on every run
     leaves that file changed "while the tests ran" each time.
+
+**A file that cannot be read as code** leaves a hole of the same kind. A
+file saved half typed, or left with the marks of a merge in it, has a
+mistake no parser reads past with any certainty: the functions after it may
+be lost, or all of them. If the rest of its module were graded, saving a
+file with a mistake in it could turn a red lamp green. So:
+
+- **What "cannot be read" is.** Each scanner says it of its own files. Go
+  and Python ask their own parsers, and a file with a syntax error is one.
+  TypeScript's parser makes a tree of any text, so a file is one when the
+  parser reports a mistake in it; an octal number or escape, which old
+  scripts have and which runs, is none. A TypeScript file that nests an
+  expression deeper than the stack goes is one too, and so is a Python
+  file the parser gives up on for the same reason. The Rust scanner has no
+  parser to ask, and goes by what no Rust that compiles has: a bracket
+  with no other half, or a string or comment that never ends.
+- **What it does.** None of the file's functions is on the page, not even
+  the ones before the mistake. Its module has no grade, nor have the
+  module's types, nor has any folder the module is in. The module's other
+  functions, in files that were read, keep their scores. Where a file is a
+  module (TypeScript, Python, Rust) the module stays on the page with no
+  functions, so that what imports it still points at it; a Rust file still
+  says which other files its crate has.
+- **Where it shows.** The terminal names the files, up to three, each with
+  the line its scanner stopped on and what it said. The header counts them
+  beside the time of the scan. The card of the module, of each of its
+  types and of each folder it is in names them, each a link to that line.
+  `data.json` lists them under the module's `unread`.
+- **What mends it.** Mending the file. It is then a file that has changed
+  since the tests ran, where `umlv` knows what they ran.
+- **What it gets wrong.** JavaScript with Flow's type syntax is a mistake
+  to TypeScript's parser, so such files are not read. A Go file that uses
+  syntax newer than the Go `umlv` was built with is not read either.
 
 ## Live
 
@@ -464,6 +494,10 @@ makes a language pluggable. The facts must carry:
 - **Imports resolved** to a project module, a library by its real name
   (`github.com/spf13/pflag`, `@scope/pkg`), or the standard library.
   Type-only imports count.
+- **The files of a module that could not be read as code** (`unread`),
+  each with the line the scanner stopped on and what it said, where it
+  says. None of their functions is among the module's, which is why the
+  module is not graded (see [Metrics](#metrics)).
 - **What an import is for,** when it is more than an import: "inherits"
   when a class or interface here extends one imported from that module,
   "implements" when it implements one. A module that does both to one
@@ -678,7 +712,7 @@ The CLI embeds one JSON document in the page: when the repo was scanned and
 measured, the files that have changed since the tests ran and so are not scored (`stale`)
 and whether `umlv` knows them all (`staleKnown`: it does for reports its own test runs wrote),
 the scan facts with each function's scores and each module's
-grade filled in, each folder's pooled grade, and for a module with types a
+grade filled in, each module's files that could not be read as code (`unread`), each folder's pooled grade, and for a module with types a
 grade for each type and for its other functions together. Policy is resolved before embedding (libraries are marked,
 the editor becomes a link prefix), so the page knows nothing about policy.
 A proposal is embedded as what differs from the page as built: the folder
@@ -907,6 +941,7 @@ would only be incomplete.
 | `--port` without `--serve`, or not a port | Stop; usage |
 | The test run fails | Warn; use whatever report it wrote |
 | A source file has changed since the tests that wrote its coverage report ran | Warn, naming up to three such files and counting the rest; leave their functions unmeasured, and what has one of them ungraded |
+| A source file cannot be read as code: it has a mistake in it, or nests deeper than its parser goes | Warn, naming up to three such files with the line and what the scanner said, and counting the rest; leave their functions off the page, and what holds one of them ungraded |
 | What the files held when the tests ran cannot be kept | Warn; this run still leaves out what changed during it, and later runs take the report as it is |
 | The coverage tool is not installed | Warn; name the package; continue unlit |
 

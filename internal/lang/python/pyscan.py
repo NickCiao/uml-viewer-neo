@@ -387,13 +387,18 @@ def main():
     root = os.path.abspath(sys.argv[1])
     scan_dir = os.path.join(root, sys.argv[2]) if len(sys.argv) > 2 else root
 
-    parsed = {}
+    # A file that does not parse is a module all the same, with nothing in
+    # it: what imports it still finds it, and it is noted as unread, with
+    # what the parser says is wrong.
+    parsed, unread = {}, {}
     for path in python_files(scan_dir):
         try:
             with open(path, encoding="utf-8", errors="replace") as f:
                 tree = ast.parse(f.read(), filename=path)
-        except (SyntaxError, ValueError):
-            continue
+        except (SyntaxError, ValueError, RecursionError) as err:
+            tree = ast.Module(body=[], type_ignores=[])
+            unread[path] = {"line": getattr(err, "lineno", None) or 0,
+                            "why": getattr(err, "msg", None) or str(err)}
         name = dotted_name(path)
         if name and name not in parsed:
             parsed[name] = (path, tree)
@@ -454,6 +459,8 @@ def main():
             "imports": imports,
             "functions": functions(tree, rel),
         })
+        if path in unread:
+            modules[-1]["unread"] = [dict(unread[path], file=rel)]
 
     json.dump({"lang": "python", "prefix": prefix, "modules": modules,
                "notes": notes}, sys.stdout)

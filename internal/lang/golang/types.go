@@ -52,10 +52,11 @@ type asked struct {
 // pkg is a package's syntax: its types by name, and its functions that are
 // no type's methods.
 type pkg struct {
-	path  string
-	files []*file
-	types map[string]*goType
-	funcs []decl
+	path   string
+	files  []*file
+	unread []facts.Unread
+	types  map[string]*goType
+	funcs  []decl
 }
 
 // project is every package of a scan, by import path.

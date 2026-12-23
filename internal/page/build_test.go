@@ -118,6 +118,77 @@ func TestBuildCarriesScoresAndLeavesUnmeasuredModulesUnlit(t *testing.T) {
 	}
 }
 
+func TestBuildGradesNothingThatHasAFileThatCouldNotBeRead(t *testing.T) {
+	// A Go package of two files, of which extra.go does not parse: its functions are not in the scan
+	// at all. Till may have methods there, and so may any other type. A Python file that does not
+	// parse is a module with nothing in it, which a report would call green for having nothing to score.
+	fn := func(name string) facts.Function { return facts.Function{Name: name, File: "shop/till/till.go", CC: 1} }
+	half := []facts.Unread{{File: "shop/till/extra.go", Line: 9, Why: "expected '}', found 'EOF'"}}
+	scan := facts.Scan{Modules: []facts.Module{
+		{ID: "m/shop/till", Path: "shop/till", Name: "till", Dir: "shop/till", Unread: half,
+			Types:     []facts.Type{{Name: "Till", File: "shop/till/till.go"}, {Name: "Coin", File: "shop/till/till.go"}},
+			Functions: []facts.Function{fn("Till.Add"), fn("Coin.Value"), fn("Open")}},
+		{ID: "m/shop/cart", Path: "shop/cart", Name: "cart", Dir: "shop/cart",
+			Functions: []facts.Function{{Name: "Count", File: "shop/cart/cart.go", CC: 1}}},
+		{ID: "tools/old.py", Path: "tools/old", Name: "old", File: "tools/old.py", Unread: []facts.Unread{{File: "tools/old.py", Line: 1}}},
+		{ID: "tools/new.py", Path: "tools/new", Name: "new", File: "tools/new.py",
+			Functions: []facts.Function{{Name: "run", File: "tools/new.py", CC: 1}}},
+		{ID: "docs/build.py", Path: "docs/build", Name: "build", File: "docs/build.py",
+			Functions: []facts.Function{{Name: "build", File: "docs/build.py", CC: 1}}},
+	}}
+	one := facts.FunctionScore{Coverage: 1, CRAP: 1}
+	green := func(names ...string) facts.ModuleScore {
+		s := facts.ModuleScore{Grade: facts.Green, Functions: map[string]facts.FunctionScore{}}
+		for _, name := range names {
+			s.Functions[name], s.Stats = one, &facts.Stats{Mu: 1, Max: 1}
+		}
+		return s
+	}
+	scores := facts.Scores{
+		"m/shop/till": green("Till.Add", "Coin.Value", "Open"), "m/shop/cart": green("Count"),
+		"tools/old.py": green(), "tools/new.py": green("run"), "docs/build.py": green("build"),
+	}
+	p := Build(scan, scores, Options{StaleKnown: true})
+
+	// The three functions that were read are all green. A lamp lit by them alone would say the
+	// package is, and a red one could turn green for a file saved with a mistake in it.
+	till := find(p, "m/shop/till")
+	got := map[string]facts.Grade{"till": till.Grade, "(functions)": till.Funcs.Grade, "cart": find(p, "m/shop/cart").Grade,
+		"old": find(p, "tools/old.py").Grade, "new": find(p, "tools/new.py").Grade}
+	for _, pt := range till.Types {
+		got[pt.Name] = pt.Grade
+	}
+	want := map[string]facts.Grade{"till": facts.Unlit, "Till": facts.Unlit, "Coin": facts.Unlit, "(functions)": facts.Unlit,
+		"cart": facts.Green, "old": facts.Unlit, "new": facts.Green}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("grades = %v, want %v", got, want)
+	}
+	// no stats where there is no grade, and each function that was read as it was scored
+	if till.Stats != nil || till.Types[0].Stats != nil || till.Funcs.Stats != nil || till.Functions[0].CRAP == nil {
+		t.Fatalf("till = %+v", till)
+	}
+	// nor is a folder graded that has one of them anywhere under it; a folder with none is
+	if _, graded := p.Folders["shop"]; graded || len(p.Folders) != 1 || p.Folders["docs"].Grade != facts.Green {
+		t.Fatalf("folders = %+v", p.Folders)
+	}
+	// the page is told which file, where its scanner stopped and why; nothing has changed since the tests for that
+	data, _ := json.Marshal(p)
+	if !strings.Contains(string(data), `"unread":[{"file":"shop/till/extra.go","line":9,"why":"expected '}', found 'EOF'"}]`) ||
+		!strings.Contains(string(data), `"unread":[{"file":"tools/old.py","line":1}]`) || strings.Contains(string(data), `"stale"`) {
+		t.Fatalf("the page data does not name the unread files: %s", data)
+	}
+	if find(p, "m/shop/cart").Unread != nil || strings.Count(string(data), `"unread"`) != 2 {
+		t.Fatalf("a module that was read whole says it has a file unread: %s", data)
+	}
+
+	// A proposal's folders are graded the same way.
+	p = Build(scan, scores, Options{Proposals: []facts.Regrouping{{ID: "flat", Name: "Flat", Places: map[string]string{
+		"m/shop/cart": "sales/cart", "tools/new.py": "sales/new", "tools/old.py": "kept/old", "docs/build.py": "kept/build"}}}})
+	if folders := p.Proposals[0].Folders; len(folders) != 1 || folders["sales"].Grade != facts.Green {
+		t.Fatalf("proposal folders = %+v", folders)
+	}
+}
+
 func TestBuildGradesNothingThatHasAFunctionChangedSinceTheTests(t *testing.T) {
 	// A Go package of two files, of which extra.go has changed since the tests ran: its functions
 	// have no score. Till has a method in each file, Log its one in extra.go, Coin its one in till.go.

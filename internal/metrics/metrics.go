@@ -206,13 +206,21 @@ func scored(m facts.PageModule) []float64 {
 	return craps
 }
 
-// holding is the folders that hold a function of one of the files. A
+// ungraded is whether a module is not to be graded on the scores it has:
+// one of its functions is in a file that has changed since the tests ran,
+// or one of its files could not be read as code, and its functions are not
+// among the module's at all.
+func ungraded(m facts.PageModule, changed map[string]bool) bool {
+	return len(m.Unread) > 0 || slices.ContainsFunc(m.Functions, func(f facts.PageFunction) bool { return changed[f.File] })
+}
+
+// holding is the folders that hold a module that is not to be graded. A
 // module's own place is among them: it is a folder too when other modules
 // sit under it.
-func holding(modules []facts.PageModule, files map[string]bool) map[string]bool {
+func holding(modules []facts.PageModule, changed map[string]bool) map[string]bool {
 	out := map[string]bool{}
 	for _, m := range modules {
-		if !slices.ContainsFunc(m.Functions, func(f facts.PageFunction) bool { return files[f.File] }) {
+		if !ungraded(m, changed) {
 			continue
 		}
 		for depth := 1; depth <= len(m.Tree); depth++ {
@@ -228,7 +236,8 @@ func holding(modules []facts.PageModule, files map[string]bool) map[string]bool 
 // folder that holds a function of a file in changed, one that has changed
 // since the tests ran, has no grade, as a module that holds one has none:
 // the functions left would pass for all of them, and the lamp could turn
-// green for a file being saved.
+// green for a file being saved. Nor has a folder that holds a module with a
+// file that could not be read as code, for the same reason.
 func Folders(modules []facts.PageModule, changed map[string]bool) facts.Folders {
 	pools, folders := map[string][]float64{}, map[string]bool{}
 	for _, m := range modules {

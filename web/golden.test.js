@@ -53,6 +53,10 @@ function everything() {
   // the folder it is in has a grade
   const part = { ...shop, stale: ['src/cart/more.ts'], folders: {}, modules: shop.modules.map((m) => (m.id === 'src/cart/basket.ts'
     ? { ...m, grade: 'unlit', stats: undefined, functions: [...m.functions, { name: 'more', file: 'src/cart/more.ts', line: 2, exported: true, cc: 2 }] } : m)) };
+  // and with a file of the basket's that could not be read as code: its functions are not on the page, and neither
+  // the basket nor the folder it is in has a grade
+  const broken = { ...shop, folders: {}, modules: shop.modules.map((m) => (m.id === 'src/cart/basket.ts'
+    ? { ...m, grade: 'unlit', stats: undefined, unread: [{ file: 'src/cart/more.ts', line: 7, why: "'}' expected." }] } : m)) };
   return [
     ...drawings('shop', shop, viewAt(shop, [])),
     ...drawings('shop, cart/', shop, viewAt(shop, ['cart'])),
@@ -62,6 +66,8 @@ function everything() {
     ...drawings('shop, checkout changed', late, viewAt(late, [])).filter(([name]) => /header$|card of checkout$/.test(name)),
     ...drawings('shop, part of basket changed', part, viewAt(part, ['cart'])).filter(([name]) => /header$|card of cart\/basket$/.test(name)),
     ...drawings('shop, part of basket changed, from the top', part, viewAt(part, [])).filter(([name]) => /card of cart$/.test(name)),
+    ...drawings('shop, a file of basket unread', broken, viewAt(broken, ['cart'])).filter(([name]) => /header$|card of cart\/basket$/.test(name)),
+    ...drawings('shop, a file of basket unread, from the top', broken, viewAt(broken, [])).filter(([name]) => /card of cart$/.test(name)),
     ...drawings('zoo', zoo, viewAt(zoo, [])),
     ...drawings('zoo, sql/', zoo, viewAt(zoo, ['sql'])),
     ...drawings('zoo, types of ports', zoo, typesAt(zoo, ['ports'])),

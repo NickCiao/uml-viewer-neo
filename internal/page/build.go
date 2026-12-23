@@ -16,7 +16,9 @@ import (
 // outermost of Levels. Bands describes each grade's cut-off in words for
 // the card. Stale is the files with functions that are not scored because
 // they have changed since the tests ran: nothing that has one is graded.
-// StaleKnown is whether those are all of them.
+// StaleKnown is whether those are all of them. Nor is anything graded that
+// has a file its scanner could not read as code, which each module of the
+// scan says for itself.
 type Options struct {
 	Repo, ScannedAt, CoverageAt, EditorPrefix string
 	Stale, Libraries                          []string
@@ -48,10 +50,10 @@ func Build(scan facts.Scan, scores facts.Scores, o Options) facts.Page {
 		Modules: []facts.PageModule{}, Libraries: []facts.Library{},
 	}
 	for _, m := range scan.Modules {
-		score, measured := scores[m.ID]
+		score, measured := gradable(m, scores)
 		pm := facts.PageModule{
 			ID: m.ID, Lang: m.Lang, Tree: tree(m), Name: m.Name, Source: m.Source(), Grade: facts.Unlit, Level: o.Ranks[m.ID],
-			Functions: functions(m, score), Uses: uses(m, ids, o.Libraries, used),
+			Functions: functions(m, score), Uses: uses(m, ids, o.Libraries, used), Unread: m.Unread,
 		}
 		pm.Breaks, pm.Kinds = breaks(pm, o.Ranks), kinds(m, ids)
 		if measured && !changedIn(pm.Functions, changed) {
@@ -71,6 +73,16 @@ func Build(scan facts.Scan, scores facts.Scores, o Options) facts.Page {
 		}
 	}
 	return p
+}
+
+// gradable is a module's score, and whether the module may be graded on it:
+// it was measured, and every file of it was read as code. With a file
+// unread, the module has functions that are not in the scan, and any of
+// its types may have methods among them: none of it is graded, though the
+// functions that were read keep the scores they have.
+func gradable(m facts.Module, scores facts.Scores) (facts.ModuleScore, bool) {
+	score, measured := scores[m.ID]
+	return score, measured && len(m.Unread) == 0
 }
 
 // functions is a module's functions as the page shows them, each with its

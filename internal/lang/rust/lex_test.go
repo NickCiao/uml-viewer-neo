@@ -36,14 +36,15 @@ func TestLexTellsWordsLiteralsLabelsAndMarksApart(t *testing.T) {
 		"größe = 1":                        "w:größe p:= l:1",
 		"":                                 "",
 	} {
-		if got := spell(lex(src)); got != want {
+		toks, _ := lex(src)
+		if got := spell(toks); got != want {
 			t.Errorf("lex(%q)\n got %s\nwant %s", src, got, want)
 		}
 	}
 }
 
 func TestLexCountsLinesAndColumnsThroughStringsAndComments(t *testing.T) {
-	toks := lex("a \"two\nlines\" b\n/* one\ntwo */ c\n  d")
+	toks, _ := lex("a \"two\nlines\" b\n/* one\ntwo */ c\n  d")
 	at := map[string][2]int{}
 	for _, tok := range toks {
 		at[tok.text] = [2]int{tok.line, tok.col}
@@ -57,7 +58,7 @@ func TestLexCountsLinesAndColumnsThroughStringsAndComments(t *testing.T) {
 }
 
 func TestLexPairsBracketsAndLeavesStrayOnesAlone(t *testing.T) {
-	toks := lex("( [ { } ] ) } ( ] {")
+	toks, _ := lex("( [ { } ] ) } ( ] {")
 	var to []int
 	for _, tok := range toks {
 		to = append(to, tok.to)
@@ -70,11 +71,35 @@ func TestLexPairsBracketsAndLeavesStrayOnesAlone(t *testing.T) {
 		}
 	}
 	// a closer reaches past openers that were never closed to its own
-	if toks := lex("{ ( }"); toks[0].to != 2 || toks[1].to != -1 {
+	if toks, _ := lex("{ ( }"); toks[0].to != 2 || toks[1].to != -1 {
 		t.Fatalf("got %d and %d", toks[0].to, toks[1].to)
 	}
 	// and the openers it passed are no longer waiting for theirs
-	if toks := lex("{ ( [ } ) ] { ( ) }"); toks[1].to != -1 || toks[2].to != -1 || toks[4].to != -1 || toks[5].to != -1 || toks[6].to != 9 || toks[7].to != 8 {
+	if toks, _ := lex("{ ( [ } ) ] { ( ) }"); toks[1].to != -1 || toks[2].to != -1 || toks[4].to != -1 || toks[5].to != -1 || toks[6].to != 9 || toks[7].to != 8 {
 		t.Fatalf("tokens = %+v", toks)
+	}
+}
+
+func TestLexSaysWhatShowsATextIsNotRustAsItStands(t *testing.T) {
+	for src, want := range map[string]fault{
+		// brackets in strings, characters, comments and lifetimes are not brackets
+		"fn a() { let s = \"}\"; let c = '{'; let b = b'('; /* ] */ } // )": {},
+		"fn a<'a>(x: &'a [u8]) -> Vec<(u8, [u8; 2])> { m!{ [(1)] } }":       {},
+		"r#\"a \" { b\"# 'x' '\\'' \"\\\"\"":                                {},
+		"":                                                                  {},
+		"fn a() {\n  if x {\n}\nfn b() {}\n":                                {1, "'{' is never closed"},
+		"fn a() {}\n}\nfn b() {}":                                           {2, "'}' closes nothing"},
+		"fn a(\n  x: [u8; 2)\n{}":                                           {2, "'[' is never closed"},
+		"fn a() {}\nfn broken( {\n":                                         {2, "'(' is never closed"},
+		"fn a() {}\n\nconst S: &str = \"abc;\nfn b() {}\n":                  {3, "a string is never closed"},
+		"fn a() {}\nconst S: &str = r#\"abc\";\nfn b() {}\n":                {2, "a string is never closed"},
+		"fn a() {}\n/* one /* two */\nfn b() {}\n":                          {2, "a comment is never closed"},
+		// the first thing wrong is the one told: what a string that never ends swallows is not counted against it
+		"fn a() {\n  let s = \"abc;\n}\n": {2, "a string is never closed"},
+		"fn a() { ) }\nfn b() {":          {1, "')' closes nothing"},
+	} {
+		if _, got := lex(src); got != want {
+			t.Errorf("lex(%q) says %+v, want %+v", src, got, want)
+		}
 	}
 }

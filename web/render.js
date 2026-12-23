@@ -243,7 +243,18 @@ function staleCount(page) {
   return files.size ? ` · <span class="stale">${plural(files.size, 'file')} changed since</span>` : '';
 }
 
-const times = (page) => `<span class="label">scanned</span> ${stamp(page.scannedAt)} · <span class="label">coverage</span> ` +
+// A file that could not be read as code, having a mistake in it, has none
+// of its functions on the page, and its module no grade. The header counts
+// those files beside the time of the scan that could not read them, and
+// names them to whoever points at the count: the ones of the modules on
+// this page.
+const unreadIn = (modules) => modules.flatMap((m) => m.unread || []);
+function unreadCount(page) {
+  const files = unreadIn(page.modules);
+  return files.length ? ` · <span class="stale" title="${esc(files.map((u) => u.file).join(', '))}">${plural(files.length, 'file')} not read</span>` : '';
+}
+
+const times = (page) => `<span class="label">scanned</span> ${stamp(page.scannedAt)}${unreadCount(page)} · <span class="label">coverage</span> ` +
   (page.coverageAt ? stamp(page.coverageAt) : 'none yet') + staleCount(page);
 
 // notices is what the page has to say above the diagram: one, several or none.
@@ -279,7 +290,7 @@ const typesButton = (b) => (b.types ? `<p>${plural(b.types, 'type')}</p><button 
 function boxCard(page, view, b) {
   const m = moduleOf(page, b);
   return cardTitle(b) +
-    (b.kind === 'type' ? typeSection(page, view.name, b.part) : '') +
+    (b.kind === 'type' ? typeSection(page, view.name, b.part, view.module.unread) : '') +
     (m ? moduleSection(page, m, b.kind === 'both' ? 'This module' : 'Grade') : '') +
     typesButton(b) +
     (holds(b) ? folderSection(page, b) : '') +
@@ -290,11 +301,13 @@ const link = (page, path, line) => esc(page.editorPrefix + encodeURI(path) + (li
 
 // A type's card, or the card of a module's other functions: what it is,
 // where it is declared, and its methods graded as a module's functions are.
-function typeSection(page, name, part) {
+// unread is the files of its module that could not be read as code: any of
+// them may hold methods of the type, so it has no grade either.
+function typeSection(page, name, part, unread) {
   const what = part.funcs ? `The functions of ${esc(name)} that are no type's methods`
     : `${part.interface ? 'Interface' : 'Type'} in ${esc(name)}`;
   const where = part.funcs ? '' : `<a class="path" href="${link(page, part.file, part.line)}">${esc(part.file)}:${part.line}</a>`;
-  return where + `<p class="stats">${what}</p>` + gradeSection(page, part, 'Grade');
+  return where + `<p class="stats">${what}</p>` + gradeSection(page, part, 'Grade', unread);
 }
 
 const statsLine = (s) => `<p class="stats">CRAP mean ${fmt(s.mu)} · spread ${fmt(s.sigma)} · worst ${fmt(s.max)}</p>`;
@@ -310,14 +323,37 @@ function moduleSection(page, m, title) {
 
 // The grade of a module, or of a type or the other functions inside one,
 // with the functions it was read from, worst first. One with a function
-// that has changed since the tests ran has no grade: the rest of its
-// functions are listed with their scores all the same.
-function gradeSection(page, m, title) {
-  const stale = staleLine(page, m.functions);
-  if (m.grade === 'unlit') return `<p>${title}: not measured</p>` + stale + (stale ? functionTable(page, m.functions) : '');
+// that has changed since the tests ran has no grade, and nor has one with
+// a file that could not be read as code: the rest of its functions are
+// listed with their scores all the same.
+function gradeSection(page, m, title, unread = m.unread) {
+  const why = unreadLine(page, unread) + staleLine(page, m.functions);
+  if (m.grade === 'unlit') return `<p>${title}: not measured</p>` + why + (why && m.functions.length ? functionTable(page, m.functions) : '');
   if (!m.stats) return `<p>${title}: ${m.grade} (no functions to score)</p>`;
   return `<p>${title}: ${m.grade} (μ + σ = ${fmt(m.stats.mu + m.stats.sigma)}; ${m.grade} is ${bandOf(page, m.grade)})</p>` +
     statsLine(m.stats) + functionTable(page, m.functions);
+}
+
+// The most unread files a card names: a folder can hold any number.
+const UNREAD_NAMED = 3;
+
+// Why a file could not be read: the line its scanner stopped on, when it
+// gives one, and what it says is wrong there.
+function because(u) {
+  const said = [u.line ? `line ${u.line}` : '', u.why || ''].filter(Boolean).join(': ');
+  return said ? ` (${said})` : '';
+}
+
+// What a card says of the files that could not be read as code, each a
+// link to where its scanner stopped. Their functions are not in the list
+// below, which is why there is no grade.
+function unreadLine(page, unread) {
+  if (!unread || unread.length === 0) return '';
+  const named = unread.slice(0, UNREAD_NAMED).map((u) => `<a href="${link(page, u.file, u.line)}">${esc(u.file)}</a>${esc(because(u))}`);
+  const more = unread.length - named.length;
+  const files = named.join(', ') + (more > 0 ? ` and ${more} more` : '');
+  const their = unread.length === 1 ? 'Its' : 'Their';
+  return `<p class="stale">${files} could not be read as code. ${their} functions are not listed, so there is no grade.</p>`;
 }
 
 // What a card says of the functions in files that have changed since the
@@ -354,13 +390,15 @@ const visibility = (f) => f.exported
   ? '<span class="vis" title="exported">+</span>'
   : '<span class="vis" title="not exported">−</span>';
 
-// The functions of the modules in a folder, its own module's among them.
-const inside = (page, key) => page.modules.filter((m) => `${m.tree.join('/')}/`.startsWith(`${key}/`)).flatMap((m) => m.functions);
+// The modules in a folder, its own module among them, and their functions.
+const modulesIn = (page, key) => page.modules.filter((m) => `${m.tree.join('/')}/`.startsWith(`${key}/`));
+const inside = (page, key) => modulesIn(page, key).flatMap((m) => m.functions);
 
 // A folder that holds a function changed since the tests ran has no grade,
-// as a module that holds one has none.
+// as a module that holds one has none; nor has a folder that holds a file
+// that could not be read as code.
 function folderGrade(page, b) {
-  if (!b.pool) return '<p>Grade: not measured</p>' + staleLine(page, inside(page, b.key));
+  if (!b.pool) return '<p>Grade: not measured</p>' + unreadLine(page, unreadIn(modulesIn(page, b.key))) + staleLine(page, inside(page, b.key));
   const s = b.pool.stats;
   return `<p>Grade: ${b.grade} (μ + σ = ${fmt(s.mu + s.sigma)} over all ${b.pool.functions} measured functions inside; ` +
     `${b.grade} is ${bandOf(page, b.grade)})</p>` + statsLine(s);
