@@ -280,16 +280,30 @@ func treePlace(file string, pk *pkg) string {
 	return path.Join(pk.dir, in)
 }
 
-// inAnother is whether a place of pk's is in the folder of another
-// package, which can only be one inside pk's own folder: the root package's
-// src/util.rs comes to util, where a package in util has its own.
+// inAnother is whether a place of pk's is in a folder of pk's own that
+// another package is in: the root package's src/util.rs comes to util,
+// where a package in util, or deeper in it, has its own.
 func inAnother(at string, pk *pkg, folders map[string]bool) bool {
-	for ; at != pk.dir && at != "."; at = path.Dir(at) {
-		if folders[at] {
+	for dir := range folders {
+		if top, ok := topIn(dir, pk.dir); ok && (at == top || strings.HasPrefix(at, top+"/")) {
 			return true
 		}
 	}
 	return false
+}
+
+// topIn is the folder right in the folder in that dir is, or is in, and
+// whether dir is below in at all.
+func topIn(dir, in string) (string, bool) {
+	below := dir
+	if in != "" {
+		var ok bool
+		if below, ok = strings.CutPrefix(dir, in+"/"); !ok {
+			return "", false
+		}
+	}
+	first, _, _ := strings.Cut(below, "/")
+	return path.Join(in, first), first != ""
 }
 
 // wholePlace is where a file's module sits when the folder its crate

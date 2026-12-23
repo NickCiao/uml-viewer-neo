@@ -691,11 +691,11 @@ deeper than it must. It does not expand macros and does not check types.
   dropped from the tree. Two files can then have one place, like
   `src/shop.rs` or `src/shop/mod.rs` in the package `shop`: the scanner
   says so of both, and the merge settles it as for any language (see
-  [Languages](#languages)). A file that would come to the folder of
-  another package keeps that level instead: with a package in `util/`,
-  the top package's `src/util.rs` is at `src/util`, and what is in its
-  `src/util/` below that. A `mod name { }` inside a file is part of that
-  file.
+  [Languages](#languages)). A file that would come to a folder another
+  package is in keeps that level instead: with a package in `util/`, or
+  deeper in it, the top package's `src/util.rs` is at `src/util`, and
+  what is in its `src/util/` below that. A `mod name { }` inside a file
+  is part of that file.
 - An import is a path that leads to another file: in a `use`, or written
   out in code (`crate::db::open()`, `#[derive(serde::Serialize)]`). A path
   is followed from `crate`, `self`, `super`, a child module, a name a `use`

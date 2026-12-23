@@ -372,20 +372,29 @@ func TestScanKeepsAFileOutOfTheFolderOfAnotherPackage(t *testing.T) {
 	// The top package's files lose their "src", which would bring src/util.rs to "util" and what is
 	// in src/base to "base": the folders two other packages of the workspace are in, and theirs.
 	root := write(t, map[string]string{
-		"Cargo.toml":        manifest("app") + "\n[workspace]\nmembers = [\"util\", \"base\", \"checks\"]\n",
-		"src/lib.rs":        "pub mod util;\npub mod base;\npub mod utility;\npub mod checks;\n",
-		"src/checks.rs":     "pub fn f() {}\n",
-		"src/util.rs":       "pub fn a() {}\n",
-		"src/base/mod.rs":   "pub mod deep;\n",
-		"src/base/deep.rs":  "pub fn b() {}\n",
-		"src/utility.rs":    "pub fn c() {}\n",
-		"util/Cargo.toml":   manifest("util"),
-		"util/src/lib.rs":   "pub mod text;\n",
-		"util/src/text.rs":  "pub fn d() {}\n",
-		"base/Cargo.toml":   manifest("base"),
-		"base/src/lib.rs":   "pub fn e() {}\n",
-		"checks/Cargo.toml": manifest("checks"),
-		"checks/src/lib.rs": "#![cfg(test)]\nfn check() {}\n",
+		"Cargo.toml":       manifest("app") + "\n[workspace]\nmembers = [\"util\", \"util/deep\", \"base\", \"checks\", \"tools/make\"]\n",
+		"src/lib.rs":       "pub mod util;\npub mod base;\npub mod utility;\npub mod checks;\npub mod tools;\n",
+		"src/util.rs":      "pub fn a() {}\n",
+		"src/base/mod.rs":  "pub mod deep;\n",
+		"src/base/deep.rs": "pub fn b() {}\n",
+		"src/utility.rs":   "pub fn c() {}\n",
+		"src/checks.rs":    "pub fn f() {}\n",
+		"src/tools.rs":     "pub mod fmt;\n",
+		"src/tools/fmt.rs": "pub fn g() {}\n",
+		"util/Cargo.toml":  manifest("util"),
+		"util/src/lib.rs":  "pub mod text;\npub mod deep;\npub mod base;\n",
+		"util/src/base.rs": "pub fn k() {}\n",
+		"util/src/text.rs": "pub fn d() {}\n",
+		"util/src/deep.rs": "pub fn h() {}\n",
+		"base/Cargo.toml":  manifest("base"),
+		"base/src/lib.rs":  "pub fn e() {}\n",
+
+		"util/deep/Cargo.toml":  manifest("deep"),
+		"util/deep/src/lib.rs":  "pub fn i() {}\n",
+		"checks/Cargo.toml":     manifest("checks"),
+		"checks/src/lib.rs":     "#![cfg(test)]\nfn check() {}\n",
+		"tools/make/Cargo.toml": manifest("make"),
+		"tools/make/src/lib.rs": "pub fn j() {}\n",
 	})
 	_, s := scanDir(t, root)
 	want := map[string]string{
@@ -394,8 +403,12 @@ func TestScanKeepsAFileOutOfTheFolderOfAnotherPackage(t *testing.T) {
 		"src/base/mod.rs": "src/base (base)", "src/base/deep.rs": "src/base/deep (deep)",
 		// and each of the other packages has its folder to itself
 		"util/src/lib.rs": "util (util)", "util/src/text.rs": "util/text (text)", "base/src/lib.rs": "base (base)",
+		// a package in another's folder has its own there as well, and one beside it has none there
+		"util/src/deep.rs": "util/src/deep (deep)", "util/deep/src/lib.rs": "util/deep (deep)", "util/src/base.rs": "util/base (base)",
 		// the folder is the other package's though all in it is tests, and none of it a module
 		"src/checks.rs": "src/checks (checks)",
+		// and a folder is kept out of whole when the other package is deeper in it, not split in two
+		"src/tools.rs": "src/tools (tools)", "src/tools/fmt.rs": "src/tools/fmt (fmt)", "tools/make/src/lib.rs": "tools/make (make)",
 	}
 	if got := places(s); !reflect.DeepEqual(got, want) {
 		t.Fatalf("places = %v", got)
