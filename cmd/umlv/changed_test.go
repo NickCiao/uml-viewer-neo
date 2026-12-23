@@ -231,12 +231,13 @@ func TestPlacedSaysWhatCouldNotBePutInPlaceAndKeepsWhatIsKnownOfTheReportThere(t
 	}
 	// a run that wrote no report has nothing to keep, and what is kept stays as it was
 	said.Reset()
+	keptBefore, _ := os.ReadFile(memoryFile(dir, src))
 	none := wrote{"", func() (error, error) { return nil, os.Remove(place) }}
 	if !placed(dir, place, part{src: src, before: held{"a.go": "3"}}, none, &said) || said.Len() != 0 {
 		t.Fatalf("with no report: said %q", said.String())
 	}
-	if got := ran(dir, src, sum([]byte("the new report\n")), nil); !reflect.DeepEqual(got, now) {
-		t.Fatalf("kept after a run with no report: %v, want %v", got, now)
+	if keptAfter, _ := os.ReadFile(memoryFile(dir, src)); string(keptAfter) != string(keptBefore) || len(keptAfter) == 0 {
+		t.Fatalf("kept after a run with no report: %s, was %s", keptAfter, keptBefore)
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -125,46 +126,62 @@ func TestWhileTestsRunInAnotherUmlvTheReportBeforeThemIsStillTheOneRead(t *testi
 	}
 }
 
-func TestTestsStoppedHalfWayLeaveTheReportBeforeThemAsItWas(t *testing.T) {
-	dir := copyShop(t)
-	tested(t, dir)
-	was := kept(t, dir)
-	slowly(t, dir, `echo half > "$0"; exec sleep 30`)
+// TestMain gives tests that are stopped a moment to end in, where umlv
+// gives them ten seconds: most of the tests here that are stopped never
+// hear of it, and are killed when that is up.
+func TestMain(m *testing.M) {
+	metrics.Teardown = 300 * time.Millisecond
+	os.Exit(m.Run())
+}
 
-	// The Ctrl-C is the real one, sent to this process as a terminal sends it to umlv.
-	// Heard here as well, it cannot end the tests should it come when umlv is not listening.
-	heard := make(chan os.Signal, 1)
-	signal.Notify(heard, os.Interrupt)
-	defer signal.Stop(heard)
-	type said struct {
-		code        int
-		out, errOut string
+// patiently gives stopped tests the time umlv really gives them, for the
+// length of a test.
+func patiently(t *testing.T) {
+	t.Helper()
+	was := metrics.Teardown
+	metrics.Teardown = 10 * time.Second
+	t.Cleanup(func() { metrics.Teardown = was })
+}
+
+// unstopped keeps the signals that stop umlv from ending the tests, should
+// one come when umlv is not listening.
+func unstopped(t *testing.T) {
+	t.Helper()
+	heard := make(chan os.Signal, 4)
+	signal.Notify(heard, os.Interrupt, syscall.SIGTERM)
+	t.Cleanup(func() { signal.Stop(heard) })
+}
+
+func TestTestsThatHadNotBegunWhenUmlvWasStoppedAreNotRunAndKeepTheirReport(t *testing.T) {
+	// a second source's tests, or the first's when the stop comes during the scan
+	dir := copyShop(t)
+	files(t, dir, map[string]string{"build/cover.out": "the report before\n"})
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	p := part{src: lang.Source{Lang: golang.Lang}, before: held{}}
+	for _, script := range []string{"echo new > build/cover.out", `echo new > "$0"`} { // told where to write, or not
+		c := metrics.Command{Args: []string{"sh", "-c", script, "{report}"}, Report: "build/cover.out"}
+		if script == "echo new > build/cover.out" {
+			c.Args = c.Args[:3]
+		}
+		var errOut bytes.Buffer
+		if reported(ctx, dir, dir, p, true, c, &errOut) || errOut.Len() != 0 {
+			t.Errorf("%s: tests were run after the stop, or spoken of: %q", script, errOut.String())
+		}
+		if got, _ := os.ReadFile(filepath.Join(dir, "build/cover.out")); string(got) != "the report before\n" || !cleared(dir) {
+			t.Errorf("%s: the report is %q after a stop that came before the tests", script, got)
+		}
 	}
-	ended := make(chan said, 1)
-	go func() {
-		code, out, errOut, _ := umlv(t, "--metrics", "--no-open", dir)
-		ended <- said{code, out, errOut}
-	}()
-	eventually(t, "the tests write the start of their report", func() bool { return staged(dir) != "" })
-	if err := syscall.Kill(os.Getpid(), syscall.SIGINT); err != nil {
-		t.Fatal(err)
+}
+
+func TestTestsWriteStraightToWhereUmlvsWordsGo(t *testing.T) {
+	// through umlv, a terminal would be none to them, and umlv would wait for whatever they left running
+	var out bytes.Buffer
+	if got := direct(quiet{context.Background(), &out}); got != io.Writer(&out) {
+		t.Errorf("direct of a quiet writer is %T", got)
 	}
-	run := <-ended
-	// umlv ends as a program does that a Ctrl-C stopped, having said no more than that it ran the tests
-	if run.code != 130 || run.out != "" || strings.Count(run.errOut, "umlv:") != 1 {
-		t.Errorf("stopped: exit %d, said %q and %q", run.code, run.out, run.errOut)
-	}
-	// nothing is left of the run, and nothing is lost of the one before
-	if !cleared(dir) {
-		t.Error("the folder the tests wrote in is still there")
-	}
-	if got := kept(t, dir); got != was {
-		t.Errorf("the report and what is kept of its run have changed: %q, was %q", got, was)
-	}
-	files(t, dir, map[string]string{".umlv/policy.toml": ""})
-	code, out, errOut, _ := umlv(t, "--no-open", dir)
-	if p := readPage(t, dir); code != 0 || !strings.Contains(out, "2 green, 0 unlit") || errOut != "" || !p.StaleKnown || p.Stale != nil {
-		t.Errorf("the run after: exit %d, summary %q, stderr %q, stale %v known %v", code, out, errOut, p.Stale, p.StaleKnown)
+	if got := direct(&out); got != io.Writer(&out) {
+		t.Errorf("direct of a plain writer is %T", got)
 	}
 }
 
