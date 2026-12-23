@@ -493,9 +493,9 @@ func standing(m *facts.Module) int {
 	return asFile
 }
 
-// standsForPackage is whether a module is a Rust package's own, in a
-// folder that is not the repo's: its lib.rs, with the package's folder for
-// its place. Any other lib.rs has a place that ends in "lib".
+// standsForPackage is whether a module is the one a Rust scan has on a
+// package's folder, where that is not the repo's: a lib.rs in the folder
+// its place is. A lib.rs deeper in a crate has a place that ends in "lib".
 func standsForPackage(m *facts.Module) bool {
 	return path.Base(m.File) == "lib.rs" && strings.HasPrefix(m.File, m.Path+"/")
 }
