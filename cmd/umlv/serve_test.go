@@ -535,26 +535,55 @@ func TestAScanWritesNothingOnceItIsStopped(t *testing.T) {
 func TestAScanThatFailsAsTheStopComesIsTakenForStopped(t *testing.T) {
 	failed := errors.New("go list failed: signal: interrupt")
 	ctx, cancel := context.WithCancel(context.Background())
-	_, err := until(ctx, func() (result, error) {
+	_, err := until(ctx, 0, func() (result, error) {
 		time.AfterFunc(10*time.Millisecond, cancel) // umlv hears of the Ctrl-C a moment after its tool died of it
 		return result{}, failed
 	})
 	if !errors.Is(err, errStopped) {
 		t.Errorf("a scan that failed 10 ms before the stop: %v, want it taken for stopped", err)
 	}
-	if _, err := until(context.Background(), func() (result, error) { return result{}, failed }); err != failed {
+	if _, err := until(context.Background(), 0, func() (result, error) { return result{}, failed }); err != failed {
 		t.Errorf("a scan that failed with no stop coming: %v, want its own error", err)
 	}
-	if r, err := until(context.Background(), func() (result, error) { return result{out: "page"}, nil }); err != nil || r.out != "page" {
+	if r, err := until(context.Background(), 0, func() (result, error) { return result{out: "page"}, nil }); err != nil || r.out != "page" {
 		t.Errorf("a scan that worked: %v and %v, want what it made", r.out, err)
 	}
 	// A scan that ends well just as the stop comes is stopped too, whichever is heard of first.
 	for i := 0; i < 50; i++ {
 		ctx, cancel := context.WithCancel(context.Background())
-		_, err := until(ctx, func() (result, error) { cancel(); return result{out: "page"}, nil })
+		_, err := until(ctx, 0, func() (result, error) { cancel(); return result{out: "page"}, nil })
 		if !errors.Is(err, errStopped) {
 			t.Fatalf("a scan that ended as the stop came: %v, want it taken for stopped", err)
 		}
+	}
+}
+
+func TestAStoppedScanIsWaitedForWhileItClearsUpAndNoLonger(t *testing.T) {
+	// tests that were stopped have a folder to clear away, which is done when the scan ends
+	ctx, cancel := context.WithCancel(context.Background())
+	cleared := false
+	_, err := until(ctx, time.Minute, func() (result, error) {
+		cancel()
+		time.Sleep(50 * time.Millisecond)
+		cleared = true
+		return result{}, errors.New("signal: killed")
+	})
+	if !errors.Is(err, errStopped) || !cleared {
+		t.Errorf("a scan that cleared up in 50 ms: %v, cleared %v", err, cleared)
+	}
+	// one that never ends is not waited for beyond that
+	ctx, cancel = context.WithCancel(context.Background())
+	hung := make(chan struct{})
+	defer close(hung)
+	began := time.Now()
+	_, err = until(ctx, 20*time.Millisecond, func() (result, error) { cancel(); <-hung; return result{}, nil })
+	if !errors.Is(err, errStopped) || time.Since(began) > 10*time.Second {
+		t.Errorf("a scan that hung: %v after %v", err, time.Since(began))
+	}
+	// only a scan that runs the tests has anything to clear
+	o := options{metrics: true}
+	if o.clearing() == 0 || (options{}).clearing() != 0 || (options{metrics: true, later: true}).clearing() != 0 {
+		t.Errorf("clearing: %v with tests, %v without, %v for a later scan", o.clearing(), (options{}).clearing(), (options{metrics: true, later: true}).clearing())
 	}
 }
 
@@ -589,7 +618,8 @@ func TestTestsThatDieOfTheStopAreNotSpokenOf(t *testing.T) {
 	}{
 		{"died of a signal as umlv was stopped", stopped, died, false, ""},
 		{"died of a signal with no stop coming", context.Background(), died, true, "umlv: tests exited with code -1; using whatever report they wrote\n"},
-		{"failed as umlv was stopped", stopped, failed, true, "umlv: tests exited with code 3; using whatever report they wrote\n"},
+		{"failed as umlv was stopped", stopped, failed, false, ""}, // as tests do that catch the Ctrl-C and exit
+		{"failed with no stop coming", context.Background(), failed, true, "umlv: tests exited with code 3; using whatever report they wrote\n"},
 		{"passed", stopped, nil, true, ""},
 		{"could not be started", context.Background(), errors.New("no such tool"), false, "umlv: no such tool\n"},
 	} {
@@ -604,7 +634,8 @@ func TestTestsThatDieOfTheStopAreNotSpokenOf(t *testing.T) {
 	time.AfterFunc(10*time.Millisecond, cancel)
 	var said bytes.Buffer
 	dies := metrics.Command{Args: []string{"sh", "-c", "kill -INT $$"}, Report: "r.out"}
-	if runTests(ctx, t.TempDir(), lang.Source{Lang: golang.Lang}, true, dies, &said) || strings.Contains(said.String(), "tests exited") {
+	dir := t.TempDir()
+	if _, ran := runTests(ctx, dir, dir, lang.Source{Lang: golang.Lang}, true, dies, &said); ran || strings.Contains(said.String(), "tests exited") {
 		t.Errorf("tests that died of a signal 10 ms before umlv was stopped: said %q; want only that they were run", said.String())
 	}
 }

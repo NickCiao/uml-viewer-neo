@@ -129,9 +129,9 @@ func Write(root string, p Policy) error {
 		"# Editor for source links: \"vscode\" or \"cursor\".\n" +
 		"editor = " + strconv.Quote(p.Editor) + "\n\n" +
 		"# To replace the language's coverage command, uncomment and edit.\n" +
-		"# {report} in the command becomes the path to write the report to: beside\n" +
-		"# report, where umlv moves it when the tests end, so that a page being\n" +
-		"# served never reads half a report.\n" +
+		"# {report} in the command becomes the path to write the report to: in a\n" +
+		"# folder of umlv's own, from which umlv moves it to report when the tests\n" +
+		"# end, so that a page being served never reads half a report.\n" +
 		"# [coverage]\n# command = [\"make\", \"cover\", \"OUT={report}\"]\n# report = \"build/cover.out\"\n\n" +
 		"# What to scan. Left alone, umlv scans every language whose marker file\n" +
 		"# (go.mod, package.json, pyproject.toml ...) it finds at the top of the\n" +
@@ -183,13 +183,14 @@ func Load(root string) (p Policy, ok bool, err error) {
 }
 
 // umlv removes the old report before a test run, so a report path that left
-// the folder could delete someone's file.
-var errReport = errors.New("a coverage report must be a path inside the folder its tests run in")
+// the folder could delete someone's file. Nor is the folder itself a report.
+var errReport = errors.New("a coverage report must be a file inside the folder its tests run in")
 
-// local is whether a report path stays inside the folder it is relative to.
+// local is whether a report path is of a file inside the folder it is
+// relative to.
 func local(report string) bool {
 	clean := filepath.ToSlash(filepath.Clean(report))
-	return report == "" || (!filepath.IsAbs(report) && clean != ".." && !strings.HasPrefix(clean, "../"))
+	return report == "" || (!filepath.IsAbs(report) && clean != "." && clean != ".." && !strings.HasPrefix(clean, "../"))
 }
 
 // tidy writes the root as a clean path with forward slashes, "" for the repo

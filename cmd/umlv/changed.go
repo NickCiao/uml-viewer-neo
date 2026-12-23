@@ -58,8 +58,9 @@ func before(root string, scan facts.Scan, tests bool) held {
 // not that run's: the memory says nothing of it, and it is taken as it is.
 // The report's time would not tell the two apart as well: a copy of the
 // repo, or a touch, gives the same report another. Was is the same of the
-// run before: its report is in place until this run's is moved there, and
-// whoever reads the two in that moment is to find it known.
+// run whose report this run's took the place of: that report is in place
+// until this run's is moved there, and whoever reads the two in that
+// moment is to find it known.
 type memory struct {
 	Report string  `json:"report"`
 	Files  held    `json:"files"`
@@ -95,12 +96,13 @@ func recall(root string, src lang.Source) (memory, bool) {
 
 // remember keeps what the source's files held when the test run that
 // wrote the report began, for the runs after this one; report is the hash
-// of the report's bytes. What was kept of the run before is kept with it.
-func remember(root string, src lang.Source, report string, before held, stderr io.Writer) {
+// of the report's bytes. inPlace is that of the report in its place now,
+// which this run's is about to take: what was kept of that one is kept
+// with it, whichever run wrote it, and nothing of any other.
+func remember(root string, src lang.Source, report string, before held, inPlace string, stderr io.Writer) {
 	m := memory{Report: report, Files: before}
-	if was, ok := recall(root, src); ok && was.Report != report {
-		was.Was = nil
-		m.Was = &was
+	if kept, _ := recall(root, src); inPlace != report && kept.of(inPlace) != nil {
+		m.Was = &memory{Report: inPlace, Files: kept.of(inPlace)}
 	}
 	data, _ := json.Marshal(m)
 	if err := put(memoryFile(root, src), data); err != nil {
@@ -108,17 +110,39 @@ func remember(root string, src lang.Source, report string, before held, stderr i
 	}
 }
 
-// placed ends a test run of the part's that ran to its end: what umlv keeps
-// of the run is written first, and then its report is put in its place.
-// Whoever reads the two in between finds the report before it, which is
-// kept as well. It reports whether the report is where it is read.
-func placed(root, dir string, p part, c metrics.Command, stderr io.Writer) bool {
-	if data, err := os.ReadFile(c.FreshIn(dir)); err == nil {
-		remember(root, p.src, sum(data), p.before, stderr)
+// attempt is a test run that ran to its end: where the report it wrote is,
+// and the putting of it in its place.
+type attempt interface {
+	Fresh() string
+	Place() (left, err error)
+}
+
+// sumOf is the hash of the file's bytes, or "" for a file that cannot be
+// read.
+func sumOf(file string) string {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return ""
 	}
-	if err := c.Place(dir); err != nil {
+	return sum(data)
+}
+
+// placed ends a test run of the part's that ran to its end: what umlv keeps
+// of the run is written first, and then its report is put in place, which
+// is where the command reads it. Whoever reads the two in between finds
+// the report before it, which is kept as well. It reports whether the
+// report is where it is read.
+func placed(root, place string, p part, run attempt, stderr io.Writer) bool {
+	if fresh := sumOf(run.Fresh()); fresh != "" {
+		remember(root, p.src, fresh, p.before, sumOf(place), stderr)
+	}
+	left, err := run.Place()
+	if err != nil {
 		fmt.Fprintf(stderr, "umlv: could not put the coverage report in its place: %v\n", err)
 		return false
+	}
+	if left != nil {
+		fmt.Fprintf(stderr, "umlv: the coverage report is in its place, but not all that the tests wrote beside it: %v\n", left)
 	}
 	return true
 }

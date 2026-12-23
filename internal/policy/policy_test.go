@@ -502,10 +502,10 @@ func TestLoadNamesTheFirstFaultOfSeveral(t *testing.T) {
 	for _, c := range []struct{ text, want string }{
 		{editor + levels + report + noLang, "editor must be"},
 		{levels + report + noLang, "each of sources needs a lang"},
-		{levels + report + outside, "a coverage report must be a path inside"}, // the source's report
-		{levels + report, "a coverage report must be a path inside"},
+		{levels + report + outside, "a coverage report must be a file inside"}, // the source's report
+		{levels + report, "a coverage report must be a file inside"},
 		{levels + report + twice, `sources lists go at "" twice`}, // before the second one's report is looked at
-		{levels + outside + noLang, "a coverage report must be a path inside"},
+		{levels + outside + noLang, "a coverage report must be a file inside"},
 		{levels, "in two levels"},
 	} {
 		if _, err := loadText(t, c.text); err == nil || !strings.Contains(err.Error(), c.want) {
@@ -521,8 +521,11 @@ func TestLoadRejectsAReportPathThatLeavesItsFolder(t *testing.T) {
 		"[coverage]\nreport = \"/etc/passwd\"\n",
 		"[coverage]\nreport = \"build/../../outside.txt\"\n",
 		"[[sources]]\nlang = \"go\"\nreport = \"../../outside.txt\"\n",
+		"[coverage]\nreport = \".\"\n", // the folder itself is no file
+		"[coverage]\nreport = \"./\"\n",
+		"[[sources]]\nlang = \"go\"\nreport = \"internal/..\"\n",
 	} {
-		if _, err := loadText(t, text); err == nil || !strings.Contains(err.Error(), "a coverage report must be a path inside the folder its tests run in") {
+		if _, err := loadText(t, text); err == nil || !strings.Contains(err.Error(), "a coverage report must be a file inside the folder its tests run in") {
 			t.Fatalf("%q: err = %v", text, err)
 		}
 	}

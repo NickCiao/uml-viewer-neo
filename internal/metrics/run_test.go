@@ -47,46 +47,118 @@ func under(t *testing.T, root string) map[string]string {
 	return got
 }
 
-func TestRunWritesTheReportBesideItsPlaceAndPlaceMovesItThere(t *testing.T) {
+// begin gets a run of c in root ready, with a scratch folder of its own
+// that is no part of root.
+func begin(t *testing.T, root string, c Command) (*Attempt, string) {
+	t.Helper()
+	scratch := filepath.Join(t.TempDir(), "raw")
+	a, err := c.Begin(root, scratch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a, scratch
+}
+
+// through runs c in root from start to end, as umlv does when the tests
+// are not stopped: it begins, runs, and places what was written. It
+// returns how the command ended and what Place said.
+func through(t *testing.T, ctx context.Context, root string, c Command, out *bytes.Buffer) (ran, left, err error) {
+	t.Helper()
+	a, err := c.Begin(root, filepath.Join(t.TempDir(), "raw"))
+	if err != nil {
+		return nil, nil, err
+	}
+	ran = a.Run(ctx, out)
+	left, err = a.Place()
+	return ran, left, err
+}
+
+func TestARunWritesInAFolderOfItsOwnAndPlaceMovesItsReport(t *testing.T) {
 	// Tests take minutes and can write their report in steps. Whoever reads
 	// the report meanwhile, as a served page does, is to find the one
 	// before it, whole, until the run has ended.
 	root := t.TempDir()
 	write(t, root, map[string]string{".umlv/raw/out.txt": "the run before\n", ".umlv/raw/other.txt": "another source's\n"})
 	c := Command{Args: []string{"sh", "-c", "echo hi > {report}"}, Report: ".umlv/raw/out.txt"}
-	if err := Run(context.Background(), root, c, &bytes.Buffer{}); err != nil {
+	a, scratch := begin(t, root, c)
+	if err := a.Run(context.Background(), &bytes.Buffer{}); err != nil {
 		t.Fatal(err)
 	}
-	if got := c.FreshIn(root); got != filepath.Join(root, ".umlv/raw/out.txt.new/out.txt") {
-		t.Fatalf("the run wrote to %q", got)
-	}
-	want := map[string]string{".umlv/raw/out.txt": "the run before\n", ".umlv/raw/other.txt": "another source's\n", ".umlv/raw/out.txt.new/out.txt": "hi\n"}
-	if got := under(t, root); !reflect.DeepEqual(got, want) {
+	before := map[string]string{".umlv/raw/out.txt": "the run before\n", ".umlv/raw/other.txt": "another source's\n"}
+	if got := under(t, root); !reflect.DeepEqual(got, before) {
 		t.Fatalf("after the run: %q", got)
 	}
-	if err := c.Place(root); err != nil {
-		t.Fatal(err)
+	// the run's report is in a folder umlv made for this run alone
+	fresh, _ := filepath.Rel(scratch, a.Fresh())
+	if dir, name := filepath.Split(fresh); !strings.HasPrefix(dir, "run-") || name != "out.txt" || strings.Count(fresh, string(filepath.Separator)) != 1 {
+		t.Fatalf("the run wrote to %q", a.Fresh())
+	}
+	if left, err := a.Place(); left != nil || err != nil {
+		t.Fatal(left, err)
 	}
 	// the new report over the old, and nothing left of the run's own folder
-	want = map[string]string{".umlv/raw/out.txt": "hi\n", ".umlv/raw/other.txt": "another source's\n"}
-	if got := under(t, root); !reflect.DeepEqual(got, want) {
-		t.Fatalf("after placing: %q", got)
+	want := map[string]string{".umlv/raw/out.txt": "hi\n", ".umlv/raw/other.txt": "another source's\n"}
+	if got := under(t, root); !reflect.DeepEqual(got, want) || len(under(t, scratch)) != 0 {
+		t.Fatalf("after placing: %q, and in the scratch folder %q", got, under(t, scratch))
 	}
-	if _, err := os.Stat(filepath.Join(root, ".umlv/raw/out.txt.new")); err == nil {
-		t.Fatal("the run's own folder is still there")
+	if entries, _ := os.ReadDir(scratch); len(entries) != 0 {
+		t.Fatalf("the run's own folder is still there: %v", entries)
 	}
 }
 
-func TestARunFindsNothingOfTheRunBeforeInItsOwnFolder(t *testing.T) {
-	// a run that was killed leaves its folder; the next is not to pass its report off as its own
-	root := t.TempDir()
-	write(t, root, map[string]string{"cov/out.txt.new/out.txt": "half a report\n", "cov/out.txt.new/more/left.txt": "left\n"})
-	c := Command{Args: []string{"sh", "-c", ": {report}"}, Report: "cov/out.txt"}
-	if err := Run(context.Background(), root, c, &bytes.Buffer{}); err != nil {
+func TestTwoRunsAtOnceHaveAFolderEachAndLeaveEachOthersAlone(t *testing.T) {
+	// two terminals, or a served page's first scan and a run by hand
+	root, scratch := t.TempDir(), filepath.Join(t.TempDir(), "raw")
+	write(t, root, map[string]string{"cov/out.txt": "the run before\n"})
+	first := Command{Args: []string{"sh", "-c", "echo first > {report}"}, Report: "cov/out.txt"}
+	second := Command{Args: []string{"sh", "-c", "echo second > {report}"}, Report: "cov/out.txt"}
+	a, err := first.Begin(root, scratch)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if got := under(t, root); len(got) != 0 {
-		t.Fatalf("after a run that wrote nothing: %q", got)
+	b, err := second.Begin(root, scratch)
+	if err != nil || a.own == b.own {
+		t.Fatalf("the second run began with %v, in %q beside %q", err, b.own, a.own)
+	}
+	for _, run := range []*Attempt{a, b} {
+		if err := run.Run(context.Background(), &bytes.Buffer{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// the first to end places its own report, and the other's is still where that one wrote it
+	if _, err := a.Place(); err != nil || under(t, root)["cov/out.txt"] != "first\n" {
+		t.Fatalf("after the first: %v, %q", err, under(t, root))
+	}
+	if got, _ := os.ReadFile(b.Fresh()); string(got) != "second\n" {
+		t.Fatalf("the second run's report is %q at %q", got, b.Fresh())
+	}
+	if _, err := b.Place(); err != nil || under(t, root)["cov/out.txt"] != "second\n" || len(under(t, scratch)) != 0 {
+		t.Fatalf("after the second: %v, %q, scratch %q", err, under(t, root), under(t, scratch))
+	}
+}
+
+func TestBeginClearsAwayTheFoldersOfRunsLongDeadAndNoOthers(t *testing.T) {
+	// a run that was killed cannot clear its own folder away; one that is a minute old may be running yet
+	root, scratch := t.TempDir(), filepath.Join(t.TempDir(), "raw")
+	write(t, scratch, map[string]string{
+		"run-dead/out.txt": "half\n", "run-young/out.txt": "half\n", "cover.out": "a report\n", "web/run-dead/kept.txt": "not a run's\n",
+		"runs-of-theirs/kept.txt": "not a run's\n", "run-file": "not a folder\n",
+	})
+	long := time.Now().Add(-2 * stale)
+	for _, old := range []string{"run-dead", "runs-of-theirs", "run-file", "cover.out"} {
+		if err := os.Chtimes(filepath.Join(scratch, old), long, long); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a, err := Command{Args: []string{"sh", "-c", ": {report}"}, Report: "cov/out.txt"}.Begin(root, scratch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Drop()
+	want := map[string]string{"run-young/out.txt": "half\n", "cover.out": "a report\n", "web/run-dead/kept.txt": "not a run's\n",
+		"runs-of-theirs/kept.txt": "not a run's\n", "run-file": "not a folder\n"}
+	if got := under(t, scratch); !reflect.DeepEqual(got, want) {
+		t.Fatalf("in the scratch folder: %q", got)
 	}
 }
 
@@ -94,25 +166,87 @@ func TestPlaceRemovesTheReportBeforeWhenTheRunWroteNone(t *testing.T) {
 	root := t.TempDir()
 	write(t, root, map[string]string{"cov/out.txt": "the run before\n"})
 	c := Command{Args: []string{"sh", "-c", ": {report}"}, Report: "cov/out.txt"}
-	if err := Run(context.Background(), root, c, &bytes.Buffer{}); err != nil {
+	a, _ := begin(t, root, c)
+	if err := a.Run(context.Background(), &bytes.Buffer{}); err != nil {
 		t.Fatal(err)
 	}
-	if got := under(t, root); !reflect.DeepEqual(got, map[string]string{"cov/out.txt": "the run before\n"}) {
-		t.Fatalf("after the run: %q", got)
+	if got := under(t, root); !reflect.DeepEqual(got, map[string]string{"cov/out.txt": "the run before\n"}) || a.Fresh() != "" {
+		t.Fatalf("after the run: %q, fresh %q", got, a.Fresh())
 	}
 	// a stale report would pass for a fresh one
-	if err := c.Place(root); err != nil {
-		t.Fatal(err)
+	if left, err := a.Place(); left != nil || err != nil {
+		t.Fatal(left, err)
 	}
 	if got := under(t, root); len(got) != 0 {
 		t.Fatalf("after placing: %q", got)
 	}
 	// and with none before either, there is nothing to do
-	if err := Run(context.Background(), root, c, &bytes.Buffer{}); err != nil {
+	if _, left, err := through(t, context.Background(), root, c, &bytes.Buffer{}); left != nil || err != nil || len(under(t, root)) != 0 {
+		t.Fatalf("with no report at all: %v, %v, %q", left, err, under(t, root))
+	}
+}
+
+func TestACommandToldWhereThatWritesToTheReportsPlaceKeepsWhatItWrote(t *testing.T) {
+	// a makefile that takes the folder for its pages and writes the report where it always did
+	root := t.TempDir()
+	write(t, root, map[string]string{"build/cover.out": "the run before\n"})
+	hourAgo := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(filepath.Join(root, "build/cover.out"), hourAgo, hourAgo); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.Place(root); err != nil || len(under(t, root)) != 0 {
-		t.Fatalf("with no report at all: %v, %q", err, under(t, root))
+	c := Command{Args: []string{"sh", "-c", "echo page > {reportdir}/page.html; echo new > build/cover.out"}, Report: "build/cover.out"}
+	a, scratch := begin(t, root, c)
+	if err := a.Run(context.Background(), &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	if a.Fresh() != filepath.Join(root, "build/cover.out") {
+		t.Fatalf("fresh = %q", a.Fresh())
+	}
+	if left, err := a.Place(); left != nil || err != nil {
+		t.Fatal(left, err)
+	}
+	want := map[string]string{"build/cover.out": "new\n", "build/page.html": "page\n"}
+	if got := under(t, root); !reflect.DeepEqual(got, want) || len(under(t, scratch)) != 0 {
+		t.Fatalf("after placing: %q", got)
+	}
+}
+
+func TestACommandMayClearTheFolderItsReportGoesIn(t *testing.T) {
+	// a clean before the build, as a makefile has; and a file of the person's that only looks like umlv's is theirs
+	root := t.TempDir()
+	write(t, root, map[string]string{"build/cover.out": "the run before\n", "cover.out.new/theirs.txt": "theirs\n"})
+	c := Command{Args: []string{"sh", "-c", "rm -rf build && mkdir -p build && echo new > {report}"}, Report: "build/cover.out"}
+	if ran, left, err := through(t, context.Background(), root, c, &bytes.Buffer{}); ran != nil || left != nil || err != nil {
+		t.Fatal(ran, left, err)
+	}
+	if got := under(t, root); !reflect.DeepEqual(got, map[string]string{"build/cover.out": "new\n", "cover.out.new/theirs.txt": "theirs\n"}) {
+		t.Fatalf("after placing: %q", got)
+	}
+	// nor is a folder beside the report that has the name umlv once gave its own
+	write(t, root, map[string]string{"build/cover.out.new/theirs.txt": "theirs\n"})
+	c.Args = []string{"sh", "-c", "echo newer > {report}"}
+	if ran, left, err := through(t, context.Background(), root, c, &bytes.Buffer{}); ran != nil || left != nil || err != nil {
+		t.Fatal(ran, left, err)
+	}
+	if got := under(t, root); got["build/cover.out"] != "newer\n" || got["build/cover.out.new/theirs.txt"] != "theirs\n" {
+		t.Fatalf("after placing: %q", got)
+	}
+}
+
+func TestTestsThatClearAwayTheFolderOfTheirRunWroteNoReport(t *testing.T) {
+	// a clean of all that is not checked in, which takes umlv's folders with it
+	root := t.TempDir()
+	write(t, root, map[string]string{"cov/out.txt": "the run before\n"})
+	c := Command{Args: []string{"sh", "-c", `echo new > "$0"; rm -r "$1"`, "{report}", "{reportdir}"}, Report: "cov/out.txt"}
+	a, scratch := begin(t, root, c)
+	if err := a.Run(context.Background(), &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	if left, err := a.Place(); left != nil || err != nil || a.Fresh() != "" {
+		t.Fatal(left, err, a.Fresh())
+	}
+	if got := under(t, root); len(got) != 0 || len(under(t, scratch)) != 0 {
+		t.Fatalf("after placing: %q", got)
 	}
 }
 
@@ -126,40 +260,151 @@ func TestPlaceMovesWhatElseTheToolWroteAndLeavesTheFoldersThereAsTheyAre(t *test
 	})
 	script := "echo new > {reportdir}/final.json; echo page > {reportdir}/index.html; mkdir -p {reportdir}/html/deep; echo a > {reportdir}/html/a.html; echo b > {reportdir}/html/deep/b.html"
 	c := Command{Args: []string{"sh", "-c", script}, Report: "coverage/final.json"}
-	if err := Run(context.Background(), root, c, &bytes.Buffer{}); err != nil {
+	a, scratch := begin(t, root, c)
+	if err := a.Run(context.Background(), &bytes.Buffer{}); err != nil {
 		t.Fatal(err)
 	}
 	if got := under(t, root)["coverage/final.json"]; got != "old\n" {
 		t.Fatalf("the report during the run: %q", got)
 	}
-	if err := c.Place(root); err != nil {
-		t.Fatal(err)
+	if left, err := a.Place(); left != nil || err != nil {
+		t.Fatal(left, err)
 	}
 	want := map[string]string{
 		"coverage/final.json": "new\n", "coverage/index.html": "page\n", "coverage/html/a.html": "a\n", "coverage/html/deep/b.html": "b\n",
 		"coverage/html/kept.css": "theirs\n", "coverage/notes.txt": "theirs\n",
 	}
-	if got := under(t, root); !reflect.DeepEqual(got, want) {
-		t.Fatalf("after placing: %q", got)
+	if got := under(t, root); !reflect.DeepEqual(got, want) || len(under(t, scratch)) != 0 {
+		t.Fatalf("after placing: %q, scratch %q", got, under(t, scratch))
 	}
 }
 
-func TestPlaceSaysWhenTheReportCannotBeMoved(t *testing.T) {
+func TestAFileThatCannotBeMovedBesideTheReportDoesNotKeepTheReportBack(t *testing.T) {
+	// the report is what umlv reads; a page that has a folder in its way is said, and the rest is moved
 	root := t.TempDir()
+	write(t, root, map[string]string{"cov/out.txt": "old\n", "cov/page/inside": "theirs\n"})
+	c := Command{Args: []string{"sh", "-c", "echo new > {report}; echo page > {reportdir}/page; echo more > {reportdir}/more"}, Report: "cov/out.txt"}
+	a, scratch := begin(t, root, c)
+	if err := a.Run(context.Background(), &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	left, err := a.Place()
+	// said by where the file was to go, on one line
+	if err != nil || left == nil || !strings.HasPrefix(left.Error(), filepath.Join(root, "cov/page")+" (") || strings.Contains(left.Error(), scratch) {
+		t.Fatalf("left = %v, err = %v", left, err)
+	}
+	want := map[string]string{"cov/out.txt": "new\n", "cov/more": "more\n", "cov/page/inside": "theirs\n"}
+	if got := under(t, root); !reflect.DeepEqual(got, want) || len(under(t, scratch)) != 0 {
+		t.Fatalf("after placing: %q, scratch %q", got, under(t, scratch))
+	}
+}
+
+func TestOfManyFilesThatCannotBeMovedAFewAreNamedAndTheRestCounted(t *testing.T) {
+	from, to := t.TempDir(), t.TempDir()
+	for _, name := range []string{"a", "b", "c", "d", "e"} {
+		write(t, from, map[string]string{name: "new\n"})
+		write(t, to, map[string]string{name + "/inside": "a folder in its way\n"})
+	}
+	write(t, from, map[string]string{"f": "new\n"})
+	left := moveInto(from, to)
+	if left == nil || strings.Count(left.Error(), "(") != mostLeft || !strings.HasSuffix(left.Error(), ", and 2 more") || strings.Contains(left.Error(), "\n") {
+		t.Fatalf("left = %v", left)
+	}
+	if got := under(t, to)["f"]; got != "new\n" {
+		t.Fatalf("the file with nothing in its way: %q", got)
+	}
+	// a folder that is not there has nothing in it to move
+	if left := moveInto(filepath.Join(from, "none"), to); left != nil {
+		t.Fatalf("from a folder that is not there: %v", left)
+	}
+	if got := reason(errors.New("plain")); got.Error() != "plain" {
+		t.Fatalf("reason = %v", got)
+	}
+}
+
+func TestPlaceSaysWhenTheReportCannotBeMovedAndLeavesTheOneBefore(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, map[string]string{"cov/out.txt/inside": "a folder where the report goes\n"})
 	c := Command{Args: []string{"sh", "-c", "echo new > {report}; echo page > {reportdir}/page"}, Report: "cov/out.txt"}
-	for _, inTheWay := range []string{"cov/out.txt/inside", "cov/page/inside"} { // a folder where a file is to go
-		write(t, root, map[string]string{inTheWay: ""})
-		if err := Run(context.Background(), root, c, &bytes.Buffer{}); err != nil {
-			t.Fatal(err)
+	a, scratch := begin(t, root, c)
+	if err := a.Run(context.Background(), &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	if left, err := a.Place(); err == nil || left != nil {
+		t.Fatalf("left = %v, err = %v", left, err)
+	}
+	// nothing of the run is put anywhere, and its folder is cleared away all the same
+	if got := under(t, root); !reflect.DeepEqual(got, map[string]string{"cov/out.txt/inside": "a folder where the report goes\n"}) || len(under(t, scratch)) != 0 {
+		t.Fatalf("after placing: %q, scratch %q", got, under(t, scratch))
+	}
+	if entries, _ := os.ReadDir(scratch); len(entries) != 0 {
+		t.Fatalf("the run's own folder is still there: %v", entries)
+	}
+}
+
+// failing stands in for rename: it fails when fail says so, as a move from
+// one disk to another does, and moves the file otherwise.
+func failing(t *testing.T, fail func(from, to string) bool) {
+	t.Helper()
+	rename = func(from, to string) error {
+		if fail(from, to) {
+			return errors.New("invalid cross-device link")
 		}
-		if err := c.Place(root); err == nil {
-			t.Errorf("with %s in the way, Place said nothing", inTheWay)
-		}
-		// the folder of the run is cleared away all the same
-		if _, err := os.Stat(filepath.Join(root, "cov/out.txt.new")); err == nil {
-			t.Errorf("with %s in the way, the run's own folder is still there", inTheWay)
-		}
-		os.RemoveAll(filepath.Join(root, "cov"))
+		return os.Rename(from, to)
+	}
+	t.Cleanup(func() { rename = os.Rename })
+}
+
+func TestAReportThatCannotBeMovedIsCopiedBesideItsPlaceAndMovedFromThere(t *testing.T) {
+	// .umlv on one disk and build on another, as a container may have them
+	root := t.TempDir()
+	write(t, root, map[string]string{"build/cover.out": "old\n"})
+	c := Command{Args: []string{"sh", "-c", "echo new > {report}; echo page > {reportdir}/page.html"}, Report: "build/cover.out"}
+	a, scratch := begin(t, root, c)
+	if err := a.Run(context.Background(), &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	var moved []string
+	failing(t, func(from, to string) bool {
+		moved = append(moved, filepath.Base(filepath.Dir(from))+" -> "+filepath.Base(to))
+		return strings.HasPrefix(from, scratch)
+	})
+	if left, err := a.Place(); left != nil || err != nil {
+		t.Fatal(left, err)
+	}
+	// each file took its place in one move from beside it, so it was never there half written
+	if got := under(t, root); !reflect.DeepEqual(got, map[string]string{"build/cover.out": "new\n", "build/page.html": "page\n"}) || len(under(t, scratch)) != 0 {
+		t.Fatalf("after placing: %q, scratch %q", got, under(t, scratch))
+	}
+	if len(moved) != 4 || moved[1] != "build -> cover.out" || moved[3] != "build -> page.html" {
+		t.Fatalf("moves: %q", moved)
+	}
+	if info, err := os.Stat(filepath.Join(root, "build/cover.out")); err != nil || info.Mode().Perm() != 0o644 {
+		t.Fatalf("the report is %v, %v", info.Mode(), err)
+	}
+}
+
+func TestAReportThatCanBeNeitherMovedNorCopiedIsSaidWithNothingLeftBeside(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, map[string]string{"build/cover.out": "old\n"})
+	c := Command{Args: []string{"sh", "-c", "echo new > {report}"}, Report: "build/cover.out"}
+	a, _ := begin(t, root, c)
+	if err := a.Run(context.Background(), &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	failing(t, func(from, to string) bool { return true })
+	if _, err := a.Place(); err == nil || !strings.Contains(err.Error(), "cross-device") {
+		t.Fatalf("err = %v", err)
+	}
+	if got := under(t, root); !reflect.DeepEqual(got, map[string]string{"build/cover.out": "old\n"}) {
+		t.Fatalf("after placing: %q", got)
+	}
+	// nor when there is nowhere to copy it to
+	if err := moveTo(filepath.Join(root, "build/cover.out"), filepath.Join(root, "build/cover.out/under")); err == nil {
+		t.Fatal("moved a file to under itself")
+	}
+	if _, err := copyBeside(filepath.Join(root, "none"), filepath.Join(root, "build/x")); err == nil {
+		t.Fatal("copied a file that is not there")
 	}
 }
 
@@ -167,77 +412,72 @@ func TestDropClearsAwayWhatAStoppedRunWroteAndKeepsTheReportBefore(t *testing.T)
 	root := t.TempDir()
 	write(t, root, map[string]string{"cov/out.txt": "the run before\n"})
 	c := Command{Args: []string{"sh", "-c", "echo half > {report}; exit 1"}, Report: "cov/out.txt"}
-	Run(context.Background(), root, c, &bytes.Buffer{})
-	c.Drop(root)
+	a, scratch := begin(t, root, c)
+	a.Run(context.Background(), &bytes.Buffer{})
+	a.Drop()
 	if got := under(t, root); !reflect.DeepEqual(got, map[string]string{"cov/out.txt": "the run before\n"}) {
 		t.Fatalf("after dropping: %q", got)
 	}
+	if entries, _ := os.ReadDir(scratch); len(entries) != 0 {
+		t.Fatalf("the run's own folder is still there: %v", entries)
+	}
+	// a run that never began has nothing to drop
+	var none *Attempt
+	none.Drop()
 }
 
 func TestACommandThatIsNotToldWhereWritesToTheReportsPlace(t *testing.T) {
 	// make cover, say, with the report where the makefile puts it: there is no telling it another place
 	root := t.TempDir()
 	write(t, root, map[string]string{"build/cover.out": "the run before\n", "build/cover.out.new": "theirs\n"})
-	c := Command{Args: []string{"sh", "-c", "echo hi > build/cover.out"}, Report: "build/cover.out"}
-	if got := c.FreshIn(root); got != c.ReportIn(root) {
-		t.Fatalf("the run is to write to %q", got)
+	c := Command{Args: []string{"sh", "-c", "test ! -e build/cover.out && echo hi > build/cover.out"}, Report: "build/cover.out"}
+	a, scratch := begin(t, root, c)
+	// the report before is removed first, so that a run that writes nothing cannot pass off a stale one
+	if got := under(t, root); !reflect.DeepEqual(got, map[string]string{"build/cover.out.new": "theirs\n"}) || a.Fresh() != "" {
+		t.Fatalf("before the run: %q, fresh %q", got, a.Fresh())
 	}
-	if err := Run(context.Background(), root, c, &bytes.Buffer{}); err != nil {
+	if err := a.Run(context.Background(), &bytes.Buffer{}); err != nil {
 		t.Fatal(err)
 	}
-	// placing and dropping leave things as the tool left them, a file that only looks like a run's folder included
-	want := map[string]string{"build/cover.out": "hi\n", "build/cover.out.new": "theirs\n"}
-	if err := c.Place(root); err != nil || !reflect.DeepEqual(under(t, root), want) {
-		t.Fatalf("after placing: %v, %q", err, under(t, root))
+	if a.Fresh() != filepath.Join(root, "build/cover.out") {
+		t.Fatalf("fresh = %q", a.Fresh())
 	}
-	if c.Drop(root); !reflect.DeepEqual(under(t, root), want) {
+	// placing and dropping leave things as the tool left them, and umlv made no folder for the run
+	want := map[string]string{"build/cover.out": "hi\n", "build/cover.out.new": "theirs\n"}
+	if left, err := a.Place(); left != nil || err != nil || !reflect.DeepEqual(under(t, root), want) {
+		t.Fatalf("after placing: %v, %v, %q", left, err, under(t, root))
+	}
+	if a.Drop(); !reflect.DeepEqual(under(t, root), want) {
 		t.Fatalf("after dropping: %q", under(t, root))
 	}
-}
-
-func TestRunRemovesAStaleReportFirst(t *testing.T) {
-	root := t.TempDir()
-	report := filepath.Join(root, ".umlv/raw/out.txt")
-	if err := os.MkdirAll(filepath.Dir(report), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(report, []byte("old"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := Run(context.Background(), root, Command{Args: []string{"true"}, Report: ".umlv/raw/out.txt"}, &bytes.Buffer{}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(report); err == nil {
-		t.Fatal("a stale report would pass for a fresh one")
+	if _, err := os.Stat(scratch); err == nil {
+		t.Fatal("a scratch folder was made for a run that has no use for one")
 	}
 }
 
 func TestRunReturnsTheExitErrorAndKeepsWhatWasWritten(t *testing.T) {
 	root := t.TempDir()
 	c := Command{Args: []string{"sh", "-c", "echo partial > {report}; exit 3"}, Report: "r.txt"}
-	err := Run(context.Background(), root, c, &bytes.Buffer{})
+	ran, _, err := through(t, context.Background(), root, c, &bytes.Buffer{})
 	var exit *exec.ExitError
-	if !errors.As(err, &exit) || exit.ExitCode() != 3 {
-		t.Fatalf("err = %v", err)
+	if !errors.As(ran, &exit) || exit.ExitCode() != 3 || err != nil {
+		t.Fatalf("ran = %v, err = %v", ran, err)
 	}
-	if err := c.Place(root); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(root, "r.txt")); err != nil {
-		t.Fatal("the partial report is gone")
+	if got := under(t, root); !reflect.DeepEqual(got, map[string]string{"r.txt": "partial\n"}) {
+		t.Fatalf("the partial report is gone: %q", got)
 	}
 }
 
 func TestRunAddsTheEnvironmentAndStreamsOutput(t *testing.T) {
 	var out bytes.Buffer
 	c := Command{Args: []string{"sh", "-c", `echo "$UMLV_TEST"`}, Env: []string{"UMLV_TEST=yes"}, Report: "r.txt"}
-	if err := Run(context.Background(), t.TempDir(), c, &out); err != nil || !strings.Contains(out.String(), "yes") {
-		t.Fatalf("out = %q, err = %v", out.String(), err)
+	if ran, _, err := through(t, context.Background(), t.TempDir(), c, &out); ran != nil || err != nil || !strings.Contains(out.String(), "yes") {
+		t.Fatalf("out = %q, ran = %v, err = %v", out.String(), ran, err)
 	}
 }
 
-func TestRunNamesAMissingProgram(t *testing.T) {
-	err := Run(context.Background(), t.TempDir(), Command{Args: []string{"umlv-no-such-tool"}, Report: "r.txt"}, &bytes.Buffer{})
+func TestBeginNamesAMissingProgram(t *testing.T) {
+	_, err := Command{Args: []string{"umlv-no-such-tool"}, Report: "r.txt"}.Begin(t.TempDir(), t.TempDir())
 	var missing *facts.MissingToolError
 	if !errors.As(err, &missing) {
 		t.Fatalf("err = %v", err)
@@ -259,66 +499,66 @@ func TestRunHandlesRelativeProgramPaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := Command{Args: []string{"./x.sh", "{report}"}, Report: "report.txt"}
-	if err := Run(context.Background(), root, c, &bytes.Buffer{}); err != nil {
-		t.Fatalf("err = %v", err)
+	if ran, _, err := through(t, context.Background(), root, c, &bytes.Buffer{}); ran != nil || err != nil {
+		t.Fatalf("ran = %v, err = %v", ran, err)
 	}
-	b, err := os.ReadFile(c.FreshIn(root))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(b), "ran") {
-		t.Fatalf("report = %q", b)
+	if got := under(t, root)["report.txt"]; !strings.Contains(got, "ran") {
+		t.Fatalf("report = %q", got)
 	}
 }
 
-func TestRunRefusesAnEmptyCommand(t *testing.T) {
-	err := Run(context.Background(), t.TempDir(), Command{Report: "r.txt"}, &bytes.Buffer{})
+func TestBeginRefusesAnEmptyCommand(t *testing.T) {
+	_, err := Command{Report: "r.txt"}.Begin(t.TempDir(), t.TempDir())
 	if err == nil || err.Error() != "no coverage command" {
 		t.Fatalf("err = %v", err)
 	}
 }
 
-func TestRunNamesAMissingScriptInTheRepo(t *testing.T) {
-	err := Run(context.Background(), t.TempDir(), Command{Args: []string{"./scripts/cov.sh"}, Report: "r.txt"}, &bytes.Buffer{})
+func TestBeginNamesAMissingScriptInTheRepo(t *testing.T) {
+	_, err := Command{Args: []string{"./scripts/cov.sh"}, Report: "r.txt"}.Begin(t.TempDir(), t.TempDir())
 	var missing *facts.MissingToolError
 	if !errors.As(err, &missing) || missing.Tool != "./scripts/cov.sh" {
 		t.Fatalf("err = %v", err)
 	}
 }
 
-func TestRunFailsWhenTheReportFolderCannotBeMade(t *testing.T) {
+func TestBeginFailsWhenThereIsNowhereForTheRunToWrite(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "file"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	var out bytes.Buffer
-	err := Run(context.Background(), root, Command{Args: []string{"sh", "-c", "echo ran"}, Report: "file/r.txt"}, &out)
-	if err == nil || out.Len() != 0 {
-		t.Fatalf("err = %v, out = %q: the command must not run without a place for its report", err, out.String())
+	// the folder the report goes in cannot be made: whether the command writes there itself or is told where
+	for _, script := range []string{"echo ran", "echo ran > {report}"} {
+		if _, err := (Command{Args: []string{"sh", "-c", script}, Report: "file/r.txt"}).Begin(root, t.TempDir()); err == nil {
+			t.Fatalf("%s: began with no place for the report", script)
+		}
+	}
+	// and umlv's own folder cannot be made, for a command that is told where
+	told := Command{Args: []string{"sh", "-c", "echo ran > {report}"}, Report: "r.txt"}
+	if _, err := told.Begin(root, filepath.Join(root, "file", "raw")); err == nil {
+		t.Fatal("began with no folder for the run")
+	}
+	if _, err := told.Begin(root, filepath.Join(root, "file")); err == nil {
+		t.Fatal("began with a file for a scratch folder")
 	}
 }
 
-func TestRunFailsWhenTheStaleReportCannotBeRemoved(t *testing.T) {
+func TestBeginFailsWhenTheStaleReportCannotBeRemoved(t *testing.T) {
 	root := t.TempDir()
 	stuck := filepath.Join(root, "r.txt") // a folder with something in it
 	if err := os.MkdirAll(filepath.Join(stuck, "inside"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	var out bytes.Buffer
-	err := Run(context.Background(), root, Command{Args: []string{"sh", "-c", "echo ran"}, Report: "r.txt"}, &out)
-	if err == nil || out.Len() != 0 {
-		t.Fatalf("err = %v, out = %q: a stale report left in place must stop the run", err, out.String())
+	if _, err := (Command{Args: []string{"sh", "-c", "echo ran"}, Report: "r.txt"}).Begin(root, t.TempDir()); err == nil {
+		t.Fatal("a stale report left in place must stop the run")
 	}
 }
 
 func TestRunFillsInTheReportsFolderAndTakesAnAbsoluteReport(t *testing.T) {
 	root, elsewhere := t.TempDir(), t.TempDir()
 	c := Command{Args: []string{"sh", "-c", "pwd > {reportdir}/where.txt; echo hi > {report}"}, Report: "cov/out.txt"}
-	if err := Run(context.Background(), root, c, &bytes.Buffer{}); err != nil {
-		t.Fatal(err)
-	}
-	if err := c.Place(root); err != nil {
-		t.Fatal(err)
+	if ran, left, err := through(t, context.Background(), root, c, &bytes.Buffer{}); ran != nil || left != nil || err != nil {
+		t.Fatal(ran, left, err)
 	}
 	if got := c.ReportIn(root); got != filepath.Join(root, "cov/out.txt") {
 		t.Fatalf("report = %q", got)
@@ -330,11 +570,8 @@ func TestRunFillsInTheReportsFolderAndTakesAnAbsoluteReport(t *testing.T) {
 	}
 	// an absolute report is used as it stands, though the command still runs in root
 	c.Report = filepath.Join(elsewhere, "raw", "out.txt")
-	if err := Run(context.Background(), root, c, &bytes.Buffer{}); err != nil {
-		t.Fatal(err)
-	}
-	if err := c.Place(root); err != nil {
-		t.Fatal(err)
+	if ran, left, err := through(t, context.Background(), root, c, &bytes.Buffer{}); ran != nil || left != nil || err != nil {
+		t.Fatal(ran, left, err)
 	}
 	where, err := os.ReadFile(filepath.Join(elsewhere, "raw", "where.txt"))
 	if got, _ := filepath.EvalSymlinks(strings.TrimSpace(string(where))); err != nil || got != mustEval(t, root) {
@@ -354,12 +591,37 @@ func mustEval(t *testing.T, path string) string {
 	return real
 }
 
+func TestAStoppedRunDoesNotWaitForWhatItsCommandLeftRunning(t *testing.T) {
+	// tests start workers, and a worker that outlives them holds their output open
+	ctx, cancel := context.WithCancel(context.Background())
+	out := &tells{word: "started", tell: cancel}
+	a, _ := begin(t, t.TempDir(), Command{Args: []string{"sh", "-c", `sleep 8 & echo "start""ed"; wait`}, Report: "r.txt"})
+	began := time.Now()
+	if err := a.Run(ctx, out); err == nil || time.Since(began) > 6*time.Second {
+		t.Errorf("stopped with a worker left running: returned %v after %v; want an error soon after the stop", err, time.Since(began))
+	}
+}
+
+// tells calls tell when the word is written to it.
+type tells struct {
+	word string
+	tell func()
+}
+
+func (w *tells) Write(p []byte) (int, error) {
+	if strings.Contains(string(p), w.word) {
+		w.tell()
+	}
+	return len(p), nil
+}
+
 func TestRunStopsTheToolWhenItIsToldTo(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(50*time.Millisecond, cancel)
 	began := time.Now()
-	err := Run(ctx, t.TempDir(), Command{Args: []string{"sleep", "30"}, Report: "r.txt"}, &bytes.Buffer{})
-	if err == nil || time.Since(began) > 10*time.Second {
+	a, _ := begin(t, t.TempDir(), Command{Args: []string{"sleep", "30"}, Report: "r.txt"})
+	var exit *exec.ExitError
+	if err := a.Run(ctx, &bytes.Buffer{}); !errors.As(err, &exit) || time.Since(began) > 10*time.Second {
 		t.Errorf("a tool told to stop after 50 ms returned %v after %v; want an error at once", err, time.Since(began))
 	}
 }

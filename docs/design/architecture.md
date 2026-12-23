@@ -336,15 +336,28 @@ their report:
 - **While the tests run** the report before them stays where it is read.
   Tests can take minutes and write their report in steps, and a served
   page reads the report whenever it changes: half a report would score
-  the code wrongly, and as a report `umlv` knows nothing of yet. So the
-  tests are told to write in a folder of their own beside the report's
-  place (`cover.out.new/cover.out` for `cover.out`), and when they end
-  `umlv` first keeps what the files held, then moves the report into
-  place, with whatever else the tool wrote beside it. What it keeps holds
-  the run before as well, so whoever reads in the moment between the two
-  still finds the old report known. Tests that are stopped half way leave
-  the report before them as it was; tests that run to their end and write
+  the code wrongly, and as a report `umlv` knows nothing of yet. So each
+  test run is told to write in a folder of its own, which `umlv` makes
+  for it in `.umlv/running/`: no other run shares it, so two runs at once
+  do not cross, and a command that clears the report's folder before it
+  builds does not clear this one. When the tests end `umlv` first keeps
+  what the files held, then moves the report into place, and after it
+  whatever else the tool wrote beside it; a file among those that cannot
+  be moved is said, and does not keep the report back. What `umlv` keeps
+  holds the same for the report that was in place, so whoever reads in
+  the moment between the two still finds the old report known. A command
+  that is told where to write and writes to the report's place all the
+  same has its report left there. Tests that run to their end and write
   no report leave none.
+- **A run that is stopped** leaves the report before it as it was. Stopped
+  means `umlv` is: by Ctrl-C, or by the signal a plain `kill` sends. It
+  stops the tests, clears their folder away, and ends with exit code 130
+  (a served page's `umlv` ends as it always does). However the tests took
+  the stop, what they wrote is dropped. Tests that are killed by
+  themselves, with `umlv` left running, are tests that failed: `umlv`
+  uses whatever report they wrote, as it does for any failing run. An
+  `umlv` that is killed outright clears nothing; a later run with
+  `--metrics` clears away the folders of runs a day old.
 - **What it cannot tell.** Two things are left:
   - A coverage command of your own that is not told where to write, having
     neither `{report}` nor `{reportdir}` in it, writes straight to the
@@ -419,9 +432,11 @@ the folder or the proposal, the page goes where a reloaded link would and
 says why, until you go somewhere yourself; a selected box that is gone
 closes its card. The header says `live` while the page is being told.
 
-Ctrl-C stops it at once, in the middle of a scan too. A scan that was
-running is given up: its tests are stopped, and nothing of it is written,
-served or opened. So the page on disk is always a scan that finished.
+Ctrl-C stops it, in the middle of a scan too. A scan that was running is
+given up: its tests are stopped, and nothing of it is written, served or
+opened. So the page on disk is always a scan that finished. Tests that
+were running are given two seconds at most to end, so that what they
+wrote can be cleared away.
 
 **Watching.** Twice a second `umlv` takes a stamp of the files a scan
 reads: the path, size and time of writing of every source of the languages
@@ -492,7 +507,7 @@ elsewhere, and nothing from the disk by path.
 | Drawing | The page's render functions return SVG and HTML as strings | Testable in Node without a browser. |
 | Page tests | Node's built-in `node --test` | Node is already needed for TypeScript scans. |
 | Policy file | TOML | Comments and hand editing; one small dependency. |
-| Output folder | `.umlv/` in the scanned repo | One folder to ignore: the policy, `index.html`, `data.json`, raw reports and what `umlv` keeps of the test run beside them. The fork's `.uml-viewer/` is left alone. |
+| Output folder | `.umlv/` in the scanned repo | One folder to ignore: the policy, `index.html`, `data.json`, raw reports and what `umlv` keeps of the test run beside them, and the folder a running test run writes in. The fork's `.uml-viewer/` is left alone. |
 | Fonts | The system's monospaced font | Nothing to embed or license; a fixed-width font also lets layout size boxes from character counts. |
 | Folder grade | Pooled over the functions under it; unmeasured ones left out | Worst-module grades saturate to red in big repos; upstream pools too but counts missing data as red. |
 | One mark per box | A single lamp (C) in version 1 | A permanently dark second lamp for mutation would read as broken; it arrives with mutation testing. |
@@ -770,7 +785,7 @@ languages cannot drift apart.
 | `omit` | Folders or modules left out of the page, its grades and the summary, named by their place in the tree (`orders/legacy`) or, when no box goes by that name, their path in the repo (`src/generated`); an entry also covers what is inside it. A note says how many were left out and names any entry that matched nothing | Nothing |
 | `proposals` | Other ways to group the folders, as `[[proposals]]` tables: a `name`, a `groups` table and, optionally, an `omit` list. Under `groups`, a place in the proposal's tree (`shop`, `"shop/pricing"`) is given the folders or modules to put there, named as the page names them. Each keeps its own name under the new place and what is inside it comes along, so `shop = ["orders"]` turns `orders/cart` into `shop/orders/cart`. When two names cover a module, the longer wins, so a module can leave a folder that goes elsewhere. `omit` leaves modules out of that proposal only, named as the policy's own `omit` names them. Proposals read the scan after `omit` and do not change the page as built, its grades or the summary. A proposal with no letter or digit in its name stops the run; so do two whose names read the same in a link, a group that is not a path, and a name in two groups. So does a group called `omit` or `libraries`: every key written below `[proposals.groups]` is one of its groups, so a list of the policy's own written there by mistake would be taken for one without a word. A proposal that would put two modules on one place is left off the page with a note, and the rest of the page is made: the code can come to that with the policy as it was. So is one with a group at or below the name of the repo's top module while that module stays where it is, since the page would draw the top module as the own module of the folder that makes. A name that matches nothing gets a note | None |
 | `editor` | Editor for source links: `vscode` or `cursor` | `vscode` |
-| `coverage.command`, `coverage.report` | Replace the first source's test command and report path, where that source does not set its own. In the command, `{report}` becomes the path to write the report to and `{reportdir}` the folder that is in: a folder of the run's own beside the report path, from which `umlv` moves what was written into place when the tests end. A command with neither writes to the report path itself. A report path must stay inside the folder its tests run in: `umlv` removes or replaces the old report at a run | See [Languages](#languages) |
+| `coverage.command`, `coverage.report` | Replace the first source's test command and report path, where that source does not set its own. In the command, `{report}` becomes the path to write the report to and `{reportdir}` the folder that is in: a folder of the run's own in `.umlv/running/`, from which `umlv` moves what was written into place when the tests end. A command with neither writes to the report path itself. A report path must be a file inside the folder its tests run in: `umlv` removes or replaces the old report at a run | See [Languages](#languages) |
 
 ## Languages
 
@@ -973,8 +988,9 @@ would only be incomplete.
 | `--serve`: a later scan fails | Say why, in the terminal and on the open pages; keep serving the last good scan; scan again at the next change |
 | `--port` without `--serve`, or not a port | Stop; usage |
 | The test run fails | Warn; use whatever report it wrote |
-| The test run is stopped, or cannot start | The report before it stays as it was, where the command can be told where to write |
+| `umlv` is stopped while the tests run, or they cannot start | The report before them stays as it was, where the command can be told where to write; a stopped plain run ends with exit code 130 |
 | The report a test run wrote cannot be moved to its place | Warn; that source is not measured in this run |
+| Another file a test run wrote beside its report cannot be moved to its place | Warn, naming up to three such files; the report is in place and is used |
 | A source file has changed since the tests that wrote its coverage report ran | Warn, naming up to three such files and counting the rest; leave their functions unmeasured, and what has one of them ungraded |
 | A source file cannot be read as code: it has a mistake in it, cannot be opened, or nests deeper than its parser goes | Warn, naming up to three such files with the line and what the scanner said, and counting the rest; leave their functions off the page, and what holds one of them ungraded |
 | What the files held when the tests ran cannot be kept | Warn; this run still leaves out what changed during it, and later runs take the report as it is |

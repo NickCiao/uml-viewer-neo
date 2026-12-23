@@ -357,11 +357,15 @@ func TestRunningNodesOwnRunnerCoversTheSameFunctions(t *testing.T) {
 	if want := nodesCommand + " lib/heads.test.js lib/m.test.js lib/notes.test.js lib/shapes.test.js"; strings.Join(c.Args, " ") != want {
 		t.Fatalf("args = %v", c.Args)
 	}
-	if err := metrics.Run(context.Background(), root, c, io.Discard); err != nil {
+	run, err := c.Begin(root, filepath.Join(t.TempDir(), "running"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := run.Run(context.Background(), io.Discard); err != nil {
 		t.Fatalf("%v: %v", c.Args, err)
 	}
-	if err := c.Place(root); err != nil {
-		t.Fatal(err)
+	if left, err := run.Place(); left != nil || err != nil {
+		t.Fatal(left, err)
 	}
 	report, err := os.ReadFile(c.ReportIn(root))
 	if err != nil {
