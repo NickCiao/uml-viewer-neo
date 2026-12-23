@@ -169,8 +169,8 @@ report is older than whatever you change, and it counts lines by number, so `uml
 a file you have changed since by it: the functions in that file go unscored, the lamps of its
 module and of the folders it is in go out, and the header says `1 file changed since` beside the
 time of the coverage. The card of the module lists its functions, with `changed` on the ones that
-are waiting. Run `umlv --metrics` in another terminal when you want the lamps back: the page takes
-up the new report by itself. A plain `umlv` treats an old report the same way. `umlv` knows what
+are waiting. Run `umlv --metrics` in another terminal when you want the lamps back: the page keeps
+the last report while the tests run, and takes up the new one by itself when they end. A plain `umlv` treats an old report the same way. `umlv` knows what
 changed because it remembers each file as it was when it ran the tests, so let it run them: a
 report from a test run of your own is taken as it is. A file that is new or renamed since the
 tests ran counts as changed too.

@@ -36,21 +36,44 @@ type Coverage struct {
 }
 
 // Command runs a repo's tests with coverage. In Args, {report} becomes the
-// report's absolute path and {reportdir} the folder it is in. Report is
-// relative to the folder the command runs in, unless it is absolute. Note,
-// when set, is something the person should be told when the command runs.
+// absolute path the run is to write its report to, and {reportdir} the
+// folder that is in. Report is where the report is read, relative to the
+// folder the command runs in unless it is absolute. Note, when set, is
+// something the person should be told when the command runs.
 type Command struct {
 	Args, Env []string
 	Report    string
 	Note      string
 }
 
-// ReportIn is the report's path when the command runs in dir.
+// ReportIn is the report's place when the command runs in dir: where it is
+// read.
 func (c Command) ReportIn(dir string) string {
 	if filepath.IsAbs(c.Report) {
 		return c.Report
 	}
 	return filepath.Join(dir, c.Report)
+}
+
+// told is whether the command takes the path to write its report to.
+func (c Command) told() bool {
+	return slices.ContainsFunc(c.Args, func(arg string) bool {
+		return strings.Contains(arg, "{report}") || strings.Contains(arg, "{reportdir}")
+	})
+}
+
+// FreshIn is where a test run in dir writes its report. A command that
+// takes the path is given one in a folder of the run's own, beside the
+// report's place: tests can take minutes and write their report in steps,
+// and whoever reads the report meanwhile, as a served page does, still
+// finds the one before it, whole. Any other command writes where it
+// likes, which has to be the report's place.
+func (c Command) FreshIn(dir string) string {
+	place := c.ReportIn(dir)
+	if !c.told() {
+		return place
+	}
+	return filepath.Join(place+".new", filepath.Base(place))
 }
 
 const greenMax, amberMax = 8.0, 12.0

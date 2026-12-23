@@ -42,43 +42,80 @@ func TestWhatATestRunSawIsKeptForTheReportItWroteAlone(t *testing.T) {
 	var said strings.Builder
 
 	// nothing kept yet: the report is one umlv knows nothing of
-	if got := ran(dir, src, "one report", nil, &said); got != nil {
+	if got := ran(dir, src, "one report", nil); got != nil {
 		t.Fatalf("with nothing kept: %v", got)
 	}
-	// a run umlv made: what its files held is given back, and kept under .umlv/raw, by source
+	// a run umlv made: what its files held is the run's own, and is kept under .umlv/raw, by source
 	before := held{"services/api/main.go": "abc"}
-	if got := ran(dir, src, "one report", before, &said); !reflect.DeepEqual(got, before) {
+	if got := ran(dir, src, "one report", before); !reflect.DeepEqual(got, before) {
 		t.Fatalf("the run's own: %v", got)
 	}
+	remember(dir, src, "one report", before, &said)
 	kept := filepath.Join(dir, ".umlv/raw/services/api/go.tested.json")
 	if _, err := os.Stat(kept); err != nil {
 		t.Fatal(err)
 	}
-	if got := ran(dir, src, "one report", nil, &said); !reflect.DeepEqual(got, before) {
+	if got := ran(dir, src, "one report", nil); !reflect.DeepEqual(got, before) {
 		t.Fatalf("read again: %v", got)
 	}
 	// another source, or another language in the same folder, has its own
 	for _, other := range []lang.Source{{Lang: src.Lang, Root: ""}, {Lang: lang.Language{Name: "python"}, Root: src.Root}} {
-		if got := ran(dir, other, "one report", nil, &said); got != nil {
+		if got := ran(dir, other, "one report", nil); got != nil {
 			t.Fatalf("for %s: %v", other.Label(), got)
 		}
 	}
 	// a run that saw no file with functions is known all the same
-	if got := ran(dir, lang.Source{Lang: src.Lang}, "one report", held{}, &said); got == nil || len(got) != 0 {
-		t.Fatalf("a run with no files: %v", got)
-	}
-	if got := ran(dir, lang.Source{Lang: src.Lang}, "one report", nil, &said); got == nil || len(got) != 0 {
+	remember(dir, lang.Source{Lang: src.Lang}, "one report", held{}, &said)
+	if got := ran(dir, lang.Source{Lang: src.Lang}, "one report", nil); got == nil || len(got) != 0 {
 		t.Fatalf("a run with no files, read again: %v", got)
 	}
 
 	// A report that holds something else is not that run's.
-	if got := ran(dir, src, "another report", nil, &said); got != nil {
+	if got := ran(dir, src, "another report", nil); got != nil {
 		t.Fatalf("for another report: %v", got)
 	}
 	// and what cannot be read tells nothing
 	os.WriteFile(kept, []byte("{not json"), 0o644)
-	if got := ran(dir, src, "one report", nil, &said); got != nil {
+	if got := ran(dir, src, "one report", nil); got != nil {
 		t.Fatalf("with what was kept spoiled: %v", got)
+	}
+	// nor is it in the way of the next run's being kept
+	remember(dir, src, "one report", before, &said)
+	if got := ran(dir, src, "one report", nil); !reflect.DeepEqual(got, before) {
+		t.Fatalf("kept over what was spoiled: %v", got)
+	}
+	if said.Len() != 0 {
+		t.Fatalf("said %q, with nothing amiss", said.String())
+	}
+}
+
+func TestTheRunBeforeIsKeptWithTheNewOneUntilTheNextAfterIt(t *testing.T) {
+	// The new run's files are kept before its report is moved over the old
+	// one. Whoever reads the report in that moment reads the old one, and
+	// is to find it known still: taken for a report from elsewhere, it
+	// would score a file changed since by lines that have moved.
+	dir := t.TempDir()
+	src := lang.Source{Lang: lang.Language{Name: "go"}}
+	var said strings.Builder
+	first, second, third := held{"a.go": "1"}, held{"a.go": "2"}, held{"a.go": "3"}
+	remember(dir, src, "first report", first, &said)
+	remember(dir, src, "second report", second, &said)
+	for report, want := range map[string]held{"first report": first, "second report": second, "third report": nil} {
+		if got := ran(dir, src, report, nil); !reflect.DeepEqual(got, want) {
+			t.Errorf("after two runs, %s: %v, want %v", report, got, want)
+		}
+	}
+	// only the one run before: the file does not grow with every run
+	remember(dir, src, "third report", third, &said)
+	for report, want := range map[string]held{"first report": nil, "second report": second, "third report": third} {
+		if got := ran(dir, src, report, nil); !reflect.DeepEqual(got, want) {
+			t.Errorf("after three runs, %s: %v, want %v", report, got, want)
+		}
+	}
+	// a run that wrote the same report again is that report's: the files are as its tests found them
+	remember(dir, src, "third report", first, &said)
+	if got := ran(dir, src, "third report", nil); !reflect.DeepEqual(got, first) {
+		t.Errorf("the same report from another run: %v", got)
 	}
 	if said.Len() != 0 {
 		t.Fatalf("said %q, with nothing amiss", said.String())
@@ -92,14 +129,15 @@ func TestARunWhoseFilesCannotBeKeptIsStillCheckedByThemAndSaysSo(t *testing.T) {
 	files(t, dir, map[string]string{".umlv/raw/go.tested.json/taken": ""})
 	var said strings.Builder
 	before := held{"main.go": "abc"}
-	if got := ran(dir, src, "one report", before, &said); !reflect.DeepEqual(got, before) {
+	remember(dir, src, "one report", before, &said)
+	if got := ran(dir, src, "one report", before); !reflect.DeepEqual(got, before) {
 		t.Fatalf("the run's own: %v", got)
 	}
 	if !strings.HasPrefix(said.String(), "umlv: could not keep what the files held when the tests ran, so later runs will not tell a file that has changed since: ") || !strings.HasSuffix(said.String(), "\n") {
 		t.Fatalf("said %q", said.String())
 	}
 	// the runs after know nothing of the report, and take it as it is
-	if got := ran(dir, src, "one report", nil, &said); got != nil {
+	if got := ran(dir, src, "one report", nil); got != nil {
 		t.Fatalf("read again: %v", got)
 	}
 }

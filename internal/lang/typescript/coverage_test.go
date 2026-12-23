@@ -360,6 +360,9 @@ func TestRunningNodesOwnRunnerCoversTheSameFunctions(t *testing.T) {
 	if err := metrics.Run(context.Background(), root, c, io.Discard); err != nil {
 		t.Fatalf("%v: %v", c.Args, err)
 	}
+	if err := c.Place(root); err != nil {
+		t.Fatal(err)
+	}
 	report, err := os.ReadFile(c.ReportIn(root))
 	if err != nil {
 		t.Fatal(err)

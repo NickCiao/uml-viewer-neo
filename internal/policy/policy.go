@@ -129,8 +129,10 @@ func Write(root string, p Policy) error {
 		"# Editor for source links: \"vscode\" or \"cursor\".\n" +
 		"editor = " + strconv.Quote(p.Editor) + "\n\n" +
 		"# To replace the language's coverage command, uncomment and edit.\n" +
-		"# {report} in the command becomes the report path.\n" +
-		"# [coverage]\n# command = [\"make\", \"cover\"]\n# report = \"build/cover.out\"\n\n" +
+		"# {report} in the command becomes the path to write the report to: beside\n" +
+		"# report, where umlv moves it when the tests end, so that a page being\n" +
+		"# served never reads half a report.\n" +
+		"# [coverage]\n# command = [\"make\", \"cover\", \"OUT={report}\"]\n# report = \"build/cover.out\"\n\n" +
 		"# What to scan. Left alone, umlv scans every language whose marker file\n" +
 		"# (go.mod, package.json, pyproject.toml ...) it finds at the top of the\n" +
 		"# repo, and in sub-folders for languages the top does not have. To choose\n" +
