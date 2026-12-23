@@ -233,18 +233,15 @@ func (p *project) load(abs string, pk *pkg) *reading {
 }
 
 // modules is the scan's modules: one for each file read that is not all
-// tests, in path order. A file whose place in the tree another has, the
-// package's own under its name included, keeps its whole path.
+// tests, in path order. Two of them can have one place in the tree, as
+// src/shop.rs and src/shop/mod.rs do, or a file named like its package
+// and the package's own. Which of the two keeps the place is not settled
+// here: that is done for every language alike when the scans are merged.
 func (p *project) modules() []facts.Module {
-	taken := map[string]bool{}
 	files := make([]string, 0, len(p.files))
 	for f, r := range p.files {
-		if r.top.tests {
-			continue
-		}
-		files = append(files, f)
-		if pk := p.pkgOf[f]; treePlace(f, pk) == "" {
-			taken[pk.name] = true
+		if !r.top.tests {
+			files = append(files, f)
 		}
 	}
 	sort.Strings(files)
@@ -252,10 +249,6 @@ func (p *project) modules() []facts.Module {
 	for _, f := range files {
 		pk := p.pkgOf[f]
 		at := treePlace(f, pk)
-		if taken[at] {
-			at = strings.TrimSuffix(f, ".rs")
-		}
-		taken[at] = true
 		name := path.Base(at)
 		if at == "" {
 			name = pk.name

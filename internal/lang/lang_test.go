@@ -467,6 +467,44 @@ func TestMergeGivesTheRootModuleAnotherPlaceWhenAFolderOfItsNameOnlyHoldsOthers(
 	}
 }
 
+func TestMergeSettlesTheRustFilesThatShareAPlace(t *testing.T) {
+	// The Rust scanner gives each file the place it has and settles nothing. A package "shop" has
+	// lib.rs at the top, going by the package's name, and may have a module of that name as well:
+	// src/shop/mod.rs, or src/shop.rs, with or without files in a folder below it.
+	rust := Source{Lang: Language{Name: "rust"}}
+	lib := facts.Module{ID: "src/lib.rs", Name: "shop", File: "src/lib.rs"}
+	mod := facts.Module{ID: "src/shop/mod.rs", Path: "shop", Name: "shop", File: "src/shop/mod.rs"}
+	file := facts.Module{ID: "src/shop.rs", Path: "shop", Name: "shop", File: "src/shop.rs"}
+	cart := facts.Module{ID: "src/shop/cart.rs", Path: "shop/cart", Name: "cart", File: "src/shop/cart.rs"}
+	const where = `, and goes by "lib.rs", on the page and in the policy, where "shop" no longer means it.`
+	folder, shared := `The repo's top module has the name of the folder "shop"`+where, `The repo's top module shares the place "shop" with another module`+where
+	for name, c := range map[string]struct {
+		modules []facts.Module
+		want    map[string]string
+		notes   []string
+	}{
+		// the folder's own module is in the folder, and the package's own goes by its file
+		"mod.rs with a file below it": {[]facts.Module{lib, cart, mod},
+			map[string]string{"src/lib.rs": "lib.rs", "src/shop/mod.rs": "shop", "src/shop/cart.rs": "shop/cart"}, []string{folder}},
+		"a file with a folder of its name": {[]facts.Module{lib, file, cart},
+			map[string]string{"src/lib.rs": "lib.rs", "src/shop.rs": "shop", "src/shop/cart.rs": "shop/cart"}, []string{folder}},
+		// mod.rs stands for a folder though nothing else is in it
+		"mod.rs alone": {[]facts.Module{lib, mod}, map[string]string{"src/lib.rs": "lib.rs", "src/shop/mod.rs": "shop"}, []string{shared}},
+		// a plain file of the package's name makes way for the package, as one does in any language
+		"a file alone": {[]facts.Module{lib, file}, map[string]string{"src/lib.rs": "shop", "src/shop.rs": "shop.rs"}, nil},
+		// and for the file that stands for its folder, whichever the scan has first
+		"a file and mod.rs": {[]facts.Module{lib, file, mod, cart},
+			map[string]string{"src/lib.rs": "lib.rs", "src/shop.rs": "shop.rs", "src/shop/mod.rs": "shop", "src/shop/cart.rs": "shop/cart"}, []string{folder}},
+		"mod.rs and a file": {[]facts.Module{mod, cart, file, lib},
+			map[string]string{"src/lib.rs": "lib.rs", "src/shop.rs": "shop.rs", "src/shop/mod.rs": "shop", "src/shop/cart.rs": "shop/cart"}, []string{folder}},
+	} {
+		got := merge([]Source{rust}, facts.Scan{Lang: "rust", Modules: c.modules})
+		if !reflect.DeepEqual(places(got), c.want) || !reflect.DeepEqual(got.Notes, c.notes) {
+			t.Errorf("%s: places = %v, notes = %q", name, places(got), got.Notes)
+		}
+	}
+}
+
 func TestMergeTellsApartTwoModulesWithOneIDAndKeepsTheirImports(t *testing.T) {
 	a := facts.Scan{Lang: "go", Modules: []facts.Module{
 		{ID: "app", Path: "services/a", Dir: "services/a", Imports: []facts.Import{{To: "app/db", Project: true}}},
