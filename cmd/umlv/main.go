@@ -11,13 +11,15 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
+	"math/rand/v2"
 	"os"
 	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
-	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -102,10 +104,11 @@ func run(args []string, stdout, stderr io.Writer, open func(string) error, now f
 const interrupted = 130
 
 // stoppable is a context that is done when umlv is told to stop: by a
-// Ctrl-C, or by the signal a kill sends. The second is its cause then, for
-// the tests umlv runs have not heard it, where a Ctrl-C at a terminal
-// reaches them as well. Told a second time, umlv ends at once, as any
-// program does.
+// Ctrl-C, or by the signal a kill sends. A Ctrl-C typed at the terminal
+// umlv runs at the front of reaches the tests umlv runs as well. Any other
+// signal came to umlv alone, as far as umlv can tell, and is the cause of
+// the context then, for the tests to be told. Told a second time, umlv
+// ends at once, as any program does.
 func stoppable() (context.Context, context.CancelFunc) {
 	ctx, cancel := context.WithCancelCause(context.Background())
 	heard := make(chan os.Signal, 1)
@@ -114,7 +117,7 @@ func stoppable() (context.Context, context.CancelFunc) {
 		defer signal.Stop(heard)
 		select {
 		case by := <-heard:
-			if by != os.Interrupt {
+			if by != os.Interrupt || !atFront() {
 				cancel(metrics.PassOn{Signal: by})
 			}
 			cancel(nil)
@@ -123,6 +126,9 @@ func stoppable() (context.Context, context.CancelFunc) {
 	}()
 	return ctx, func() { cancel(nil) }
 }
+
+// atFront is atTerminal, for tests to say what umlv runs at.
+var atFront = atTerminal
 
 // once scans one time and opens the page. A scan that runs the tests hears
 // the signal that stops it, where any other is ended by it: the tests are
@@ -734,27 +740,43 @@ func write(ctx context.Context, root string, p facts.Page) (string, []byte, erro
 }
 
 // put writes a file whole or not at all: beside its place first, then moved
-// into it, so that whoever reads it while umlv writes never finds half. It
-// is written under a name of its own, for another umlv may be writing the
-// same file.
+// into it, so that whoever reads it while umlv writes never finds half.
 func put(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	beside := fmt.Sprintf("%s.%d-%d.new", path, os.Getpid(), puts.Add(1))
-	err := os.WriteFile(beside, data, 0o644)
+	beside, err := besideOf(path)
+	if err != nil {
+		return err
+	}
+	_, err = beside.Write(data)
+	if closed := beside.Close(); err == nil {
+		err = closed
+	}
 	if err == nil {
-		err = os.Rename(beside, path)
+		err = os.Rename(beside.Name(), path)
 	}
 	if err != nil {
-		os.Remove(beside)
+		os.Remove(beside.Name())
 	}
 	return err
 }
 
-// puts counts the files this umlv has put, which with its process id makes
-// a name no other writer has.
-var puts atomic.Int64
+// besideOf makes a new file beside path, under a name nothing else has.
+// Another umlv may be writing the same file, and whatever else is there by
+// a name is not umlv's to write to or through. Who may read the file is
+// left to the person's umask, which os.CreateTemp does not leave it to.
+func besideOf(path string) (*os.File, error) {
+	var made *os.File
+	err := fs.ErrExist
+	for try := 0; try < 1000 && errors.Is(err, fs.ErrExist); try++ {
+		made, err = os.OpenFile(path+"."+newName()+".new", os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	}
+	return made, err
+}
+
+// newName is a name drawn by chance, for a file that is to be no other's.
+var newName = func() string { return strconv.FormatUint(rand.Uint64(), 36) }
 
 // summary says what the scan found; ranMetrics is whether --metrics was
 // given. With nothing to show it names the cause, never --metrics.

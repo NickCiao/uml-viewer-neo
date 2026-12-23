@@ -129,9 +129,48 @@ func TestWhileTestsRunInAnotherUmlvTheReportBeforeThemIsStillTheOneRead(t *testi
 // TestMain gives tests that are stopped a moment to end in, where umlv
 // gives them ten seconds: most of the tests here that are stopped never
 // hear of it, and are killed when that is up.
+//
+// Started with asItself set, these tests are umlv instead: for a test that
+// needs a umlv it can end.
 func TestMain(m *testing.M) {
+	if os.Getenv(asItself) != "" {
+		main()
+	}
 	metrics.Teardown = 300 * time.Millisecond
 	os.Exit(m.Run())
+}
+
+const asItself = "UMLV_TESTS_AS_UMLV"
+
+func TestAStoppedScanIsWaitedForLongerThanItsTestsAreGivenToEnd(t *testing.T) {
+	// else umlv would be gone before them, with their folder left behind
+	patiently(t)
+	o, err := parseArgs([]string{"--metrics"}, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.clearing() <= metrics.Teardown {
+		t.Errorf("a stopped scan is waited for %v, and its tests are given %v", o.clearing(), metrics.Teardown)
+	}
+	if o, _ := parseArgs(nil, io.Discard); o.clearing() != 0 {
+		t.Errorf("a stopped scan that runs no tests is waited for %v", o.clearing())
+	}
+}
+
+func TestWhatTheTestsSayAsTheyEndIsHeardThoughUmlvSaysNoMore(t *testing.T) {
+	// umlv falls silent when it is stopped. The tests are not umlv: what
+	// they say goes where umlv's words go, and not by way of umlv.
+	dir := copyShop(t)
+	ctx, cancel := context.WithCancelCause(context.Background())
+	out := &stopsAt{word: "begun", stop: func() { cancel(metrics.PassOn{Signal: syscall.SIGTERM}) }}
+	script := `trap 'echo clearing up; kill $worker; exit 3' TERM; sleep 5 & worker=$!; echo "beg""un"; wait`
+	c := metrics.Command{Args: []string{"sh", "-c", script, "{report}"}, Report: ".umlv/raw/cover.out"}
+	if _, ran := runTests(ctx, dir, dir, lang.Source{Lang: golang.Lang}, true, c, quiet{ctx, out}); ran {
+		t.Error("tests that were stopped ran to their end")
+	}
+	if said := out.said.String(); !strings.HasPrefix(said, "umlv: running ") || !strings.Contains(said, "clearing up\n") {
+		t.Errorf("heard %q; want what umlv said before the stop and what the tests said after it", said)
+	}
 }
 
 // patiently gives stopped tests the time umlv really gives them, for the

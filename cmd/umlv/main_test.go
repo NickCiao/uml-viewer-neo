@@ -113,13 +113,30 @@ func TestAFileIsWrittenBesideItsPlaceAndMovedIntoIt(t *testing.T) {
 	if left, _ := filepath.Glob(path + "*"); len(left) != 1 {
 		t.Errorf("files left: %v, want only the one", left)
 	}
-	// It is written under a name no other writer has: another umlv may be
-	// writing the same file, and neither is to move the other's half into place.
-	files(t, filepath.Dir(path), map[string]string{"data.json.new/inside": "something else by the name umlv once wrote under"})
-	if err := put(path, []byte("the third")); err != nil {
-		t.Errorf("with something else beside it: %v", err)
+	// It is written under a name nothing else has. Another umlv may be
+	// writing the same file, and what is there by a name already is not
+	// umlv's to write to, or through.
+	names, was := []string{"taken", "linked", "free"}, newName
+	newName = func() string { name := names[0]; names = names[1:]; return name }
+	files(t, filepath.Dir(path), map[string]string{"data.json.taken.new": "another's", "theirs": "another's"})
+	if err := os.Symlink(filepath.Join(filepath.Dir(path), "theirs"), path+".linked.new"); err != nil {
+		t.Fatal(err)
 	}
-	os.RemoveAll(path + ".new")
+	err = put(path, []byte("the third"))
+	if newName = was; err != nil {
+		t.Errorf("with the first names it drew taken: %v", err)
+	}
+	for _, theirs := range []string{path + ".taken.new", filepath.Join(filepath.Dir(path), "theirs")} {
+		if text, _ := os.ReadFile(theirs); string(text) != "another's" {
+			t.Errorf("%s now holds %q", filepath.Base(theirs), text)
+		}
+	}
+	if st, err := os.Lstat(path); err != nil || !st.Mode().IsRegular() {
+		t.Errorf("the file put is %v, %v; want a file of its own", st.Mode(), err)
+	}
+	if now, _ := os.ReadFile(path); string(now) != "the third" || len(names) != 0 {
+		t.Errorf("the file holds %q, with names left to draw: %v", now, names)
+	}
 	// one that cannot take its place says so, and leaves nothing beside it
 	taken := filepath.Join(filepath.Dir(path), "taken")
 	files(t, taken, map[string]string{"inside": ""})

@@ -4,8 +4,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -23,13 +25,15 @@ func TestTestsStoppedHalfWayLeaveTheReportBeforeThemAsItWas(t *testing.T) {
 	unstopped(t)
 	patiently(t)
 	for _, c := range []struct {
-		how       string
-		by        syscall.Signal
-		testsHear bool
+		how      string
+		by       syscall.Signal
+		terminal bool // umlv runs at the front of one, where a Ctrl-C is typed
 	}{
-		{"a Ctrl-C at a terminal, which the tests hear as well", syscall.SIGINT, true},
-		{"a kill of umlv alone, which umlv passes on", syscall.SIGTERM, false},
+		{"a Ctrl-C at the terminal, which the tests hear as well", syscall.SIGINT, true},
+		{"the signal of a Ctrl-C sent to umlv alone, which umlv passes on", syscall.SIGINT, false},
+		{"a kill of umlv alone, which umlv passes on", syscall.SIGTERM, true},
 	} {
+		at(t, c.terminal)
 		dir := copyShop(t)
 		tested(t, dir)
 		was := kept(t, dir)
@@ -46,7 +50,7 @@ func TestTestsStoppedHalfWayLeaveTheReportBeforeThemAsItWas(t *testing.T) {
 			ended <- said{code, out, errOut}
 		}()
 		eventually(t, "the tests write the start of their report", func() bool { return staged(dir) != "" })
-		if c.testsHear {
+		if c.terminal && c.by == syscall.SIGINT { // as the terminal sends it: to all at its front
 			pid, _ := os.ReadFile(filepath.Join(notes, "pid"))
 			var tests int
 			fmt.Sscan(string(pid), &tests)
@@ -80,20 +84,30 @@ func TestTestsStoppedHalfWayLeaveTheReportBeforeThemAsItWas(t *testing.T) {
 	}
 }
 
-func TestUmlvIsStoppedByACtrlCAndByAKillWhichItIsToPassOn(t *testing.T) {
+func TestUmlvIsStoppedByACtrlCAndByAKillAndKnowsWhichItIsToPassOn(t *testing.T) {
 	unstopped(t)
-	for by, cause := range map[syscall.Signal]error{syscall.SIGINT: context.Canceled, syscall.SIGTERM: metrics.PassOn{Signal: syscall.SIGTERM}} {
+	for _, c := range []struct {
+		by       syscall.Signal
+		terminal bool
+		cause    error
+	}{
+		{syscall.SIGINT, true, context.Canceled}, // typed at the terminal: the tests have had it
+		{syscall.SIGINT, false, metrics.PassOn{Signal: syscall.SIGINT}},
+		{syscall.SIGTERM, true, metrics.PassOn{Signal: syscall.SIGTERM}},
+		{syscall.SIGTERM, false, metrics.PassOn{Signal: syscall.SIGTERM}},
+	} {
+		at(t, c.terminal)
 		ctx, stop := stoppable()
-		if err := syscall.Kill(os.Getpid(), by); err != nil {
+		if err := syscall.Kill(os.Getpid(), c.by); err != nil {
 			t.Fatal(err)
 		}
 		select {
 		case <-ctx.Done():
 		case <-time.After(10 * time.Second):
-			t.Fatalf("%v did not stop umlv", by)
+			t.Fatalf("%v did not stop umlv", c.by)
 		}
-		if got := context.Cause(ctx); got != cause {
-			t.Errorf("stopped by %v, the cause is %v; want %v", by, got, cause)
+		if got := context.Cause(ctx); got != c.cause {
+			t.Errorf("stopped by %v, at a terminal %v, the cause is %v; want %v", c.by, c.terminal, got, c.cause)
 		}
 		stop()
 	}
@@ -102,6 +116,50 @@ func TestUmlvIsStoppedByACtrlCAndByAKillWhichItIsToPassOn(t *testing.T) {
 	stop()
 	if <-ctx.Done(); context.Cause(ctx) != context.Canceled {
 		t.Errorf("ended by umlv itself, the cause is %v", context.Cause(ctx))
+	}
+}
+
+// at says whether umlv runs at the front of a terminal, for the length of a
+// test: the tests themselves may run at one or at none.
+func at(t *testing.T, terminal bool) {
+	t.Helper()
+	was := atFront
+	atFront = func() bool { return terminal }
+	t.Cleanup(func() { atFront = was })
+}
+
+func TestToldToStopASecondTimeUmlvEndsAtOnce(t *testing.T) {
+	// Tests that will not end keep umlv for ten seconds. Whoever cannot wait
+	// says so again, and umlv ends of it as any program does. This umlv is a
+	// program of its own, for it is to die.
+	dir := copyShop(t)
+	slowly(t, dir, `trap '' INT TERM; echo half > "$0"; sleep 30`)
+	itself := exec.Command(os.Args[0], "--metrics", "--no-open", dir)
+	itself.Env = append(os.Environ(), asItself+"=1")
+	itself.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // with its tests, and apart from these
+	if err := itself.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { syscall.Kill(-itself.Process.Pid, syscall.SIGKILL) }) // its tests too, which heed nothing else
+	ended := make(chan error, 1)
+	go func() { ended <- itself.Wait() }()
+	eventually(t, "the tests write the start of their report", func() bool { return staged(dir) != "" })
+
+	itself.Process.Signal(syscall.SIGTERM)
+	select {
+	case err := <-ended:
+		t.Fatalf("told to stop once, umlv did not wait for its tests: %v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	itself.Process.Signal(syscall.SIGTERM)
+	select {
+	case err := <-ended:
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) || exit.Exited() {
+			t.Errorf("told to stop a second time, umlv ended with %v; want it ended by the signal", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("told to stop a second time, umlv went on waiting for its tests")
 	}
 }
 

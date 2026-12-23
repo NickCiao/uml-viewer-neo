@@ -353,18 +353,24 @@ their report:
   tests that were running, and of those that had not begun. (Tests of
   another source that had ended by then have their report in place.)
   Stopped means `umlv` is: by Ctrl-C, or by the signal a plain `kill`
-  sends. The tests are not killed for it. A Ctrl-C at a terminal reaches
-  them as it reaches `umlv`, and a `kill` of `umlv` alone is passed on to
-  them; they then have ten seconds to end, clearing up after themselves
-  as they would with no `umlv` there, and are killed only when that is
-  up. `umlv` waits for them, clears their folder away, and ends with exit
-  code 130 (a served page's `umlv` ends as it always does). A second
-  Ctrl-C ends `umlv` at once, with nothing cleared. However the tests took
-  the stop, what they wrote is dropped. Tests that are killed by
-  themselves, with `umlv` left running, are tests that failed: `umlv`
-  uses whatever report they wrote, as it does for any failing run. An
-  `umlv` that is killed outright clears nothing; a later run with
-  `--metrics` clears away the folders of runs a day old.
+  sends. The tests are not killed for it. A Ctrl-C typed at the terminal
+  `umlv` runs at the front of reaches them as it reaches `umlv`. Any
+  other signal is taken to have come to `umlv` alone, and is passed on to
+  the command `umlv` started, which is to tell what it started in turn.
+  `umlv` cannot see who sent a signal, so it is wrong twice: a script
+  that signals a whole group of programs, `umlv` among them, tells the
+  tests twice; and the signal of a Ctrl-C sent to a `umlv` alone that
+  runs at the front of a terminal is taken for one typed there, and not
+  passed on. The tests then have ten seconds to end, clearing up after
+  themselves as they would with no `umlv` there, and are killed only
+  when that is up. `umlv` waits for them, clears their folder away, and
+  ends with exit code 130 (a served page's `umlv` ends as it always
+  does). Told a second time, `umlv` ends at once, with nothing cleared.
+  However the tests took the stop, what they wrote is dropped. Tests
+  that are killed by themselves, with `umlv` left running, are tests
+  that failed: `umlv` uses whatever report they wrote, as it does for
+  any failing run. An `umlv` that is killed outright clears nothing; a
+  later run with `--metrics` clears away the folders of runs a day old.
 - **What the tests say** goes straight to where `umlv`'s own words go, not
   by way of `umlv`: a terminal is one to them too, and `umlv` does not
   wait for what they leave running once they have ended.
@@ -1005,7 +1011,7 @@ would only be incomplete.
 | `--serve`: a later scan fails | Say why, in the terminal and on the open pages; keep serving the last good scan; scan again at the next change |
 | `--port` without `--serve`, or not a port | Stop; usage |
 | The test run fails | Warn; use whatever report it wrote |
-| `umlv` is stopped while the tests run, or before they begin | The tests are left ten seconds to end by themselves; their report from before stays as it was; a stopped plain run ends with exit code 130 |
+| `umlv` is stopped while the tests run, or before they begin | The tests are left ten seconds to end by themselves; their report from before stays as it was, where the command can be told where to write; a stopped plain run ends with exit code 130 |
 | The tests cannot start | The report before them stays as it was, where the command can be told where to write |
 | The report a test run wrote cannot be moved to its place | Warn; that source is not measured in this run |
 | Another file a test run wrote beside its report cannot be moved to its place | Warn, naming up to three such files; the report is in place and is used |

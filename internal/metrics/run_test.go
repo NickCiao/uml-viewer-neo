@@ -364,7 +364,7 @@ func TestAReportThatCannotBeMovedIsCopiedBesideItsPlaceAndMovedFromThere(t *test
 	// .umlv on one disk and build on another, as a container may have them
 	root := t.TempDir()
 	write(t, root, map[string]string{"build/cover.out": "old\n"})
-	c := Command{Args: []string{"sh", "-c", "echo new > {report}; echo page > {reportdir}/page.html"}, Report: "build/cover.out"}
+	c := Command{Args: []string{"sh", "-c", "echo new > {report}; chmod 640 {report}; echo page > {reportdir}/page.html"}, Report: "build/cover.out"}
 	a, scratch := begin(t, root, c)
 	if err := a.Run(context.Background(), &bytes.Buffer{}); err != nil {
 		t.Fatal(err)
@@ -384,8 +384,9 @@ func TestAReportThatCannotBeMovedIsCopiedBesideItsPlaceAndMovedFromThere(t *test
 	if len(moved) != 4 || moved[1] != "build -> cover.out" || moved[3] != "build -> page.html" {
 		t.Fatalf("moves: %q", moved)
 	}
-	if info, err := os.Stat(filepath.Join(root, "build/cover.out")); err != nil || info.Mode().Perm() != 0o644 {
-		t.Fatalf("the report is %v, %v", info.Mode(), err)
+	// and is whose its tool made it, as one that was moved would be
+	if info, err := os.Stat(filepath.Join(root, "build/cover.out")); err != nil || info.Mode().Perm() != 0o640 {
+		t.Fatalf("the report is %v, %v; want it kept from others as its tool kept it", info.Mode(), err)
 	}
 }
 
