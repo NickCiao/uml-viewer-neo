@@ -41,7 +41,7 @@ func serve(ctx context.Context, o options, stdout, stderr io.Writer, open func(s
 	defer ln.Close()
 	stdout, stderr = quiet{ctx, stdout}, quiet{ctx, stderr}
 	scan := func() (result, error) {
-		return until(ctx, func() (result, error) { return scanned(ctx, o, stdout, stderr, now) })
+		return until(ctx, o.clearing(), func() (result, error) { return scanned(ctx, o, stdout, stderr, now) })
 	}
 	w := watching(o.root) // before the scan: what is saved while it runs is news
 	r, err := scan()
@@ -118,11 +118,13 @@ func (w watch) first(reports []string) string {
 	return w.sources + w.written + live.Files(reports)
 }
 
-// until returns what the scan makes, or errStopped as soon as ctx is done.
-// A scan cannot be stopped half way, so it is left to end by itself: it
-// writes nothing once ctx is done, and says nothing. One that fails is
-// asked whether ctx is about to be done: it may have failed of the Ctrl-C.
-func until(ctx context.Context, scan func() (result, error)) (result, error) {
+// until returns what the scan makes, or errStopped once ctx is done. A
+// scan cannot be stopped half way, so it is left to end by itself: it
+// writes nothing once ctx is done, and says nothing. It is waited for no
+// longer than clearing, which is what its tests need to clear up after
+// themselves. One that fails is asked whether ctx is about to be done: it
+// may have failed of the Ctrl-C.
+func until(ctx context.Context, clearing time.Duration, scan func() (result, error)) (result, error) {
 	type made struct {
 		r   result
 		err error
@@ -136,6 +138,10 @@ func until(ctx context.Context, scan func() (result, error)) (result, error) {
 	select {
 	case m = <-done:
 	case <-ctx.Done():
+		select {
+		case <-done:
+		case <-time.After(clearing):
+		}
 	}
 	if ctx.Err() != nil || (m.err != nil && stopping(ctx)) {
 		return result{}, errStopped

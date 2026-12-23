@@ -5,6 +5,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -17,6 +18,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 	"time"
 
 	"uml-viewer-neo/internal/facts"
@@ -50,6 +52,16 @@ type options struct {
 // tests is whether this scan is to run the repo's tests.
 func (o options) tests() bool { return o.metrics && !o.later }
 
+// clearing is how long a scan that was stopped is waited for: tests that
+// were stopped with it have a folder of their own to clear away, which
+// takes them a moment, and a scan without tests has nothing to end well.
+func (o options) clearing() time.Duration {
+	if o.tests() {
+		return 2 * time.Second
+	}
+	return 0
+}
+
 // writes is whether this scan may write a policy where there is none.
 func (o options) writes(ctx context.Context) bool { return !o.later && ctx.Err() == nil }
 
@@ -69,20 +81,46 @@ func run(args []string, stdout, stderr io.Writer, open func(string) error, now f
 		return fail(err, stderr)
 	}
 	if o.serve {
-		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+		ctx, stop := signal.NotifyContext(context.Background(), stops...)
 		defer stop()
 		err = serve(ctx, o, stdout, stderr, open, now)
 	} else {
-		var r result
-		r, err = scanned(context.Background(), o, stdout, stderr, now)
-		if err == nil {
-			openPage(o, r.out, open, stderr)
-		}
+		err = once(o, stdout, stderr, open, now)
 	}
-	if err != nil {
+	switch {
+	case errors.Is(err, errStopped):
+		return interrupted
+	case err != nil:
 		return fail(err, stderr)
 	}
 	return 0
+}
+
+// interrupted is the exit code of a run that was stopped, as a shell gives
+// it to a program that a Ctrl-C ended.
+const interrupted = 130
+
+// stops are the signals that stop umlv: a Ctrl-C, and the one a kill sends.
+var stops = []os.Signal{os.Interrupt, syscall.SIGTERM}
+
+// once scans one time and opens the page. A scan that runs the tests hears
+// the signal that stops it, where any other is ended by it: the tests are
+// stopped, and what they were writing is cleared away before umlv ends.
+func once(o options, stdout, stderr io.Writer, open func(string) error, now func() time.Time) error {
+	scan := func() (result, error) { return scanned(context.Background(), o, stdout, stderr, now) }
+	if o.tests() {
+		ctx, stop := signal.NotifyContext(context.Background(), stops...)
+		defer stop()
+		stdout, stderr := quiet{ctx, stdout}, quiet{ctx, stderr}
+		scan = func() (result, error) {
+			return until(ctx, o.clearing(), func() (result, error) { return scanned(ctx, o, stdout, stderr, now) })
+		}
+	}
+	r, err := scan()
+	if err == nil {
+		openPage(o, r.out, open, stderr)
+	}
+	return err
 }
 
 // scanned makes the page and says what the scan found. Once ctx is done it
@@ -494,12 +532,16 @@ func measure(ctx context.Context, o options, p part, first bool, stderr io.Write
 // place. It reports whether there is a report of theirs to read there,
 // or would be had they written one.
 func reported(ctx context.Context, root, dir string, p part, first bool, c metrics.Command, stderr io.Writer) bool {
-	if !runTests(ctx, dir, p.src, first, c, stderr) {
-		c.Drop(dir)
+	run, ran := runTests(ctx, root, dir, p.src, first, c, stderr)
+	switch {
+	case !ran:
 		fmt.Fprintln(stderr, "umlv:", p.src.Lang.CoverageHint)
-		return false
+	case ctx.Err() == nil:
+		return placed(root, c.ReportIn(dir), p, run, stderr)
 	}
-	return placed(root, dir, p, c, stderr)
+	// stopped, however the tests took it: what they wrote is half a report at best
+	run.Drop()
+	return false
 }
 
 // coverageCommand is the language's command for the source in dir, with the
@@ -523,7 +565,7 @@ func coverageCommand(p part, root, dir string) metrics.Command {
 
 // runTests runs the source's coverage command in dir and reports whether it
 // ran, even to a failing exit. It warns when it did not start.
-func runTests(ctx context.Context, dir string, src lang.Source, first bool, c metrics.Command, stderr io.Writer) bool {
+func runTests(ctx context.Context, root, dir string, src lang.Source, first bool, c metrics.Command, stderr io.Writer) (*metrics.Attempt, bool) {
 	if len(c.Args) == 0 {
 		// [coverage] is the first source's; any other needs a table of its own
 		where := "set [coverage] in " + policy.File
@@ -531,7 +573,7 @@ func runTests(ctx context.Context, dir string, src lang.Source, first bool, c me
 			where = fmt.Sprintf("list the sources in %s and give this one a command", policy.File)
 		}
 		fmt.Fprintf(stderr, "umlv: no known way to run the %s tests; %s\n", src.Label(), where)
-		return false
+		return nil, false
 	}
 	where := ""
 	if src.Root != "" {
@@ -541,12 +583,20 @@ func runTests(ctx context.Context, dir string, src lang.Source, first bool, c me
 	if c.Note != "" {
 		fmt.Fprintln(stderr, "umlv:", c.Note)
 	}
-	return ended(ctx, metrics.Run(ctx, dir, c, stderr), stderr)
+	run, err := c.Begin(dir, running(root))
+	if err == nil {
+		err = run.Run(ctx, stderr)
+	}
+	return run, ended(ctx, err, stderr)
 }
 
+// running is the folder of umlv's own in which each test run is given one
+// to write in: beside the reports, and none of them.
+func running(root string) string { return filepath.Join(root, ".umlv", "running") }
+
 // ended says how a test run ended, and reports whether it ran. Tests that
-// died of a signal as umlv was being stopped died of the same Ctrl-C:
-// nothing is said of them.
+// failed as umlv was being stopped, by a signal or with an exit code of
+// their own, failed of the same Ctrl-C: nothing is said of them.
 func ended(ctx context.Context, err error, stderr io.Writer) bool {
 	var exit *exec.ExitError
 	switch {
@@ -555,7 +605,7 @@ func ended(ctx context.Context, err error, stderr io.Writer) bool {
 	case !errors.As(err, &exit):
 		fmt.Fprintln(stderr, "umlv:", explain(err))
 		return false
-	case !exit.Exited() && stopping(ctx):
+	case stopping(ctx):
 		return false
 	}
 	fmt.Fprintf(stderr, "umlv: tests exited with code %d; using whatever report they wrote\n", exit.ExitCode())
@@ -583,11 +633,20 @@ type written struct {
 // readReport reads the report c names, and says which writing of it this is.
 func readReport(root string, l lang.Language, c metrics.Command, scan facts.Scan) (metrics.Coverage, written, error) {
 	path := c.ReportIn(root)
-	st, err := os.Stat(path)
-	if c.Report == "" || err != nil {
+	if c.Report == "" {
 		return metrics.Coverage{}, written{}, fmt.Errorf("no coverage report at %s", path)
 	}
-	data, err := os.ReadFile(path)
+	f, err := os.Open(path)
+	if err != nil {
+		return metrics.Coverage{}, written{}, fmt.Errorf("no coverage report at %s", path)
+	}
+	defer f.Close()
+	// the time and the bytes of the one file: a test run may put another in its place between the two
+	st, err := f.Stat()
+	if err != nil {
+		return metrics.Coverage{}, written{}, err
+	}
+	data, err := io.ReadAll(f)
 	if err != nil {
 		return metrics.Coverage{}, written{}, err
 	}
@@ -638,16 +697,26 @@ func write(ctx context.Context, root string, p facts.Page) (string, []byte, erro
 }
 
 // put writes a file whole or not at all: beside its place first, then moved
-// into it, so that whoever reads it while umlv writes never finds half.
+// into it, so that whoever reads it while umlv writes never finds half. It
+// is written under a name of its own, for another umlv may be writing the
+// same file.
 func put(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	beside := path + ".new"
-	if err := os.WriteFile(beside, data, 0o644); err != nil {
+	beside, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.new")
+	if err != nil {
 		return err
 	}
-	return os.Rename(beside, path)
+	_, err = beside.Write(data)
+	err = cmp.Or(err, beside.Close(), os.Chmod(beside.Name(), 0o644))
+	if err == nil {
+		err = os.Rename(beside.Name(), path)
+	}
+	if err != nil {
+		os.Remove(beside.Name())
+	}
+	return err
 }
 
 // summary says what the scan found; ranMetrics is whether --metrics was

@@ -113,6 +113,21 @@ func TestAFileIsWrittenBesideItsPlaceAndMovedIntoIt(t *testing.T) {
 	if left, _ := filepath.Glob(path + "*"); len(left) != 1 {
 		t.Errorf("files left: %v, want only the one", left)
 	}
+	if st, err := os.Stat(path); err != nil || st.Mode().Perm() != 0o644 {
+		t.Errorf("the file is %v, %v; want one that others can read", st.Mode(), err)
+	}
+	// one that cannot take its place says so, and leaves nothing beside it
+	taken := filepath.Join(filepath.Dir(path), "taken")
+	files(t, taken, map[string]string{"inside": ""})
+	if err := put(taken, []byte("the third")); err == nil {
+		t.Error("a file was put where a folder is")
+	}
+	if left, _ := filepath.Glob(taken + "*"); len(left) != 1 {
+		t.Errorf("files left: %v, want only the folder", left)
+	}
+	if err := put(filepath.Join(path, "under", "a file"), nil); err == nil {
+		t.Error("a file was put under a file")
+	}
 }
 
 func TestScansEverySampleRepoEndToEnd(t *testing.T) {

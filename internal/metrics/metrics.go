@@ -62,20 +62,6 @@ func (c Command) told() bool {
 	})
 }
 
-// FreshIn is where a test run in dir writes its report. A command that
-// takes the path is given one in a folder of the run's own, beside the
-// report's place: tests can take minutes and write their report in steps,
-// and whoever reads the report meanwhile, as a served page does, still
-// finds the one before it, whole. Any other command writes where it
-// likes, which has to be the report's place.
-func (c Command) FreshIn(dir string) string {
-	place := c.ReportIn(dir)
-	if !c.told() {
-		return place
-	}
-	return filepath.Join(place+".new", filepath.Base(place))
-}
-
 const greenMax, amberMax = 8.0, 12.0
 
 // Bands describes each grade's cut-off on μ + σ, for the card.
