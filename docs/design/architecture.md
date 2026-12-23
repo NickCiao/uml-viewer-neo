@@ -333,12 +333,26 @@ their report:
   scored by the old lines, and `data.json` has no `staleKnown`. Let
   `umlv --metrics` run the tests, with your own command under `[coverage]`
   if need be, and it keeps track.
+- **While the tests run** the report before them stays where it is read.
+  Tests can take minutes and write their report in steps, and a served
+  page reads the report whenever it changes: half a report would score
+  the code wrongly, and as a report `umlv` knows nothing of yet. So the
+  tests are told to write in a folder of their own beside the report's
+  place (`cover.out.new/cover.out` for `cover.out`), and when they end
+  `umlv` first keeps what the files held, then moves the report into
+  place, with whatever else the tool wrote beside it. What it keeps holds
+  the run before as well, so whoever reads in the moment between the two
+  still finds the old report known. Tests that are stopped half way leave
+  the report before them as it was; tests that run to their end and write
+  no report leave none.
 - **What it cannot tell.** Two things are left:
-  - Under `--serve`, while `umlv --metrics` runs in another terminal, the
-    report on disk is one the tests are still writing, and what that run
-    keeps of the files comes only when it ends. Until then the page takes
-    the half-written report as it is, a file saved meanwhile included; when
-    the run ends the page is right.
+  - A coverage command of your own that is not told where to write, having
+    neither `{report}` nor `{reportdir}` in it, writes straight to the
+    report's place. While it runs under `umlv --metrics`, a page served
+    from another terminal reads what is there: nothing at first, then a
+    report that may be half written, and that `umlv` knows nothing of
+    until the run ends. A file saved meanwhile is then scored by the old
+    lines. When the run ends the page is right.
   - A coverage command that itself writes into a source file on every run
     leaves that file changed "while the tests ran" each time.
 
@@ -756,7 +770,7 @@ languages cannot drift apart.
 | `omit` | Folders or modules left out of the page, its grades and the summary, named by their place in the tree (`orders/legacy`) or, when no box goes by that name, their path in the repo (`src/generated`); an entry also covers what is inside it. A note says how many were left out and names any entry that matched nothing | Nothing |
 | `proposals` | Other ways to group the folders, as `[[proposals]]` tables: a `name`, a `groups` table and, optionally, an `omit` list. Under `groups`, a place in the proposal's tree (`shop`, `"shop/pricing"`) is given the folders or modules to put there, named as the page names them. Each keeps its own name under the new place and what is inside it comes along, so `shop = ["orders"]` turns `orders/cart` into `shop/orders/cart`. When two names cover a module, the longer wins, so a module can leave a folder that goes elsewhere. `omit` leaves modules out of that proposal only, named as the policy's own `omit` names them. Proposals read the scan after `omit` and do not change the page as built, its grades or the summary. A proposal with no letter or digit in its name stops the run; so do two whose names read the same in a link, a group that is not a path, and a name in two groups. So does a group called `omit` or `libraries`: every key written below `[proposals.groups]` is one of its groups, so a list of the policy's own written there by mistake would be taken for one without a word. A proposal that would put two modules on one place is left off the page with a note, and the rest of the page is made: the code can come to that with the policy as it was. So is one with a group at or below the name of the repo's top module while that module stays where it is, since the page would draw the top module as the own module of the folder that makes. A name that matches nothing gets a note | None |
 | `editor` | Editor for source links: `vscode` or `cursor` | `vscode` |
-| `coverage.command`, `coverage.report` | Replace the first source's test command and report path, where that source does not set its own. A report path must stay inside the folder its tests run in: `umlv` removes the old report before a run | See [Languages](#languages) |
+| `coverage.command`, `coverage.report` | Replace the first source's test command and report path, where that source does not set its own. In the command, `{report}` becomes the path to write the report to and `{reportdir}` the folder that is in: a folder of the run's own beside the report path, from which `umlv` moves what was written into place when the tests end. A command with neither writes to the report path itself. A report path must stay inside the folder its tests run in: `umlv` removes or replaces the old report at a run | See [Languages](#languages) |
 
 ## Languages
 
@@ -959,6 +973,8 @@ would only be incomplete.
 | `--serve`: a later scan fails | Say why, in the terminal and on the open pages; keep serving the last good scan; scan again at the next change |
 | `--port` without `--serve`, or not a port | Stop; usage |
 | The test run fails | Warn; use whatever report it wrote |
+| The test run is stopped, or cannot start | The report before it stays as it was, where the command can be told where to write |
+| The report a test run wrote cannot be moved to its place | Warn; that source is not measured in this run |
 | A source file has changed since the tests that wrote its coverage report ran | Warn, naming up to three such files and counting the rest; leave their functions unmeasured, and what has one of them ungraded |
 | A source file cannot be read as code: it has a mistake in it, cannot be opened, or nests deeper than its parser goes | Warn, naming up to three such files with the line and what the scanner said, and counting the rest; leave their functions off the page, and what holds one of them ungraded |
 | What the files held when the tests ran cannot be kept | Warn; this run still leaves out what changed during it, and later runs take the report as it is |

@@ -57,10 +57,25 @@ func before(root string, scan facts.Scan, tests bool) held {
 // report written since, by a test run of the person's own or by CI, is
 // not that run's: the memory says nothing of it, and it is taken as it is.
 // The report's time would not tell the two apart as well: a copy of the
-// repo, or a touch, gives the same report another.
+// repo, or a touch, gives the same report another. Was is the same of the
+// run before: its report is in place until this run's is moved there, and
+// whoever reads the two in that moment is to find it known.
 type memory struct {
-	Report string `json:"report"`
-	Files  held   `json:"files"`
+	Report string  `json:"report"`
+	Files  held    `json:"files"`
+	Was    *memory `json:"was,omitempty"`
+}
+
+// of is what the files held when the tests that wrote the report began,
+// or nil for a report that is neither run's.
+func (m memory) of(report string) held {
+	switch {
+	case m.Report == report:
+		return m.Files
+	case m.Was != nil && m.Was.Report == report:
+		return m.Was.Files
+	}
+	return nil
 }
 
 // sum is a hash of data, as text.
@@ -71,24 +86,53 @@ func memoryFile(root string, src lang.Source) string {
 	return filepath.Join(root, ".umlv", "raw", filepath.FromSlash(src.Root), src.Lang.Name+".tested.json")
 }
 
+// recall reads what is kept of a source's last test run, if anything is.
+func recall(root string, src lang.Source) (memory, bool) {
+	var m memory
+	data, err := os.ReadFile(memoryFile(root, src))
+	return m, err == nil && json.Unmarshal(data, &m) == nil
+}
+
+// remember keeps what the source's files held when the test run that
+// wrote the report began, for the runs after this one; report is the hash
+// of the report's bytes. What was kept of the run before is kept with it.
+func remember(root string, src lang.Source, report string, before held, stderr io.Writer) {
+	m := memory{Report: report, Files: before}
+	if was, ok := recall(root, src); ok && was.Report != report {
+		was.Was = nil
+		m.Was = &was
+	}
+	data, _ := json.Marshal(m)
+	if err := put(memoryFile(root, src), data); err != nil {
+		fmt.Fprintf(stderr, "umlv: could not keep what the files held when the tests ran, so later runs will not tell a file that has changed since: %v\n", err)
+	}
+}
+
+// placed ends a test run of the part's that ran to its end: what umlv keeps
+// of the run is written first, and then its report is put in its place.
+// Whoever reads the two in between finds the report before it, which is
+// kept as well. It reports whether the report is where it is read.
+func placed(root, dir string, p part, c metrics.Command, stderr io.Writer) bool {
+	if data, err := os.ReadFile(c.FreshIn(dir)); err == nil {
+		remember(root, p.src, sum(data), p.before, stderr)
+	}
+	if err := c.Place(dir); err != nil {
+		fmt.Fprintf(stderr, "umlv: could not put the coverage report in its place: %v\n", err)
+		return false
+	}
+	return true
+}
+
 // ran is what the source's files held when the tests that wrote the report
 // began; report is the hash of the report's bytes. before is that for a
-// run umlv has just made, and is kept for the runs after it; with none, it
-// is what was kept then, or nil for a report umlv knows nothing of.
-func ran(root string, src lang.Source, report string, before held, stderr io.Writer) held {
-	file := memoryFile(root, src)
+// run umlv has just made; with none, it is what was kept of the run that
+// wrote this report, or nil for a report umlv knows nothing of.
+func ran(root string, src lang.Source, report string, before held) held {
 	if before != nil {
-		data, _ := json.Marshal(memory{Report: report, Files: before})
-		if err := put(file, data); err != nil {
-			fmt.Fprintf(stderr, "umlv: could not keep what the files held when the tests ran, so later runs will not tell a file that has changed since: %v\n", err)
-		}
 		return before
 	}
-	var m memory
-	if data, err := os.ReadFile(file); err != nil || json.Unmarshal(data, &m) != nil || m.Report != report {
-		return nil
-	}
-	return m.Files
+	m, _ := recall(root, src)
+	return m.of(report)
 }
 
 // changedSince takes out of cov each of the scan's files that holds

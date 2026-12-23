@@ -477,8 +477,7 @@ type reading struct {
 func measure(ctx context.Context, o options, p part, first bool, stderr io.Writer) (reading, bool) {
 	dir := filepath.Join(o.root, filepath.FromSlash(p.src.Root))
 	c := coverageCommand(p, o.root, dir)
-	if o.tests() && !runTests(ctx, dir, p.src, first, c, stderr) {
-		fmt.Fprintln(stderr, "umlv:", p.src.Lang.CoverageHint)
+	if o.tests() && !reported(ctx, o.root, dir, p, first, c, stderr) {
 		return reading{}, false
 	}
 	cov, report, err := readReport(dir, p.src.Lang, c, p.scan)
@@ -488,7 +487,19 @@ func measure(ctx context.Context, o options, p part, first bool, stderr io.Write
 		}
 		return reading{}, false
 	}
-	return reading{p.src.Placed(cov), report.at, ran(o.root, p.src, report.sum, p.before, stderr)}, true
+	return reading{p.src.Placed(cov), report.at, ran(o.root, p.src, report.sum, p.before)}, true
+}
+
+// reported runs the part's tests and puts the report they wrote in its
+// place. It reports whether there is a report of theirs to read there,
+// or would be had they written one.
+func reported(ctx context.Context, root, dir string, p part, first bool, c metrics.Command, stderr io.Writer) bool {
+	if !runTests(ctx, dir, p.src, first, c, stderr) {
+		c.Drop(dir)
+		fmt.Fprintln(stderr, "umlv:", p.src.Lang.CoverageHint)
+		return false
+	}
+	return placed(root, dir, p, c, stderr)
 }
 
 // coverageCommand is the language's command for the source in dir, with the
