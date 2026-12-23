@@ -368,6 +368,40 @@ func TestScanReadsEveryPackageOfAWorkspace(t *testing.T) {
 	}
 }
 
+func TestScanKeepsAFileOutOfTheFolderOfAnotherPackage(t *testing.T) {
+	// The top package's files lose their "src", which would bring src/util.rs to "util" and what is
+	// in src/base to "base": the folders two other packages of the workspace are in, and theirs.
+	root := write(t, map[string]string{
+		"Cargo.toml":        manifest("app") + "\n[workspace]\nmembers = [\"util\", \"base\", \"checks\"]\n",
+		"src/lib.rs":        "pub mod util;\npub mod base;\npub mod utility;\npub mod checks;\n",
+		"src/checks.rs":     "pub fn f() {}\n",
+		"src/util.rs":       "pub fn a() {}\n",
+		"src/base/mod.rs":   "pub mod deep;\n",
+		"src/base/deep.rs":  "pub fn b() {}\n",
+		"src/utility.rs":    "pub fn c() {}\n",
+		"util/Cargo.toml":   manifest("util"),
+		"util/src/lib.rs":   "pub mod text;\n",
+		"util/src/text.rs":  "pub fn d() {}\n",
+		"base/Cargo.toml":   manifest("base"),
+		"base/src/lib.rs":   "pub fn e() {}\n",
+		"checks/Cargo.toml": manifest("checks"),
+		"checks/src/lib.rs": "#![cfg(test)]\nfn check() {}\n",
+	})
+	_, s := scanDir(t, root)
+	want := map[string]string{
+		// such a file keeps its whole path, and mod.rs its folder's; one only named alike loses its "src"
+		"src/lib.rs": " (app)", "src/util.rs": "src/util (util)", "src/utility.rs": "utility (utility)",
+		"src/base/mod.rs": "src/base (base)", "src/base/deep.rs": "src/base/deep (deep)",
+		// and each of the other packages has its folder to itself
+		"util/src/lib.rs": "util (util)", "util/src/text.rs": "util/text (text)", "base/src/lib.rs": "base (base)",
+		// the folder is the other package's though all in it is tests, and none of it a module
+		"src/checks.rs": "src/checks (checks)",
+	}
+	if got := places(s); !reflect.DeepEqual(got, want) {
+		t.Fatalf("places = %v", got)
+	}
+}
+
 func TestScanSaysWhenCargoIsMissingOrCannotReadTheProject(t *testing.T) {
 	root := write(t, map[string]string{"Cargo.toml": "[package\n"})
 	if _, err := Scan(root); err == nil || !strings.Contains(err.Error(), "cargo metadata failed") {

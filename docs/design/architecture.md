@@ -691,8 +691,11 @@ deeper than it must. It does not expand macros and does not check types.
   dropped from the tree. Two files can then have one place, like
   `src/shop.rs` or `src/shop/mod.rs` in the package `shop`: the scanner
   says so of both, and the merge settles it as for any language (see
-  [Languages](#languages)). A `mod name { }` inside a file is part of
-  that file.
+  [Languages](#languages)). A file that would come to the folder of
+  another package keeps that level instead: with a package in `util/`,
+  the top package's `src/util.rs` is at `src/util`, and what is in its
+  `src/util/` below that. A `mod name { }` inside a file is part of that
+  file.
 - An import is a path that leads to another file: in a `use`, or written
   out in code (`crate::db::open()`, `#[derive(serde::Serialize)]`). A path
   is followed from `crate`, `self`, `super`, a child module, a name a `use`
@@ -847,8 +850,9 @@ language:
   a folder or a file beside it can have the same one. Who makes way goes by
   what each is:
   - A folder keeps its place before all, since what is in it hangs below
-    it: a Go package, or the file that stands for a folder (`index.ts`,
-    `__init__.py`, `mod.rs`).
+    it: a Go package, the file that stands for a folder (`index.ts`,
+    `__init__.py`, `mod.rs`), or the `lib.rs` that stands for a Rust
+    package in one.
   - The module at the top of the repo keeps its place before a plain file.
     A policy may name it, and its name is all it has.
   - A plain file makes way for either, and goes by its file name: `page.ts`
@@ -868,12 +872,14 @@ language:
     otherwise the later one. It goes by its place with the file's extension
     added, or with no file by a number, `shop (2)`.
 
-  Rust goes by the same rules. In a package `shop`, `src/shop/mod.rs`
-  stands for the folder `shop` and has its place, and so has a
-  `src/shop.rs` with files in `src/shop/` below it; the package's own
-  module makes way and goes by `lib.rs`. A `src/shop.rs` with no folder
-  is a plain file: the package's own module keeps `shop`, and the file
-  goes by `shop.rs`.
+  Rust goes by the same rules. In a package `shop` that has the repo to
+  itself, `src/shop/mod.rs` stands for the folder `shop` and has its
+  place, and so has a `src/shop.rs` with files in `src/shop/` below it;
+  the package's own module makes way and goes by `lib.rs`. A
+  `src/shop.rs` with no folder is a plain file: the package's own module
+  keeps `shop`, and the file goes by `shop.rs`. Another package of the
+  workspace in a folder `shop/` has that place too, and the top
+  package's module makes way for it.
 - An import one source could only call a library becomes an arrow when
   another source has what it means: a Go import path that is a module's ID,
   a package name another TypeScript source goes by, or a relative import

@@ -239,7 +239,9 @@ func (p *project) load(abs string, pk *pkg) *reading {
 // here: that is done for every language alike when the scans are merged.
 func (p *project) modules() []facts.Module {
 	files := make([]string, 0, len(p.files))
+	folders := map[string]bool{}
 	for f, r := range p.files {
+		folders[p.pkgOf[f].dir] = true
 		if !r.top.tests {
 			files = append(files, f)
 		}
@@ -249,6 +251,9 @@ func (p *project) modules() []facts.Module {
 	for _, f := range files {
 		pk := p.pkgOf[f]
 		at := treePlace(f, pk)
+		if inAnother(at, pk, folders) {
+			at = wholePlace(f)
+		}
 		name := path.Base(at)
 		if at == "" {
 			name = pk.name
@@ -273,4 +278,27 @@ func treePlace(file string, pk *pkg) string {
 		in = strings.TrimPrefix(path.Dir(in), ".")
 	}
 	return path.Join(pk.dir, in)
+}
+
+// inAnother is whether a place of pk's is in the folder of another
+// package, which can only be one inside pk's own folder: the root package's
+// src/util.rs comes to util, where a package in util has its own.
+func inAnother(at string, pk *pkg, folders map[string]bool) bool {
+	for ; at != pk.dir && at != "."; at = path.Dir(at) {
+		if folders[at] {
+			return true
+		}
+	}
+	return false
+}
+
+// wholePlace is where a file's module sits when the folder its crate
+// starts in is not dropped, which keeps it out of another package's
+// folder: the file's own path, and for mod.rs its folder's.
+func wholePlace(file string) string {
+	at := strings.TrimSuffix(file, ".rs")
+	if path.Base(at) == "mod" {
+		at = path.Dir(at)
+	}
+	return at
 }

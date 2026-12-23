@@ -728,7 +728,7 @@ func TestARootModuleWithAFileGoesByTheFilesNameBesideAFolderOfItsName(t *testing
 		t.Fatalf("rust, shop.rs beside its folder: trees %v, stderr %q", trees(p), errOut)
 	}
 	// With no folder of its name, the package's own module keeps the place, and the plain file
-	// goes by its file name: nothing that a policy may name has moved, so nothing is noted.
+	// goes by its file name. A note is only for the top module, which has not moved.
 	os.RemoveAll(filepath.Join(rs, "src/shop"))
 	files(t, rs, map[string]string{"src/shop.rs": "pub fn add() -> i32 {\n    1\n}\n", "src/lib.rs": "pub mod shop;\n\npub fn open() -> i32 {\n    shop::add()\n}\n"})
 	p, errOut = scan(rs)
