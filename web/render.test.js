@@ -508,18 +508,30 @@ test('a folder that holds a file that could not be read has no grade, and its ca
   broken.modules.push({ id: 'src/carton/box.ts', tree: ['carton', 'box'], name: 'box', source: 'src/carton/box.ts', grade: 'unlit', uses: [],
     functions: [], unread: [{ file: 'src/carton/box.ts' }] });
   const html = renderCard(broken, viewAt(broken, []), 'cart');
+  // a folder lists no functions, so its card says only that the file leaves it without a grade
   assert.ok(html.includes('<p>Grade: not measured</p><p class="stale"><a href="vscode://file/repo/src/cart/basket.ts:4">src/cart/basket.ts</a>' +
-    ` (line 4: &#39;}&#39; expected.)${UNREAD}`), html);
-  assert.ok(!html.includes('carton'), html);
+    ' (line 4: &#39;}&#39; expected.) could not be read as code, so the folder has no grade.</p>'), html);
+  assert.ok(!html.includes('carton') && !html.includes('functions are not listed'), html);
   // the header counts every unread file of the page, and names them to whoever points at the count
   assert.ok(renderHeader(broken, viewAt(broken, []), null, on)
     .includes('<span class="stale" title="src/cart/basket.ts, src/carton/box.ts">2 files not read</span>'));
-  // with many, the card names the first few and counts the rest; the folder's own module's are among them
-  basket.unread = ['a', 'b', 'c', 'd'].map((n) => ({ file: `src/cart/${n}.ts` }));
-  broken.modules.find((m) => m.id === 'src/cart/index.ts').unread = [{ file: 'src/cart/index.ts' }];
+  // with many, the card names the first few and counts the rest
+  basket.unread = ['a', 'b', 'c', 'd', 'e'].map((n) => ({ file: `src/cart/${n}.ts` }));
   const many = renderCard(broken, viewAt(broken, []), 'cart');
-  assert.ok(many.includes('src/cart/c.ts</a> and 2 more could not be read as code. Their functions are not listed, so there is no grade.</p>'), many);
+  assert.ok(many.includes('src/cart/c.ts</a> and 2 more could not be read as code, so the folder has no grade.</p>'), many);
   assert.ok(!many.includes('d.ts'), many);
+  // the folder's own module's are named once, where the card speaks of the module, and not again for the folder
+  const own = broken.modules.find((m) => m.id === 'src/cart/index.ts');
+  Object.assign(own, { grade: 'unlit', stats: undefined, unread: [{ file: 'src/cart/index.ts', line: 2 }] });
+  const both = renderCard(broken, viewAt(broken, []), 'cart');
+  assert.equal(both.split('src/cart/index.ts</a> (line 2)').length, 2, both);
+  assert.ok(both.includes(`<p>This module: not measured</p><p class="stale"><a href="vscode://file/repo/src/cart/index.ts:2">src/cart/index.ts</a> (line 2)${UNREAD}`), both);
+  assert.ok(both.includes('src/cart/c.ts</a> and 2 more could not be read as code, so the folder has no grade.</p>'), both);
+  // and when they are all the folder has unread, its card says so in a word
+  basket.unread = undefined;
+  const only = renderCard(broken, viewAt(broken, []), 'cart');
+  assert.equal(only.split('src/cart/index.ts:2">').length, 2, only);
+  assert.ok(only.includes('<p>Grade: not measured</p><p class="stale">A file of this module could not be read as code, so the folder has no grade either.</p>'), only);
   // a folder that was only never measured says no such thing
   const never = { ...broken, modules: broken.modules.map((m) => ({ ...m, unread: undefined })) };
   assert.ok(!renderCard(never, viewAt(never, []), 'cart').includes('could not be read'));

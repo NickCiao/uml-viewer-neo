@@ -348,32 +348,51 @@ mistake no parser reads past with any certainty: the functions after it may
 be lost, or all of them. If the rest of its module were graded, saving a
 file with a mistake in it could turn a red lamp green. So:
 
-- **What "cannot be read" is.** Each scanner says it of its own files. Go
-  and Python ask their own parsers, and a file with a syntax error is one.
-  TypeScript's parser makes a tree of any text, so a file is one when the
-  parser reports a mistake in it; an octal number or escape, which old
-  scripts have and which runs, is none. A TypeScript file that nests an
-  expression deeper than the stack goes is one too, and so is a Python
-  file the parser gives up on for the same reason. The Rust scanner has no
-  parser to ask, and goes by what no Rust that compiles has: a bracket
-  with no other half, or a string or comment that never ends.
+- **What "cannot be read" is.** Each scanner says it of its own files.
+  - *Go* asks its parser, and a file with a syntax error is one. So is a
+    file `go list` will not take into its package, which it then builds
+    without: one whose `//go:build` line it cannot read, say.
+  - *Python* asks its own parser, and reads the file as Python does when
+    it runs it: by the encoding the file names, past a byte order mark.
+  - *TypeScript's* parser makes a tree of any text, so a file is one when
+    the parser reports a mistake in it. What it reports of code that runs
+    is none: an octal number or escape, a number that starts with a zero,
+    a `>` or `}` in the text of JSX.
+  - *Rust* has no parser here to ask, and its scanner goes by what no Rust
+    that compiles has: a bracket with no other half, a string or comment
+    that never ends, or a line that starts with the marks of a merge. A
+    mistake that leaves all of those in order it does not see (a keyword
+    misspelt, an angle bracket too many), and what it loses there is lost
+    without a word.
+  - In any of them, a file that cannot be opened is one, and so is a
+    generated file that nests deeper than its parser goes.
 - **What it does.** None of the file's functions is on the page, not even
   the ones before the mistake. Its module has no grade, nor have the
   module's types, nor has any folder the module is in. The module's other
   functions, in files that were read, keep their scores. Where a file is a
   module (TypeScript, Python, Rust) the module stays on the page with no
-  functions, so that what imports it still points at it; a Rust file still
-  says which other files its crate has.
+  functions, so that what imports it still points at it. A Rust file still
+  says which other files its crate has: where the mistake kept a `mod`
+  line from being read as code, the line is taken as it stands.
 - **Where it shows.** The terminal names the files, up to three, each with
   the line its scanner stopped on and what it said. The header counts them
   beside the time of the scan. The card of the module, of each of its
   types and of each folder it is in names them, each a link to that line.
-  `data.json` lists them under the module's `unread`.
+  `data.json` lists them under the module's `unread`. What a scanner said
+  is kept to one plain line, for a parser quotes the code it stopped at.
 - **What mends it.** Mending the file. It is then a file that has changed
   since the tests ran, where `umlv` knows what they ran.
-- **What it gets wrong.** JavaScript with Flow's type syntax is a mistake
-  to TypeScript's parser, so such files are not read. A Go file that uses
-  syntax newer than the Go `umlv` was built with is not read either.
+- **What it gets wrong.** Code the scanner's parser does not know is a
+  mistake to it, though it runs: JavaScript with Flow's type syntax or an
+  old script's `<!--` comments, Go newer than the Go `umlv` was built
+  with, Python newer than the `python3` that scans it. A Rust `mod` line
+  that a mistake kept from being read is looked for beside the file's
+  other modules, so one declared inside a module written out in that file
+  is not found, and goes from the page until the file is mended.
+- **What it does not do.** A lamp that goes out is not a red one, and the
+  summary line counts it as unlit. A check that fails a build on red
+  lamps passes while a file cannot be read, unless it looks at `unread`
+  as well.
 
 ## Live
 
@@ -590,8 +609,8 @@ makes a language pluggable. The facts must carry:
   trait gives a body when the trait is `pub`; and a `#[tauri::command]`,
   which the front end calls.
 - **Notes** for anything the scanner left out, such as Python scripts
-  outside every package, or the functions of a TypeScript file whose code
-  nests deeper than the scanner can follow, so the CLI can say so.
+  outside every package, or a Rust module whose file was not found, so the
+  CLI can say so.
 
 Tests, vendored code and build output are skipped.
 
@@ -941,7 +960,7 @@ would only be incomplete.
 | `--port` without `--serve`, or not a port | Stop; usage |
 | The test run fails | Warn; use whatever report it wrote |
 | A source file has changed since the tests that wrote its coverage report ran | Warn, naming up to three such files and counting the rest; leave their functions unmeasured, and what has one of them ungraded |
-| A source file cannot be read as code: it has a mistake in it, or nests deeper than its parser goes | Warn, naming up to three such files with the line and what the scanner said, and counting the rest; leave their functions off the page, and what holds one of them ungraded |
+| A source file cannot be read as code: it has a mistake in it, cannot be opened, or nests deeper than its parser goes | Warn, naming up to three such files with the line and what the scanner said, and counting the rest; leave their functions off the page, and what holds one of them ungraded |
 | What the files held when the tests ran cannot be kept | Warn; this run still leaves out what changed during it, and later runs take the report as it is |
 | The coverage tool is not installed | Warn; name the package; continue unlit |
 

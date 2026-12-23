@@ -246,7 +246,7 @@ func TestAFileThatDoesNotParseIsLeftOutAndNotedAsUnread(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, map[string]string{"bad.go": "package p\nfunc Lost() {}\nfunc (", "good.go": "package p\nfunc Good() {}\n"})
 	fset := token.NewFileSet()
-	p := parse(dir, fset, listed{Dir: dir, GoFiles: []string{"bad.go", "good.go", "gone.go"}}, nil)
+	p := parse(dir, fset, listed{Dir: dir, GoFiles: []string{"bad.go", "good.go"}, InvalidGoFiles: []string{"gone.go"}}, nil)
 	// nothing of the file that does not parse is kept, not even what comes before the mistake
 	if got := functions(fset, "p", p); len(got) != 1 || got[0].Name != "Good" || got[0].File != "good.go" {
 		t.Fatalf("got %+v", got)
@@ -295,6 +295,77 @@ func TestScanSaysWhichFilesOfAPackageItCouldNotRead(t *testing.T) {
 	lost := byID["x/lost"]
 	if lost.Name != "lost" || len(lost.Functions) != 0 || len(lost.Unread) != 1 || lost.Unread[0].File != "lost/lost.go" || lost.Unread[0].Line != 1 {
 		t.Fatalf("lost = %+v", lost)
+	}
+}
+
+// `go list` leaves a file it cannot read as far as the imports out of the
+// package's files, with no word of it in them: the package is built without
+// it, and so would be graded as if the file were not there.
+func TestScanSaysWhichFilesTheGoToolWouldNotTake(t *testing.T) {
+	root := t.TempDir()
+	branching := "\n\nfunc Extra(n int) int {\n\tif n > 0 {\n\t\treturn 1\n\t}\n\treturn 0\n}\n"
+	write(t, root, map[string]string{
+		"go.mod":            "module x\n\ngo 1.22\n",
+		"cart/cart.go":      "package cart\n\nfunc Add() {}\n",
+		"cart/extra.go":     "//go:build linux &&\n\npackage cart" + branching,
+		"cart/nul.go":       "\x00package cart\n",
+		"cart/bad_test.go":  "//go:build linux &&\n\npackage cart\n",
+		"cart/windows.go":   "//go:build windows\n\npackage cart\n\nfunc Windows() {}\n",
+		"alone/alone.go":    "//go:build !\n\npackage alone\n\nfunc Alone() {}\n",
+		"twice/twice.go":    "package twice\n\nfunc Twice() {}\n",
+		"twice/a.go":        "//go:build linux &&\n\npackage twice\n",
+		"twice/b.go":        "//go:build linux ||\n\npackage twice\n",
+		"generated/gram.go": "package generated\n\nfunc Fine() {}\n\n//line gram.y:900\nfunc Bad( {\n",
+	})
+	if err := os.Symlink(filepath.Join(root, "nowhere.go"), filepath.Join(root, "cart", "dangling.go")); err != nil {
+		t.Skip("no symlinks here:", err)
+	}
+	s, err := Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := map[string]facts.Module{}
+	for _, m := range s.Modules {
+		byID[m.ID] = m
+	}
+	// the files it took are read as ever; a test file and a file for another system are no part of this
+	cart := byID["x/cart"]
+	if len(cart.Functions) != 1 || cart.Functions[0].Name != "Add" {
+		t.Fatalf("functions = %+v", cart.Functions)
+	}
+	want := []facts.Unread{
+		{File: "cart/dangling.go", Why: "no such file or directory"},
+		{File: "cart/extra.go"},
+		{File: "cart/nul.go", Line: 1, Why: "illegal character NUL"},
+	}
+	if len(cart.Unread) != len(want) {
+		t.Fatalf("unread = %+v", cart.Unread)
+	}
+	for i, w := range want {
+		got := cart.Unread[i]
+		if got.File != w.File || got.Line != w.Line || got.Why == "" || (w.Why != "" && got.Why != w.Why) {
+			t.Errorf("unread[%d] = %+v, want %+v", i, got, w)
+		}
+		if strings.Contains(got.Why, root) {
+			t.Errorf("unread[%d] gives a path that is not the repo's: %q", i, got.Why)
+		}
+	}
+	// a package whose only file was refused is still on the page, by its folder's name, with what the tool said
+	alone := byID["x/alone"]
+	if alone.Name != "alone" || len(alone.Functions) != 0 || len(alone.Unread) != 1 || alone.Unread[0].File != "alone/alone.go" {
+		t.Fatalf("alone = %+v", alone)
+	}
+	if why := alone.Unread[0].Why; !strings.Contains(why, "//go:build") || strings.Contains(why, "alone.go") {
+		t.Fatalf("why = %q", why)
+	}
+	// the tool says what is wrong with one file of a package only: the other is still named
+	twice := byID["x/twice"]
+	if len(twice.Unread) != 2 || twice.Unread[0].File != "twice/a.go" || twice.Unread[1].File != "twice/b.go" || twice.Unread[1].Why == "" {
+		t.Fatalf("twice = %+v", twice.Unread)
+	}
+	// a //line comment does not move the line the mistake is on
+	if gen := byID["x/generated"].Unread; len(gen) != 1 || gen[0].File != "generated/gram.go" || gen[0].Line != 6 {
+		t.Fatalf("generated = %+v", gen)
 	}
 }
 

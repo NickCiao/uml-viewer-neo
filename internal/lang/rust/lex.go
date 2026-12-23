@@ -23,50 +23,73 @@ type token struct {
 }
 
 // fault is what shows that a text is not Rust as it stands: a bracket with
-// no other half, or a string or comment that never ends. It is on line, and
-// line 0 means there is none. What is read past one is a guess: the rest of
-// the file may be inside it.
+// no other half, a string or comment that never ends, or the marks a merge
+// leaves. It is on line, and line 0 means there is none. What is read past
+// one is a guess: the rest of the file may be inside it.
 type fault struct {
 	line int
 	why  string
 }
 
-// or is f when there is one, and else g.
-func (f fault) or(g fault) fault {
-	if f.line > 0 {
-		return f
+// first is whichever of f and g is on the earlier line, and f when they
+// are on the same one.
+func (f fault) first(g fault) fault {
+	if g.line > 0 && (f.line == 0 || g.line < f.line) {
+		return g
 	}
-	return g
+	return f
 }
 
-// lexer walks Rust source text a byte at a time. fault is the first string
-// or comment it found that never ends.
+// lexer walks Rust source text a byte at a time. fault is the first thing
+// it found that brackets do not show: a string or comment that never ends,
+// or the mark of a merge. cut is whether the text ended inside a string or
+// comment, which then took the rest of it.
 type lexer struct {
 	src       string
 	at        int
 	line, col int
 	out       []token
 	fault     fault
+	cut       bool
 }
 
 // lex cuts src into tokens, leaving out comments and white space, and pairs
-// up its brackets. It returns the first fault it found as well.
+// up its brackets. It returns the fault nearest the top of src as well. A
+// bracket comes before a string or comment on its line that never ends.
 func lex(src string) ([]token, fault) {
 	l := &lexer{src: src, line: 1, col: 1}
-	if strings.HasPrefix(src, "#!") && !strings.HasPrefix(src, "#![") {
-		l.through(func(c byte) bool { return c != '\n' })
+	if shebang(src) {
+		l.through(notNewline)
 	}
 	for l.at < len(l.src) {
 		l.next()
 	}
-	return l.out, l.fault.or(pair(l.out))
+	return l.out, pair(l.out, l.cut).first(l.fault)
 }
+
+// shebang is whether src starts with a line for the shell and not with an
+// attribute of the whole file, which may have blanks after its #!.
+func shebang(src string) bool {
+	return strings.HasPrefix(src, "#!") && !strings.HasPrefix(strings.TrimLeft(src[2:], " \t\r\n"), "[")
+}
+
+func notNewline(c byte) bool { return c != '\n' }
 
 // unended notes that what started on line never ends, unless it does.
 func (l *lexer) unended(ended bool, line int, what string) {
 	if !ended {
-		l.fault = l.fault.or(fault{line, what + " is never closed"})
+		l.fault, l.cut = l.fault.first(fault{line, what + " is never closed"}), true
 	}
+}
+
+// merging is whether rest, which starts a line, starts with a mark that a
+// merge leaves where it could not settle: seven of <, |, = or >, and then
+// a blank or the end of the line. No Rust has that.
+func merging(rest string) bool {
+	if len(rest) < 7 || !strings.Contains("<|=>", rest[:1]) || strings.Trim(rest[:7], rest[:1]) != "" {
+		return false
+	}
+	return len(rest) == 7 || isSpace(rest[7])
 }
 
 // step moves on n bytes, keeping count of lines and columns.
@@ -118,8 +141,11 @@ func (l *lexer) next() {
 	switch {
 	case isSpace(c):
 		l.through(isSpace)
+	case col == 1 && merging(l.rest()):
+		l.fault = l.fault.first(fault{line, "the marks of a merge are left in it"})
+		l.through(notNewline)
 	case strings.HasPrefix(l.rest(), "//"):
-		l.through(func(c byte) bool { return c != '\n' })
+		l.through(notNewline)
 	case strings.HasPrefix(l.rest(), "/*"):
 		l.comment()
 	case l.quoted():
@@ -282,7 +308,7 @@ func mark(s string) string {
 var closes = map[string]string{")": "(", "]": "[", "}": "{"}
 
 // pairing is the brackets still open as pair goes through the tokens, how
-// many of each kind, and the first bracket found with no other half.
+// many of each kind, and the bracket nearest the top with no other half.
 type pairing struct {
 	toks    []token
 	open    []int
@@ -292,7 +318,7 @@ type pairing struct {
 
 // alone notes that the bracket at i has no other half.
 func (p *pairing) alone(i int, why string) {
-	p.first = p.first.or(fault{p.toks[i].line, "'" + p.toks[i].text + "' " + why})
+	p.first = p.first.first(fault{p.toks[i].line, "'" + p.toks[i].text + "' " + why})
 }
 
 // close points the closing bracket at i and the nearest opener of its kind
@@ -313,10 +339,12 @@ func (p *pairing) close(i int, opener string) {
 
 // pair points each bracket at its other half. A closing bracket with no
 // opener, or the wrong one, is left alone, as is an opener never closed:
-// code that does not compile should still scan. The first of them is
+// code that does not compile should still scan. The one nearest the top is
 // returned as a fault, for there is none in Rust that compiles, not even
-// in what a macro is given.
-func pair(toks []token) fault {
+// in what a macro is given. In a text that was cut, a bracket still open
+// at the end is no fault of its own: what closes it may be in what was
+// cut off.
+func pair(toks []token, cut bool) fault {
 	p := &pairing{toks: toks, waiting: map[string]int{}}
 	for i, t := range toks {
 		opener, closer := closes[t.text]
@@ -328,7 +356,7 @@ func pair(toks []token) fault {
 			p.open, p.waiting[t.text] = append(p.open, i), p.waiting[t.text]+1
 		}
 	}
-	if len(p.open) > 0 {
+	if len(p.open) > 0 && !cut {
 		p.alone(p.open[0], "is never closed")
 	}
 	return p.first

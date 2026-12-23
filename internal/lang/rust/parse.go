@@ -1,6 +1,8 @@
 package rust
 
 import (
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -497,8 +499,43 @@ func read(file, text string) *reading {
 	r.tellApart()
 	if wrong.line > 0 {
 		r.funcs, r.unread = nil, []facts.Unread{{File: file, Line: wrong.line, Why: wrong.why}}
+		r.modsAnyhow(text)
 	}
 	return r
+}
+
+// modLine is a line that declares a module with a file of its own, after
+// the lines of attributes written before it. pathAttr is an attribute that
+// says where that file is.
+var (
+	modLine  = regexp.MustCompile(`(?m)^[ \t]*((?:#\[[^\n]*\]\s*)*)(?:pub(?:\([^)\n]*\))?\s+)?mod\s+((?:r#)?\w+)\s*;`)
+	pathAttr = regexp.MustCompile(`\bpath\s*=\s*"([^"\n]+)"`)
+)
+
+// modsAnyhow gives the top level the modules that text, which has a fault,
+// declares where the fault kept them from being read: a string that never
+// ends takes the lines after it. They are found by the line, so one in a
+// module written out here is looked for where the top level's files are,
+// and one for tests is left out as ever.
+func (r *reading) modsAnyhow(text string) {
+	for _, m := range modLine.FindAllStringSubmatch(text, -1) {
+		attrs, name := m[1], m[2]
+		if strings.Contains(attrs, "test") || r.top.declares(name) {
+			continue
+		}
+		place := ""
+		if at := pathAttr.FindStringSubmatch(attrs); at != nil {
+			place = at[1]
+		}
+		r.top.mods = append(r.top.mods, modDecl{name, []string{place}})
+	}
+}
+
+// declares is whether lv, or a module written out in it, declares a module
+// of the name that has a file of its own.
+func (lv *level) declares(name string) bool {
+	return slices.ContainsFunc(lv.mods, func(d modDecl) bool { return d.name == name }) ||
+		slices.ContainsFunc(lv.inline, func(inner *level) bool { return inner.declares(name) })
 }
 
 // tellApart gives the methods of one name that a type has from two traits

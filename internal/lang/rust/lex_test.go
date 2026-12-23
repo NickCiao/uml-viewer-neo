@@ -97,6 +97,22 @@ func TestLexSaysWhatShowsATextIsNotRustAsItStands(t *testing.T) {
 		// the first thing wrong is the one told: what a string that never ends swallows is not counted against it
 		"fn a() {\n  let s = \"abc;\n}\n": {2, "a string is never closed"},
 		"fn a() { ) }\nfn b() {":          {1, "')' closes nothing"},
+		// but a bracket that is wrong before the string starts is the first thing wrong
+		"fn a() { ) }\nfn b() {}\nfn c() { let s = \"abc; }": {1, "')' closes nothing"},
+		"fn a() { ) } const S: &str = \"abc;":                {1, "')' closes nothing"},
+		"fn a(x: [u8; 2) {\n  /* never closed\n}":            {1, "'[' is never closed"},
+		// the marks of a merge that left both sides in, though every bracket has its other half
+		"fn a() {}\n<<<<<<< HEAD\nfn b() { 1 }\n=======\nfn b() { 2 }\n>>>>>>> theirs\nfn c() {}\n": {2, "the marks of a merge are left in it"},
+		"fn a() {}\n||||||| base\nfn b() {}\n":                                                      {2, "the marks of a merge are left in it"},
+		"fn a() {}\n=======":                                                                        {2, "the marks of a merge are left in it"},
+		"fn a() {\n=======\n":                                                                       {1, "'{' is never closed"},
+		// which are no such marks inside a string or a comment, or with fewer or more of them, or not at the start
+		"const S: &str = \"\n=======\n\";\n/*\n<<<<<<< HEAD\n*/\nfn a() { let b = 1\n   ======= 2; }": {},
+		"fn a() -> bool {\n1\n<<\n2\n==\n4\n}\nconst X: u8 = 1\n<<<<<<<< 2;":                          {},
+		// a line for the shell at the top is no code, and an attribute of the file is, blanks and all
+		"#!/usr/bin/env run-cargo-script\nfn a() {}":                {},
+		"#! [cfg_attr(\n  feature = \"x\",\n  allow(dead_code)\n)]": {},
+		"#![allow(dead_code)]\nfn a() { ) }":                        {2, "')' closes nothing"},
 	} {
 		if _, got := lex(src); got != want {
 			t.Errorf("lex(%q) says %+v, want %+v", src, got, want)

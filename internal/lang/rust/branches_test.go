@@ -1,6 +1,9 @@
 package rust
 
 import (
+	"reflect"
+	"sort"
+	"strings"
 	"testing"
 
 	"uml-viewer-neo/internal/facts"
@@ -118,5 +121,37 @@ func TestAFileWithAFaultKeepsWhatItDeclaresAndTellsNoFunctions(t *testing.T) {
 	// a file with no fault has nothing noted
 	if r := read("f.rs", "fn g() { if a {} }"); len(r.funcs) != 1 || r.unread != nil {
 		t.Errorf("funcs = %+v, unread = %+v", r.funcs, r.unread)
+	}
+	// a merge that left both sides in pairs every bracket, and would lose the functions between its marks
+	merged := "fn a() {}\n<<<<<<< HEAD\nfn pay() -> bool { true }\n=======\nfn pay() -> bool { false }\n>>>>>>> theirs\nfn refund() {}\n"
+	if r := read("f.rs", merged); len(r.funcs) != 0 || len(r.unread) != 1 || r.unread[0].Line != 2 || r.unread[0].Why != "the marks of a merge are left in it" {
+		t.Errorf("funcs = %+v, unread = %+v", r.funcs, r.unread)
+	}
+}
+
+// A string that never ends takes the lines after it, up to the next quote
+// in the file, and a brace that is never closed takes the item after it:
+// the modules declared there would go from the page with all their files.
+func TestAFileWithAFaultStillDeclaresTheModulesAfterIt(t *testing.T) {
+	names := func(r *reading) []string {
+		var out []string
+		for _, d := range r.top.mods {
+			out = append(out, d.name+" "+strings.Join(d.places, ","))
+		}
+		sort.Strings(out) // those the fault kept from being read come after the others
+		return out
+	}
+	after := "mod cart;\npub mod money;\npub(crate) mod r#type;\n    mod inner;\n#[cfg(test)]\nmod tests;\n" +
+		"#[path = \"sys/unix.rs\"]\npub mod sys;\n// mod gone;\nconst S: &str = \"mod text;\";\nmod written { fn f() {} }\n"
+	want := []string{"cart ", "inner ", "money ", "r#type ", "sys sys/unix.rs"}
+	for _, before := range []string{"fn half() {\n    let s = \"oops;\n}\n", "fn half() {\n", "mod cart;\n/* never closed\n"} {
+		r := read("src/lib.rs", before+after)
+		if got := names(r); !reflect.DeepEqual(got, want) || len(r.unread) != 1 || len(r.funcs) != 0 {
+			t.Errorf("after %q: mods = %q, unread = %+v, funcs = %+v", before, got, r.unread, r.funcs)
+		}
+	}
+	// a file with no fault is read as it always was: by its items, not by its lines
+	if got := names(read("src/lib.rs", after)); !reflect.DeepEqual(got, want) {
+		t.Errorf("mods = %q", got)
 	}
 }

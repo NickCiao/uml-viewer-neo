@@ -67,7 +67,8 @@ func (p *project) grow(n *node, above map[*reading]bool) {
 	}
 	above[n.file] = true
 	for _, decl := range n.lv.mods {
-		if why := p.declared(n, decl, above); why != "" {
+		// what a file that could not be read declares is a guess, and is not held against it
+		if why := p.declared(n, decl, above); why != "" && n.file.unread == nil {
 			p.notes = append(p.notes, fmt.Sprintf("Left out mod %s of %s: %s.", decl.name, n.file.file, why))
 		}
 	}

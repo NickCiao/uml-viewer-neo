@@ -7,6 +7,7 @@ package golang
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,6 +20,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -27,13 +29,51 @@ import (
 )
 
 type listed struct {
-	ImportPath string
-	Dir        string
-	Name       string
-	GoFiles    []string
-	CgoFiles   []string
-	Imports    []string
-	Module     *struct{ Path, Dir string }
+	ImportPath     string
+	Dir            string
+	Name           string
+	GoFiles        []string
+	CgoFiles       []string
+	InvalidGoFiles []string
+	Imports        []string
+	Module         *struct{ Path, Dir string }
+	Error          *struct{ Err string }
+}
+
+// refused is the files of the package that `go list` would not take, so
+// they are in neither list of its files: one whose //go:build line it
+// cannot read, or that it cannot read as far as the imports. A test file is
+// none of the package's code, and a file it took all the same is read as
+// the others are.
+func (p listed) refused() []string {
+	var out []string
+	for _, name := range p.InvalidGoFiles {
+		if !strings.HasSuffix(name, "_test.go") && !slices.Contains(p.GoFiles, name) && !slices.Contains(p.CgoFiles, name) {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+// files is the files the package's code is in, in name order: those `go
+// list` took and those it refused.
+func (p listed) files() []string {
+	out := slices.Concat(p.GoFiles, p.CgoFiles, p.refused())
+	sort.Strings(out)
+	return out
+}
+
+// complaint is what `go list` says is wrong with the file named name, when
+// the file is the one its complaint about the package is about.
+func (p listed) complaint(name string) string {
+	if p.Error == nil {
+		return ""
+	}
+	said, about := strings.CutPrefix(p.Error.Err, name+": ")
+	if !about {
+		return ""
+	}
+	return said
 }
 
 // Scan reports the packages, imports and functions of the Go module at root.
@@ -57,7 +97,7 @@ func Scan(root string) (facts.Scan, error) {
 	types := parsed.typeFacts(fset)
 	scan := facts.Scan{Lang: "go", Prefix: scannedPath(pkgs, root), Modules: []facts.Module{}}
 	for _, p := range pkgs {
-		if len(p.GoFiles)+len(p.CgoFiles) == 0 {
+		if len(p.files()) == 0 {
 			continue
 		}
 		rel, _ := filepath.Rel(root, p.Dir)
@@ -98,7 +138,7 @@ func parseAll(root string, fset *token.FileSet, pkgs []listed) project {
 	}
 	out := project{}
 	for _, p := range pkgs {
-		if len(p.GoFiles)+len(p.CgoFiles) > 0 {
+		if len(p.files()) > 0 {
 			out[p.ImportPath] = parse(root, fset, p, names)
 		}
 	}
@@ -107,15 +147,19 @@ func parseAll(root string, fset *token.FileSet, pkgs []listed) project {
 
 // parse reads a package's files in name order. A file that does not parse
 // is left out and noted as unread: what the parser made of it up to the
-// mistake is not to be trusted with what comes after.
+// mistake is not to be trusted with what comes after. So is a file `go
+// list` refused, whatever the parser makes of it: the package is built
+// without it.
 func parse(root string, fset *token.FileSet, p listed, names map[string]string) *pkg {
 	out := &pkg{path: p.ImportPath}
-	files := append(append([]string{}, p.GoFiles...), p.CgoFiles...)
-	sort.Strings(files)
-	for _, name := range files {
+	refused := p.refused()
+	for _, name := range p.files() {
 		full := filepath.Join(p.Dir, name)
 		rel, _ := filepath.Rel(root, full)
-		syntax, err := parser.ParseFile(fset, full, nil, parser.SkipObjectResolution)
+		syntax, err := read(fset, full)
+		if err == nil && slices.Contains(refused, name) {
+			err = errors.New(cmp.Or(p.complaint(name), "the go tool does not take it for a file of the package"))
+		}
 		if err != nil {
 			out.unread = append(out.unread, unread(filepath.ToSlash(rel), err))
 			continue
@@ -133,15 +177,40 @@ func parse(root string, fset *token.FileSet, p listed, names map[string]string) 
 	return out
 }
 
-// unread is a file the parser gave up on, with the first thing it says is
-// wrong and the line that is on. A file that could not be opened says why
-// without its path, which the file's name already gives.
+// read parses the file at full. A mistake in it is told as a mistake, with
+// the line of the file it is on: a //line comment, as generated code has,
+// would have the parser count its lines from somewhere else.
+func read(fset *token.FileSet, full string) (*ast.File, error) {
+	src, err := os.ReadFile(full)
+	if err != nil {
+		return nil, err
+	}
+	syntax, err := parser.ParseFile(fset, full, src, parser.SkipObjectResolution)
+	var wrong scanner.ErrorList
+	if errors.As(err, &wrong) && len(wrong) > 0 {
+		upTo := min(wrong[0].Pos.Offset, len(src))
+		return nil, mistake{line: 1 + bytes.Count(src[:upTo], []byte("\n")), why: wrong[0].Msg}
+	}
+	return syntax, err
+}
+
+// mistake is the first thing the parser says is wrong with a file.
+type mistake struct {
+	line int
+	why  string
+}
+
+func (m mistake) Error() string { return m.why }
+
+// unread is a file that is not read as code, with what is wrong with it
+// and the line that is on, where there is one. A file that could not be
+// opened says why without its path, which the file's name already gives.
 func unread(file string, err error) facts.Unread {
-	var syntax scanner.ErrorList
+	var wrong mistake
 	var opening *fs.PathError
 	switch {
-	case errors.As(err, &syntax) && len(syntax) > 0:
-		return facts.Unread{File: file, Line: syntax[0].Pos.Line, Why: syntax[0].Msg}
+	case errors.As(err, &wrong):
+		return facts.Unread{File: file, Line: wrong.line, Why: wrong.why}
 	case errors.As(err, &opening):
 		return facts.Unread{File: file, Why: opening.Err.Error()}
 	}

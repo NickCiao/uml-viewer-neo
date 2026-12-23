@@ -1,6 +1,7 @@
 package python
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -304,6 +305,51 @@ func TestLangIsRecognisedByPyproject(t *testing.T) {
 	}
 }
 
+// A file that Python runs is read: one that starts with a byte order mark,
+// one in another encoding that says so, and one with a sum or a chain of
+// elifs longer than the scanner could once go down.
+func TestScanReadsWhatPythonRuns(t *testing.T) {
+	root := t.TempDir()
+	elifs := "if 0 == 1:\n    pass\n"
+	for i := 1; i < 1500; i++ {
+		elifs += fmt.Sprintf("elif 0 == %d:\n    pass\n", i)
+	}
+	files := map[string]string{
+		"pkg/__init__.py": "",
+		"pkg/bom.py":      "\xef\xbb\xbfdef bom():\n    return 1\n",
+		"pkg/latin.py":    "# -*- coding: latin-1 -*-\ndef caf\xe9():\n    return 1\n",
+		"pkg/sums.py": "def total():\n    return 'a'" + strings.Repeat(" + 'a'", 5000) +
+			"\n\ndef after(x):\n    if x:\n        return 1\n    return 2\n",
+		"pkg/chain.py": elifs + "\ndef after():\n    return 2\n",
+	}
+	for name, src := range files {
+		os.MkdirAll(filepath.Join(root, filepath.Dir(name)), 0o755)
+		if err := os.WriteFile(filepath.Join(root, name), []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, err := Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]string{
+		"pkg/__init__.py": nil, "pkg/bom.py": {"bom 1"}, "pkg/latin.py": {"café 1"},
+		"pkg/sums.py": {"total 1", "after 2"}, "pkg/chain.py": {"after 1"},
+	}
+	for _, m := range s.Modules {
+		var got []string
+		for _, f := range m.Functions {
+			got = append(got, fmt.Sprintf("%s %d", f.Name, f.CC))
+		}
+		if m.Unread != nil || !reflect.DeepEqual(got, want[m.ID]) {
+			t.Errorf("%s: functions %q, unread %+v", m.ID, got, m.Unread)
+		}
+	}
+	if len(s.Modules) != len(want) {
+		t.Errorf("%d modules", len(s.Modules))
+	}
+}
+
 func TestScanKeepsAFileItCouldNotReadAsAnEmptyModuleAndSaysWhy(t *testing.T) {
 	root := t.TempDir()
 	files := map[string]string{
@@ -318,6 +364,9 @@ func TestScanKeepsAFileItCouldNotReadAsAnEmptyModuleAndSaysWhy(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(root, name), []byte(src), 0o644); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := os.Symlink(filepath.Join(root, "nowhere.py"), filepath.Join(root, "pkg", "gone.py")); err != nil {
+		t.Skip("no symlinks here:", err)
 	}
 	s, err := Scan(root)
 	if err != nil {
@@ -342,6 +391,10 @@ func TestScanKeepsAFileItCouldNotReadAsAnEmptyModuleAndSaysWhy(t *testing.T) {
 	// code that nests deeper than the parser goes is unread too, where it once stopped the scan
 	if deep := byID["pkg/deep.py"].Unread; len(deep) != 1 || deep[0].Line != 0 || deep[0].Why == "" {
 		t.Fatalf("deep = %+v", deep)
+	}
+	// a link that leads nowhere is a file that cannot be opened, said without a path that is not the repo's
+	if gone := byID["pkg/gone.py"].Unread; len(gone) != 1 || gone[0].Line != 0 || !strings.EqualFold(gone[0].Why, "no such file or directory") {
+		t.Fatalf("gone = %+v", gone)
 	}
 	// what imports an unread module still finds it, and a module that was read has nothing noted
 	whole := byID["pkg/whole.py"]

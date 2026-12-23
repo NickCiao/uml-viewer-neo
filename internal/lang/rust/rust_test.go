@@ -186,6 +186,45 @@ func TestScanSaysWhyItLeftAModuleOut(t *testing.T) {
 	}
 }
 
+// A file half typed at the top of a crate is the usual one to be saved
+// with a fault. The files it declares stay on the page, each with its
+// functions, and only the file itself is said to be unread.
+func TestScanKeepsTheFilesDeclaredAfterAFaultInTheirCratesRoot(t *testing.T) {
+	root := write(t, map[string]string{
+		"Cargo.toml": manifest("shop"),
+		"src/lib.rs": "fn half() {\n    let s = \"oops;\n}\n\nmod cart;\npub mod money;\nmod gone;\n" +
+			"pub mod orders {\n    pub mod good;\n}\n\npub fn label() -> &'static str { \"shop\" }\n",
+		"src/cart.rs":        "mod basket;\npub fn add() {}\n",
+		"src/cart/basket.rs": "pub fn weigh() {}\n",
+		"src/money.rs":       "pub fn round() {}\n",
+		"src/orders/good.rs": "pub fn ok() {}\n",
+	})
+	byID, s := scanDir(t, root)
+	want := map[string][]string{"src/lib.rs": nil, "src/cart.rs": {"add"}, "src/cart/basket.rs": {"weigh"}, "src/money.rs": {"round"}}
+	for id, fns := range want {
+		m, found := byID[id]
+		var got []string
+		for _, f := range m.Functions {
+			got = append(got, f.Name)
+		}
+		if !found || !reflect.DeepEqual(got, fns) {
+			t.Errorf("%s: found %v with functions %q, want %q", id, found, got, fns)
+		}
+	}
+	if len(s.Modules) != len(want) {
+		t.Errorf("%d modules, want %d", len(s.Modules), len(want))
+	}
+	// the quote left open on line 2 is closed by the next one in the file, on line 12, which leaves that one's other half open
+	if unread := byID["src/lib.rs"].Unread; len(unread) != 1 || unread[0].Line != 12 || unread[0].Why != "a string is never closed" {
+		t.Errorf("unread = %+v", unread)
+	}
+	// what such a file declares is a guess: a module with no file is not held against it, and one declared inside a
+	// module written out in the file, as good is, is looked for beside the others and not found
+	if len(s.Notes) != 0 {
+		t.Errorf("notes = %q", s.Notes)
+	}
+}
+
 func TestScanFromInsideAPackageSaysWhereThePackageStarts(t *testing.T) {
 	shop, _ := filepath.Abs("testdata/shop")
 	_, s := scanDir(t, filepath.Join(shop, "src"))

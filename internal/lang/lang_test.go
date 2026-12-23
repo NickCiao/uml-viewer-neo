@@ -590,3 +590,20 @@ func TestRunScriptNamesAMissingInterpreter(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+// Go's parser quotes the code it stopped at, which may be a text of many
+// lines with anything in it. What is shown is one plain line.
+func TestWhatIsWrongWithAFileIsShownAsOnePlainLine(t *testing.T) {
+	for why, want := range map[string]string{
+		"expected '}'": "expected '}'",
+		"  raw string literal not terminated\n\x1b[31mred\x1b[0m\n": "raw string literal not terminated",
+		"found \x1b[31m\"a\tb\"\r":                                  "found [31m\"ab\"",
+		strings.Repeat("é", 400):                                    strings.Repeat("é", longestWhy-1) + "…",
+		strings.Repeat("a", longestWhy):                             strings.Repeat("a", longestWhy),
+		"":                                                          "",
+	} {
+		if got := plainly(why); got != want {
+			t.Errorf("plainly(%q) = %q, want %q", why, got, want)
+		}
+	}
+}
