@@ -13,6 +13,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"unicode"
 
 	"uml-viewer-neo/internal/facts"
 	"uml-viewer-neo/internal/metrics"
@@ -170,6 +171,9 @@ func (s Source) Scan(repo string, alone bool) (facts.Scan, error) {
 		m := &scan.Modules[i]
 		m.Lang = s.Lang.Name
 		nameApart(m.Functions)
+		for j := range m.Unread {
+			m.Unread[j].Why = plainly(m.Unread[j].Why)
+		}
 		if !alone && m.File != "" {
 			m.Path = filePlace(m.File)
 		}
@@ -182,6 +186,27 @@ func (s Source) Scan(repo string, alone bool) (facts.Scan, error) {
 	}
 	return scan, nil
 }
+
+// plainly is what a scanner says is wrong with a file, as it can be shown:
+// its first line, without the marks that steer a terminal, and no longer
+// than a line holds. A parser quotes the code it stopped at, and that can
+// be anything.
+func plainly(why string) string {
+	why, _, _ = strings.Cut(strings.TrimSpace(why), "\n")
+	why = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, why)
+	if runes := []rune(why); len(runes) > longestWhy {
+		why = string(runes[:longestWhy-1]) + "…"
+	}
+	return why
+}
+
+// longestWhy is how many characters of what is wrong with a file are kept.
+const longestWhy = 160
 
 // filePlace is where a module's file really sits in the folder tree: its
 // path without the extension, or its folder for a file that stands for one.

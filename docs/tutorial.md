@@ -175,10 +175,12 @@ changed because it remembers each file as it was when it ran the tests, so let i
 report from a test run of your own is taken as it is. A file that is new or renamed since the
 tests ran counts as changed too.
 
-A file you save half typed cannot be read as code, so `umlv` does not guess at it: its functions
-leave the page, the lamps of its module and of the folders it is in go out, and the header says
-`1 file not read`. The terminal and the module's card name the file and the line where the
-reading stopped. Mend the file and the page has it again at the next save.
+A file you save half typed often cannot be read as code, and then `umlv` does not guess at it:
+its functions leave the page, the lamps of its module and of the folders it is in go out, and the
+header says `1 file not read`. The terminal and the module's card name the file and the line where
+the reading stopped. Mend the file and its functions are back at the next save. After
+`umlv --metrics` they come back as changed since the tests, so the lamps stay out until you run
+the tests again.
 
 If a scan fails, say because of a typo in the policy, the page keeps the last good picture and says
 what went wrong until the next scan works. A tab you leave in the background catches up when you

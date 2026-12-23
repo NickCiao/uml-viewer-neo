@@ -2148,7 +2148,7 @@ checkout → sales/cart/basket</title>
 <p>This module: not measured</p>
 <p>Grade: not measured</p>
 <p class="stale">
-<a href="vscode://file/repo/src/cart/more.ts:7">src/cart/more.ts</a> (line 7: &#39;}&#39; expected.) could not be read as code. Its functions are not listed, so there is no grade.</p>
+<a href="vscode://file/repo/src/cart/more.ts:7">src/cart/more.ts</a> (line 7: &#39;}&#39; expected.) could not be read as code, so the folder has no grade.</p>
 <p>0 of 2 modules measured</p>
 <button data-open="cart">Open</button>
 <h3>Contents</h3>

@@ -103,7 +103,10 @@ jq -r '.modules[] | .id as $from | (.breaks // [])[] | "\($from) -> \(.)"' "$D"
 - A file that does not parse has none of its functions in the scan. Its module names it under
   `unread`, and the module and the folders it is in are `unlit` until the file is mended: a line
   on stderr says which files, and `line` and `why` say where to look. JavaScript with Flow's type
-  syntax counts as not parsing.
+  syntax counts as not parsing. Rust is checked more loosely (brackets, strings, comments, merge
+  marks), so a Rust typo that leaves those in order is not caught.
+- A broken file turns its module `unlit`, not `red`, and the exit code stays 0. When you check
+  that nothing is red, check that `unread` is empty too.
 - `uses` counts type-only imports too. Libraries appear only if listed in `.umlv/policy.toml`.
 - Folders and modules listed under `omit` in `.umlv/policy.toml` are absent from `data.json`
   altogether, grades included; stderr says how many were left out.

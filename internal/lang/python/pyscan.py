@@ -48,33 +48,27 @@ def stdlib_names():
     return getattr(sys, "stdlib_module_names", frozenset())
 
 
-class Complexity(ast.NodeVisitor):
-    """1 for the function, plus each branch, loop, handler, and short circuit."""
-
-    def __init__(self):
-        self.n = 1
-
-    def generic_visit(self, node):
-        if isinstance(node, (ast.If, ast.For, ast.AsyncFor, ast.While,
-                             ast.ExceptHandler, ast.IfExp)):
-            self.n += 1
-        elif isinstance(node, ast.BoolOp):
-            self.n += len(node.values) - 1
-        elif isinstance(node, ast.comprehension):
-            self.n += 1 + len(node.ifs)
-        elif node.__class__.__name__ == "match_case":
-            wildcard = (node.pattern.__class__.__name__ == "MatchAs"
-                        and node.pattern.pattern is None)
-            if not wildcard:
-                self.n += 1
-        super().generic_visit(node)
+def branches(node):
+    """What a node adds to its function's complexity: 1 for each branch,
+    loop, handler, and short circuit."""
+    if isinstance(node, (ast.If, ast.For, ast.AsyncFor, ast.While,
+                         ast.ExceptHandler, ast.IfExp)):
+        return 1
+    if isinstance(node, ast.BoolOp):
+        return len(node.values) - 1
+    if isinstance(node, ast.comprehension):
+        return 1 + len(node.ifs)
+    if node.__class__.__name__ == "match_case":
+        wildcard = (node.pattern.__class__.__name__ == "MatchAs"
+                    and node.pattern.pattern is None)
+        return 0 if wildcard else 1
+    return 0
 
 
 def complexity(fn):
-    counter = Complexity()
-    for child in ast.iter_child_nodes(fn):
-        counter.visit(child)
-    return counter.n
+    """1 for the function, plus what each node in it adds. It goes through
+    them without recursion: a long sum nests as deep as it has terms."""
+    return 1 + sum(branches(node) for node in ast.walk(fn))
 
 
 def cover_start(fn):
@@ -141,27 +135,30 @@ def exported(path, listed):
 
 
 def functions(tree, rel):
+    """The functions of a file in the order they are written, each by the
+    classes it is in. Those inside another function are part of it. The
+    tree is gone through without recursion, as in complexity."""
     out = []
     listed = declared_all(tree)
-
-    def walk(node, owner):
-        for child in ast.iter_child_nodes(node):
-            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                out.append({
-                    "name": ".".join(owner + [child.name]),
-                    "file": rel,
-                    "start": child.lineno,
-                    "end": child.end_lineno,
-                    "cover_start": cover_start(child),
-                    "cc": complexity(child),
-                    "exported": exported(owner + [child.name], listed),
-                })
-            elif isinstance(child, ast.ClassDef):
-                walk(child, owner + [child.name])
-            elif not isinstance(child, (ast.Lambda,)):
-                walk(child, owner)
-
-    walk(tree, [])
+    todo = [(tree, [])]
+    while todo:
+        node, owner = todo.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            out.append({
+                "name": ".".join(owner + [node.name]),
+                "file": rel,
+                "start": node.lineno,
+                "end": node.end_lineno,
+                "cover_start": cover_start(node),
+                "cc": complexity(node),
+                "exported": exported(owner + [node.name], listed),
+            })
+            continue
+        if isinstance(node, ast.Lambda):
+            continue
+        if isinstance(node, ast.ClassDef):
+            owner = owner + [node.name]
+        todo.extend((child, owner) for child in reversed(list(ast.iter_child_nodes(node))))
     return out
 
 
@@ -225,17 +222,22 @@ def module_level(body, top=True):
     """(statement, whether it stands directly in the body) in order, with
     those inside ifs, tries, loops, withs and matches, but not those inside
     functions or classes: the statements that bind the names a class
-    statement beside them sees."""
-    for node in body:
+    statement beside them sees. It goes through them without recursion: a
+    long chain of elifs nests as deep as it has branches."""
+    todo = [(node, top) for node in reversed(body)]
+    while todo:
+        node, top = todo.pop()
         yield node, top
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             continue
+        inner = []
         for field in ("body", "orelse", "finalbody"):
-            inner = getattr(node, field, None)
-            if isinstance(inner, list):
-                yield from module_level(inner, False)
+            part = getattr(node, field, None)
+            if isinstance(part, list):
+                inner += part
         for part in getattr(node, "handlers", []) + getattr(node, "cases", []):
-            yield from module_level(part.body, False)
+            inner += part.body
+        todo.extend((stmt, False) for stmt in reversed(inner))
 
 
 # The names that make a class an interface, by the module that has them.
@@ -381,6 +383,29 @@ def class_edges(module, infos, modules):
     return edges
 
 
+def unreadable(err):
+    """Why a file could not be read: what the parser says of it, or the
+    system, without the path."""
+    if isinstance(err, RecursionError):
+        return "its code nests too deep to read"
+    return getattr(err, "msg", None) or getattr(err, "strerror", None) or str(err)
+
+
+def read(path, rel):
+    """A file's tree and its functions. A file that cannot be opened or
+    does not parse, or that nests deeper than Python's parser goes, is
+    taken for an empty one, with the line it stopped on and why. It is read
+    as bytes, so that Python finds its encoding as it does when it runs the
+    file."""
+    try:
+        with open(path, "rb") as f:
+            tree = ast.parse(f.read(), filename=path)
+        return tree, functions(tree, rel), None
+    except (SyntaxError, ValueError, RecursionError, OSError) as err:
+        wrong = {"line": getattr(err, "lineno", None) or 0, "why": unreadable(err)}
+        return ast.Module(body=[], type_ignores=[]), [], wrong
+
+
 def main():
     if len(sys.argv) < 2:
         sys.exit("usage: pyscan.py <project-root> [<subdir>]")
@@ -390,15 +415,12 @@ def main():
     # A file that does not parse is a module all the same, with nothing in
     # it: what imports it still finds it, and it is noted as unread, with
     # what the parser says is wrong.
-    parsed, unread = {}, {}
+    parsed, found, unread = {}, {}, {}
     for path in python_files(scan_dir):
-        try:
-            with open(path, encoding="utf-8", errors="replace") as f:
-                tree = ast.parse(f.read(), filename=path)
-        except (SyntaxError, ValueError, RecursionError) as err:
-            tree = ast.Module(body=[], type_ignores=[])
-            unread[path] = {"line": getattr(err, "lineno", None) or 0,
-                            "why": getattr(err, "msg", None) or str(err)}
+        rel = os.path.relpath(path, root).replace(os.sep, "/")
+        tree, found[path], wrong = read(path, rel)
+        if wrong:
+            unread[path] = wrong
         name = dotted_name(path)
         if name and name not in parsed:
             parsed[name] = (path, tree)
@@ -457,7 +479,7 @@ def main():
             "name": name.split(".")[-1],
             "file": rel,
             "imports": imports,
-            "functions": functions(tree, rel),
+            "functions": found[path],
         })
         if path in unread:
             modules[-1]["unread"] = [dict(unread[path], file=rel)]

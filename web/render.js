@@ -293,7 +293,7 @@ function boxCard(page, view, b) {
     (b.kind === 'type' ? typeSection(page, view.name, b.part, view.module.unread) : '') +
     (m ? moduleSection(page, m, b.kind === 'both' ? 'This module' : 'Grade') : '') +
     typesButton(b) +
-    (holds(b) ? folderSection(page, b) : '') +
+    (holds(b) ? folderSection(page, b, (m && m.unread) || []) : '') +
     partners('Uses', b.uses) + partners('Used by', b.usedBy);
 }
 
@@ -344,16 +344,28 @@ function because(u) {
   return said ? ` (${said})` : '';
 }
 
-// What a card says of the files that could not be read as code, each a
-// link to where its scanner stopped. Their functions are not in the list
-// below, which is why there is no grade.
-function unreadLine(page, unread) {
-  if (!unread || unread.length === 0) return '';
+// The first few of the files that could not be read as code, each a link
+// to where its scanner stopped, and how many more there are.
+function unreadFiles(page, unread) {
   const named = unread.slice(0, UNREAD_NAMED).map((u) => `<a href="${link(page, u.file, u.line)}">${esc(u.file)}</a>${esc(because(u))}`);
   const more = unread.length - named.length;
-  const files = named.join(', ') + (more > 0 ? ` and ${more} more` : '');
+  return named.join(', ') + (more > 0 ? ` and ${more} more` : '');
+}
+
+// What a module's or a type's card says of them. Their functions are not
+// in the list below, which is why there is no grade.
+function unreadLine(page, unread) {
+  if (!unread || unread.length === 0) return '';
   const their = unread.length === 1 ? 'Its' : 'Their';
-  return `<p class="stale">${files} could not be read as code. ${their} functions are not listed, so there is no grade.</p>`;
+  return `<p class="stale">${unreadFiles(page, unread)} could not be read as code. ${their} functions are not listed, so there is no grade.</p>`;
+}
+
+// What a folder's card says of them: a folder lists no functions. named is
+// those of the folder's own module, when the card has just named them.
+function unreadInFolder(page, b, named) {
+  const rest = unreadIn(modulesIn(page, b.key)).filter((u) => !named.includes(u));
+  if (rest.length) return `<p class="stale">${unreadFiles(page, rest)} could not be read as code, so the folder has no grade.</p>`;
+  return named.length ? '<p class="stale">A file of this module could not be read as code, so the folder has no grade either.</p>' : '';
 }
 
 // What a card says of the functions in files that have changed since the
@@ -397,21 +409,21 @@ const inside = (page, key) => modulesIn(page, key).flatMap((m) => m.functions);
 // A folder that holds a function changed since the tests ran has no grade,
 // as a module that holds one has none; nor has a folder that holds a file
 // that could not be read as code.
-function folderGrade(page, b) {
-  if (!b.pool) return '<p>Grade: not measured</p>' + unreadLine(page, unreadIn(modulesIn(page, b.key))) + staleLine(page, inside(page, b.key));
+function folderGrade(page, b, named) {
+  if (!b.pool) return '<p>Grade: not measured</p>' + unreadInFolder(page, b, named) + staleLine(page, inside(page, b.key));
   const s = b.pool.stats;
   return `<p>Grade: ${b.grade} (μ + σ = ${fmt(s.mu + s.sigma)} over all ${b.pool.functions} measured functions inside; ` +
     `${b.grade} is ${bandOf(page, b.grade)})</p>` + statsLine(s);
 }
 
-function folderSection(page, b) {
+function folderSection(page, b, named) {
   const children = viewAt(page, b.key.split('/')).boxes.filter((c) => c.key !== b.key);
   const items = children.map((c) => `<li><span class="lamp-dot lamp-${c.grade}"></span>${esc(c.label)}</li>`).join('');
   const worst = b.worst ? `<p>Worst module: ${esc(b.worst.label)}, ${b.worst.grade} (μ + σ = ${fmt(b.worst.score)})</p>` : '';
   const measured = b.measured === b.modules
     ? `<p>${b.measured} of ${b.modules} measured</p>`
     : `<p>${b.measured} of ${b.modules} modules measured${b.pool ? '; the grade covers only those' : ''}</p>`;
-  return folderGrade(page, b) + worst + measured + `<button data-open="${esc(b.key)}">Open</button>` +
+  return folderGrade(page, b, named) + worst + measured + `<button data-open="${esc(b.key)}">Open</button>` +
     `<h3>Contents</h3><ul>${items}</ul>`;
 }
 

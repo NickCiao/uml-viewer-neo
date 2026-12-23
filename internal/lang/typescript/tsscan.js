@@ -442,9 +442,11 @@ function main() {
   }
 
   // What the parser says of a file that is no mistake in code that runs: an
-  // octal number or escape, as old scripts have, and an escape that means
-  // nothing. It reads all of them as what they are.
-  const HARMLESS = new Set([1121, 1487, 1488]);
+  // octal number or escape, as old scripts have, a number that starts with
+  // a zero, an escape that means nothing, and a > or } in the text of JSX,
+  // which the tools that build JSX take. It reads all of them as what they
+  // are.
+  const HARMLESS = new Set([1121, 1487, 1488, 1489, 1381, 1382]);
 
   // What the parser found wrong with a file, and on which line: the first
   // thing that is a mistake. It makes a tree of any text, so what it read
@@ -455,30 +457,48 @@ function main() {
     return { line: sf.getLineAndCharacterOfPosition(found.start).line + 1, why: ts.flattenDiagnosticMessageText(found.messageText, ' ') };
   }
 
+  // Why a file could not be read at all: it is a generated one that nests
+  // deeper than the stack goes, or it could not be opened, which the system
+  // says with a path that is not the repo's.
+  function lost(err) {
+    if (err instanceof RangeError) return { why: 'its code nests too deep to read' };
+    if (!err.code) throw err;
+    return { why: err.message.replace(/^\w+: /, '').replace(/, \w+ '.*$/s, '') };
+  }
+
+  // A file's text and its tree. A file that could not be read at all is
+  // taken for an empty one, with why.
+  function open(file) {
+    try {
+      const text = fs.readFileSync(file, 'utf8');
+      return { text, sf: ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true) }; // parsed once, read twice
+    } catch (err) {
+      return { text: '', sf: ts.createSourceFile(file, '', ts.ScriptTarget.Latest, true), unopened: lost(err) };
+    }
+  }
+
   // A file's functions, or why they could not be read: the file has a
-  // mistake in it, or it is a generated one that nests an expression deeper
-  // than the stack goes.
+  // mistake in it, or it nests an expression deeper than the stack goes.
   function read(file, sf) {
     const wrong = mistake(sf);
     if (wrong) return { functions: [], unread: wrong };
     try {
       return { functions: functionsOf(file, sf) };
     } catch (err) {
-      if (!(err instanceof RangeError)) throw err;
-      return { functions: [], unread: { why: 'its code nests too deep to read' } };
+      return { functions: [], unread: lost(err) };
     }
   }
 
   const taken = new Set();
   const modules = files.map((file) => {
-    const text = fs.readFileSync(file, 'utf8');
-    const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true); // parsed once, read twice
+    const { text, sf, unopened } = open(file);
     let tree = treePath(rel(file));
     if (taken.has(tree)) tree = rel(file).replace(SOURCE, ''); // foo.ts beside foo/index.ts
     taken.add(tree);
-    // An unread file is a module all the same, with no functions: its
-    // imports are read without recursion, and what imports it still finds it.
-    const { functions, unread } = read(file, sf);
+    // An unread file is a module all the same, with no functions: what
+    // imports it still finds it, and its own imports are read without
+    // recursion, unless it could not be read at all.
+    const { functions, unread } = unopened ? { functions: [], unread: unopened } : read(file, sf);
     return {
       ns: rel(file), path: tree, name: path.basename(tree) || path.basename(root),
       file: rel(file), imports: importsOf(file, text, sf), functions,

@@ -345,6 +345,9 @@ func TestScanLeavesOutTheFunctionsOfAFileWithAMistakeAndSaysWhere(t *testing.T) 
 		"merge.ts":  "export function a() {}\n<<<<<<< HEAD\nexport function b() {}\n=======\n>>>>>>> theirs\n",
 		"whole.ts":  "import { first } from './daily';\nexport function whole() { return first; }\n",
 		"script.js": "const red = '\\033[31m';\nconst mode = 0755;\nconst odd = '\\8';\nfunction old() { return red + mode + odd; }\n",
+		"dates.js":  "function september() { return new Date(2020, 08, 09); }\nfunction half() { return 09.5 + {08: 1}[8]; }\n",
+		"arrow.jsx": "export function Arrow() { return <p>a => b, a } b</p>; }\nexport function After() { return 1; }\n",
+		"arrow.tsx": "export function Arrow() { return <p>a -> b</p>; }\nexport function After(): number { return 1; }\n",
 	})
 	byID := map[string]facts.Module{}
 	for _, m := range s.Modules {
@@ -368,6 +371,51 @@ func TestScanLeavesOutTheFunctionsOfAFileWithAMistakeAndSaysWhere(t *testing.T) 
 	// an old script's octal numbers and escapes are no mistake: it runs, and it is read
 	if script := byID["script.js"]; script.Unread != nil || !reflect.DeepEqual(names(script.Functions), []string{"old"}) {
 		t.Errorf("script = %+v", script)
+	}
+	// nor is a number that starts with a zero, nor a > or } in the text of JSX
+	for id, want := range map[string][]string{"dates.js": {"september", "half"}, "arrow.jsx": {"Arrow", "After"}, "arrow.tsx": {"Arrow", "After"}} {
+		if m := byID[id]; m.Unread != nil || !reflect.DeepEqual(names(m.Functions), want) {
+			t.Errorf("%s = %+v", id, m)
+		}
+	}
+}
+
+// The parser goes down one call for each level of brackets, so a generated
+// file can nest deeper than it goes; and a link that leads nowhere is a
+// file by its name that cannot be opened. Neither stops the scan.
+func TestScanNotesAFileItCouldNotReadAtAllAndReadsTheRest(t *testing.T) {
+	root := t.TempDir()
+	files := map[string]string{
+		"shapes.ts": "export class Shape {}\n",
+		"table.js":  "import './shapes';\nvar x = " + strings.Repeat("[", 6000) + strings.Repeat("]", 6000) + ";\nfunction lost() {}\n",
+	}
+	for name, src := range files {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(root, "nowhere.ts"), filepath.Join(root, "dangling.ts")); err != nil {
+		t.Skip("no symlinks here:", err)
+	}
+	s, err := Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := map[string]facts.Module{}
+	for _, m := range s.Modules {
+		byID[m.ID] = m
+	}
+	want := map[string]facts.Unread{
+		"table.js":    {File: "table.js", Why: "its code nests too deep to read"},
+		"dangling.ts": {File: "dangling.ts", Why: "no such file or directory"},
+	}
+	for id, unread := range want {
+		if m := byID[id]; len(m.Functions) != 0 || !reflect.DeepEqual(m.Unread, []facts.Unread{unread}) {
+			t.Errorf("%s = %+v", id, m)
+		}
+	}
+	if shapes := byID["shapes.ts"]; shapes.Unread != nil || len(s.Modules) != 3 {
+		t.Errorf("shapes = %+v of %d modules", shapes, len(s.Modules))
 	}
 }
 
