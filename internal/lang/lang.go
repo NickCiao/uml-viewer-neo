@@ -481,16 +481,23 @@ const (
 )
 
 // standing is how well a module stands on its place: as a folder, which a
-// Go package is and the file that stands for one, as the repo's root
-// module, or as a plain file.
+// Go package is, the file that stands for one, and the file that stands
+// for a package in one; as the repo's root module; or as a plain file.
 func standing(m *facts.Module) int {
 	switch {
 	case m.Path == "":
 		return asRoot
-	case m.File == "" || standsForFolder(m.File):
+	case m.File == "" || standsForFolder(m.File) || standsForPackage(m):
 		return asFolder
 	}
 	return asFile
+}
+
+// standsForPackage is whether a module is a Rust package's own, in a
+// folder that is not the repo's: its lib.rs, with the package's folder for
+// its place. Any other lib.rs has a place that ends in "lib".
+func standsForPackage(m *facts.Module) bool {
+	return path.Base(m.File) == "lib.rs" && strings.HasPrefix(m.File, m.Path+"/")
 }
 
 // aside gives a module that has to leave its place one by something else

@@ -476,6 +476,9 @@ func TestMergeSettlesTheRustFilesThatShareAPlace(t *testing.T) {
 	mod := facts.Module{ID: "src/shop/mod.rs", Path: "shop", Name: "shop", File: "src/shop/mod.rs"}
 	file := facts.Module{ID: "src/shop.rs", Path: "shop", Name: "shop", File: "src/shop.rs"}
 	cart := facts.Module{ID: "src/shop/cart.rs", Path: "shop/cart", Name: "cart", File: "src/shop/cart.rs"}
+	member := facts.Module{ID: "shop/src/lib.rs", Path: "shop", Name: "shop", File: "shop/src/lib.rs"}
+	plainLib := facts.Module{ID: "src/kinds/lib.rs", Path: "kinds/lib", Name: "lib", File: "src/kinds/lib.rs"}
+	libFolder := facts.Module{ID: "src/kinds/lib/mod.rs", Path: "kinds/lib", Name: "lib", File: "src/kinds/lib/mod.rs"}
 	const where = `, and goes by "lib.rs", on the page and in the policy, where "shop" no longer means it.`
 	folder, shared := `The repo's top module has the name of the folder "shop"`+where, `The repo's top module shares the place "shop" with another module`+where
 	for name, c := range map[string]struct {
@@ -491,7 +494,14 @@ func TestMergeSettlesTheRustFilesThatShareAPlace(t *testing.T) {
 		// mod.rs stands for a folder though nothing else is in it
 		"mod.rs alone": {[]facts.Module{lib, mod}, map[string]string{"src/lib.rs": "lib.rs", "src/shop/mod.rs": "shop"}, []string{shared}},
 		// a plain file of the package's name makes way for the package, as one does in any language
-		"a file alone": {[]facts.Module{lib, file}, map[string]string{"src/lib.rs": "shop", "src/shop.rs": "shop.rs"}, nil},
+		"a file alone":                 {[]facts.Module{lib, file}, map[string]string{"src/lib.rs": "shop", "src/shop.rs": "shop.rs"}, nil},
+		"a file alone, the file first": {[]facts.Module{file, lib}, map[string]string{"src/lib.rs": "shop", "src/shop.rs": "shop.rs"}, nil},
+		// another package of the workspace, in a folder of the top one's name, is that folder though
+		// nothing else is in it: its lib.rs is in the folder, as no plain file on the place is
+		"a package in the folder":        {[]facts.Module{lib, member}, map[string]string{"src/lib.rs": "lib.rs", "shop/src/lib.rs": "shop"}, []string{shared}},
+		"a package in the folder, first": {[]facts.Module{member, lib}, map[string]string{"src/lib.rs": "lib.rs", "shop/src/lib.rs": "shop"}, []string{shared}},
+		// a lib.rs that is no package's own is a plain file, and makes way for a folder as one does
+		"a lib.rs deeper down": {[]facts.Module{plainLib, libFolder}, map[string]string{"src/kinds/lib.rs": "kinds/lib.rs", "src/kinds/lib/mod.rs": "kinds/lib"}, nil},
 		// and for the file that stands for its folder, whichever the scan has first
 		"a file and mod.rs": {[]facts.Module{lib, file, mod, cart},
 			map[string]string{"src/lib.rs": "lib.rs", "src/shop.rs": "shop.rs", "src/shop/mod.rs": "shop", "src/shop/cart.rs": "shop/cart"}, []string{folder}},
