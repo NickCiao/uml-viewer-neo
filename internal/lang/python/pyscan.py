@@ -25,10 +25,19 @@ def is_test_file(name):
             or name == "conftest.py")
 
 
+def mutmut_work(path):
+    """Whether path is a folder mutmut keeps its work in: mutated copies of the
+    code, which are none of the repo's. One that is only called mutants is."""
+    return os.path.basename(path) == "mutants" and any(
+        name.endswith(".py.meta") or name == "mutmut-stats.json"
+        for _, _, names in os.walk(path) for name in names)
+
+
 def python_files(scan_dir):
     for dirpath, dirnames, filenames in os.walk(scan_dir):
         dirnames[:] = sorted(d for d in dirnames
-                             if d not in SKIP_DIRS and not d.endswith(".egg-info"))
+                             if d not in SKIP_DIRS and not d.endswith(".egg-info")
+                             and not mutmut_work(os.path.join(dirpath, d)))
         for name in sorted(filenames):
             if name.endswith(".py") and not is_test_file(name):
                 yield os.path.join(dirpath, name)

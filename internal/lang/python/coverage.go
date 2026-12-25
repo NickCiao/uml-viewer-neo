@@ -42,9 +42,17 @@ func ReadCoverageJSON(data []byte) (metrics.Coverage, error) {
 	return cov, nil
 }
 
-func coverageCommand(string) metrics.Command {
+// The tests are pytest's to find. Where mutmut has left its work in the
+// repo, the copies of the tests it keeps there are none of the repo's, and
+// pytest is told to pass them by: it would take them for more tests, and
+// stop at two files of one name.
+func coverageCommand(root string) metrics.Command {
+	args := []string{"python3", "-m", "pytest", "-q", "--cov", "--cov-report", "json:{report}"}
+	if mutmutWork(filepath.Join(root, workFolder)) {
+		args = append(args, "--ignore="+workFolder)
+	}
 	return metrics.Command{
-		Args:   []string{"python3", "-m", "pytest", "-q", "--cov", "--cov-report", "json:{report}"},
+		Args:   args,
 		Env:    []string{"COVERAGE_FILE=.umlv/raw/.coverage"},
 		Report: ".umlv/raw/coverage.json",
 	}

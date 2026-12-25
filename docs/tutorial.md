@@ -100,8 +100,10 @@ survived: the tests don't check that line closely enough.
 
 `umlv --mutate examples/bakery` runs the mutation tool and gives every box a second lamp, a square
 one beside the round one. For Go the tool is [gremlins](https://github.com/go-gremlins/gremlins),
-which you install once with `go install github.com/go-gremlins/gremlins/cmd/gremlins@latest`. Go
-is the only language with a second lamp so far. Expect `--mutate` to take much longer than
+which you install once with `go install github.com/go-gremlins/gremlins/cmd/gremlins@latest`. For
+Python it is [mutmut](https://github.com/boxed/mutmut) (`pip install mutmut`, version 3.9 or
+later), which keeps its work in a `mutants/` folder in your repo: add that to `.gitignore`.
+TypeScript and Rust have no second lamp yet. Expect `--mutate` to take much longer than
 `--metrics`, because the tests run again for every mutant: a few seconds for the bakery, but
 minutes or hours for a big repo. The result is kept like the coverage report, so later runs reuse
 it until you ask again.

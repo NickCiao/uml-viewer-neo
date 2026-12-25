@@ -682,3 +682,96 @@ func TestARunDoesNotWaitLongForWhatItsCommandLeftRunning(t *testing.T) {
 		t.Errorf("stopped with a worker left running: %v after %v; want an error soon after the stop", err, time.Since(began))
 	}
 }
+
+// gathers is a command that leaves its results in a file of its own, and
+// has its report gathered of that: the file's words, and that it was read.
+func gathers(script string, called *int) Command {
+	return Command{Args: []string{"sh", "-c", script}, Report: ".umlv/raw/r.txt", Gather: func(dir, report string) error {
+		*called++
+		left, err := os.ReadFile(filepath.Join(dir, "left.txt"))
+		if err != nil {
+			return errors.New("the tool left nothing")
+		}
+		return os.WriteFile(report, append([]byte("gathered: "), left...), 0o644)
+	}}
+}
+
+func TestAToolThatWritesNoOneReportHasItGatheredWhenItEndedWell(t *testing.T) {
+	root, called := t.TempDir(), 0
+	write(t, root, map[string]string{".umlv/raw/r.txt": "the run before\n"})
+	a, scratch := begin(t, root, gathers("echo found > left.txt", &called))
+	if err := a.Run(context.Background(), &bytes.Buffer{}); err != nil || called != 1 {
+		t.Fatalf("err = %v, gathered %d times", err, called)
+	}
+	// it is gathered in the run's own folder: the report before it is whole until the run is placed
+	if got := under(t, root)[".umlv/raw/r.txt"]; got != "the run before\n" || !strings.HasPrefix(a.Fresh(), scratch) {
+		t.Fatalf("before placing: the report is %q, and the fresh one at %q", got, a.Fresh())
+	}
+	if left, err := a.Place(); left != nil || err != nil {
+		t.Fatal(left, err)
+	}
+	want := map[string]string{".umlv/raw/r.txt": "gathered: found\n", "left.txt": "found\n"}
+	if got := under(t, root); !reflect.DeepEqual(got, want) {
+		t.Fatalf("after placing: %q", got)
+	}
+}
+
+func TestWhatAToolLeftIsNotGatheredWhenItFailedOrWasStopped(t *testing.T) {
+	// What a failed tool left is of an earlier run, or of half of this one:
+	// a report made of it would pass for one of this run.
+	root, called := t.TempDir(), 0
+	write(t, root, map[string]string{".umlv/raw/r.txt": "the run before\n", "left.txt": "of an earlier run\n"})
+	ran, _, err := through(t, context.Background(), root, gathers("exit 1", &called), &bytes.Buffer{})
+	var exit *exec.ExitError
+	if !errors.As(ran, &exit) || err != nil || called != 0 {
+		t.Fatalf("ran = %v, err = %v, gathered %d times", ran, err, called)
+	}
+	if got := under(t, root); !reflect.DeepEqual(got, map[string]string{"left.txt": "of an earlier run\n"}) {
+		t.Fatalf("a run that failed left %q", got)
+	}
+
+	// a tool that ended as it was being stopped ended of the stop, even with a clean exit
+	ctx, stop := context.WithCancel(context.Background())
+	root = t.TempDir()
+	a, _ := begin(t, root, gathers("echo half > left.txt; while [ ! -e go ]; do sleep 0.01; done", &called))
+	ended := make(chan error, 1)
+	go func() { ended <- a.Run(ctx, &bytes.Buffer{}) }()
+	for deadline := time.Now().Add(10 * time.Second); under(t, root)["left.txt"] == ""; {
+		if time.Now().After(deadline) {
+			t.Fatal("the tool did not start")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	stop()
+	write(t, root, map[string]string{"go": "now\n"})
+	if err := <-ended; err == nil || called != 0 || a.Fresh() != "" {
+		t.Fatalf("a stopped run: err = %v, gathered %d times, a report at %q", err, called, a.Fresh())
+	}
+}
+
+func TestWhatCannotBeGatheredIsSaidAndLeavesNoReport(t *testing.T) {
+	root, called := t.TempDir(), 0
+	write(t, root, map[string]string{".umlv/raw/r.txt": "the run before\n"})
+	c := gathers("true", &called)
+	half := c.Gather
+	c.Gather = func(dir, report string) error {
+		os.WriteFile(report, []byte("half"), 0o644)
+		return half(dir, report)
+	}
+	a, _ := begin(t, root, c)
+	err := a.Run(context.Background(), &bytes.Buffer{})
+	var lost *GatherError
+	if !errors.As(err, &lost) || err.Error() != "the tool left nothing" || called != 1 {
+		t.Fatalf("err = %v, gathered %d times", err, called)
+	}
+	// the tool ran to its end, so the run is placed: and it wrote no report, so the one before goes
+	if a.Fresh() != "" {
+		t.Fatalf("half a report was kept at %q", a.Fresh())
+	}
+	if left, err := a.Place(); left != nil || err != nil {
+		t.Fatal(left, err)
+	}
+	if got := under(t, root); len(got) != 0 {
+		t.Fatalf("after placing: %q", got)
+	}
+}

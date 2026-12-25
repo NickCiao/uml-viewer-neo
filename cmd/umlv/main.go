@@ -813,7 +813,13 @@ func running(root string) string { return filepath.Join(root, ".umlv", "running"
 // them.
 func (k job) ended(ctx context.Context, err error, stderr io.Writer) bool {
 	var exit *exec.ExitError
+	var lost *metrics.GatherError
 	switch failed := errors.As(err, &exit); {
+	case errors.As(err, &lost): // it ran to its end, and left nothing a report can be made of
+		if stopping(ctx) {
+			return false
+		}
+		fmt.Fprintln(stderr, "umlv:", err)
 	case err != nil && !failed:
 		if ctx.Err() == nil {
 			fmt.Fprintln(stderr, "umlv:", explain(err))
@@ -905,6 +911,7 @@ var installHints = map[string]string{
 	"python3":  "install Python 3 from https://www.python.org/downloads",
 	"cargo":    "install Rust from https://rustup.rs",
 	"gremlins": "install it with `go install github.com/go-gremlins/gremlins/cmd/gremlins@latest`",
+	"mutmut":   "install it in the repo's Python environment with `pip install mutmut`",
 }
 
 // explain adds an install hint when the error is a missing tool.
