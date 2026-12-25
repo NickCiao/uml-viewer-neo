@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"uml-viewer-neo/internal/facts"
+	"uml-viewer-neo/internal/lang"
 	"uml-viewer-neo/internal/metrics"
 )
 
@@ -25,39 +26,59 @@ func mutateCommand(root string) metrics.Command {
 	c := metrics.Command{
 		Args:   []string{"mutmut", "run"},
 		Report: ".umlv/raw/python.mutants.json",
-		Gather: gather,
+		Gather: afterMutmut,
 	}
-	if _, err := os.Stat(filepath.Join(root, workFolder)); err != nil {
+	if len(workFolders(root)) == 0 {
 		c.Note = "mutmut keeps its mutated copies of the code in " + workFolder + "/, which is best left out of version control"
 	}
 	return c
 }
 
 // workFolder is where mutmut keeps its work, in the folder it runs in,
-// unless its mutants_dir setting says otherwise; and metaEnding ends the
-// name of what it writes there of one code file's mutants.
+// unless its mutants_dir setting says otherwise; metaEnding ends the name
+// of what it writes there of one code file's mutants; and statsFile is
+// what it writes there of every run.
 const (
-	workFolder = "mutants"
-	metaEnding = ".py.meta"
-	statsFile  = "mutmut-stats.json"
+	workFolder = lang.MutmutFolder
+	metaEnding = lang.MutmutMeta
+	statsFile  = lang.MutmutStats
 )
 
-// mutmutWork reports whether dir is a folder mutmut keeps its work in: one
-// with what mutmut wrote of some file's mutants in it, or of its tests.
-// A folder that is only called mutants is the repo's own.
-func mutmutWork(dir string) bool {
-	found := false
-	filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return fs.SkipDir
+// workFolders names the folders in root that mutmut keeps its work in:
+// the one, unless the repo has had it moved.
+func workFolders(root string) []string {
+	var out []string
+	entries, _ := os.ReadDir(root)
+	for _, e := range entries {
+		if e.IsDir() && lang.MutmutWork(filepath.Join(root, e.Name())) {
+			out = append(out, e.Name())
 		}
-		if !d.IsDir() && (strings.HasSuffix(d.Name(), metaEnding) || d.Name() == statsFile) {
-			found = true
-			return fs.SkipAll
+	}
+	return out
+}
+
+// afresh is what to do about results of mutmut's that cannot be read.
+// mutmut keeps them as they are for as long as the code is as it was, so
+// only without them does it make them anew.
+const afresh = "delete " + workFolder + "/ and run umlv --mutate again"
+
+// afterMutmut gathers the report when mutmut has ended well, of what it
+// wrote in this run. When it ended badly it has left nothing of this run:
+// it keeps its results from one run to the next, and those in its folder
+// are then of an earlier one. And a run that ends well writes its stats
+// anew, so where those are as they were before, this run wrote elsewhere.
+func afterMutmut(dir string) func(report string, failed bool) error {
+	stats := filepath.Join(dir, workFolder, statsFile)
+	before := metrics.WritingOf(stats)
+	return func(report string, failed bool) error {
+		switch {
+		case failed:
+			return nil
+		case !metrics.WritingOf(stats).Since(before):
+			return fmt.Errorf("mutmut wrote no %s/%s in this run, and umlv reads its results only in %s/: mutmut's mutants_dir setting puts them elsewhere", workFolder, statsFile, workFolder)
 		}
-		return nil
-	})
-	return found
+		return gather(dir, report)
+	}
 }
 
 // meta is what umlv reads of what mutmut writes of one file's mutants: how
@@ -68,9 +89,17 @@ type meta struct {
 	Spans map[string][]int `json:"source_span_by_key"`
 }
 
+// stats is what umlv reads of mutmut's stats: the functions it made
+// mutants of in the run that wrote them, by the names its mutants start
+// with.
+type stats struct {
+	Functions map[string]string `json:"function_hashes"`
+}
+
 // gathered is the report umlv makes of a mutmut run: every mutant mutmut
-// has of every code file that is still there, as mutmut wrote it. A file's
-// name is relative to the folder mutmut ran in, which is the source's.
+// has of the functions it mutated in that run, as mutmut wrote it. A
+// file's name is relative to the folder mutmut ran in, which is the
+// source's.
 type gathered struct {
 	Schema int            `json:"schema_version"`
 	Tool   string         `json:"tool"`
@@ -93,15 +122,16 @@ type gatheredMutant struct {
 // gather makes the report of what mutmut left in dir.
 func gather(dir, report string) error {
 	work := filepath.Join(dir, workFolder)
-	if st, err := os.Stat(work); err != nil || !st.IsDir() {
-		return fmt.Errorf("mutmut left no %s/ folder, and umlv reads its results only there: mutmut's mutants_dir setting puts them elsewhere", workFolder)
+	current, err := functionsOf(filepath.Join(work, statsFile))
+	if err != nil {
+		return fmt.Errorf("could not read what mutmut left: %s/%s: %w", workFolder, statsFile, err)
 	}
 	out := gathered{Schema: ownSchema, Tool: "mutmut", Files: []gatheredFile{}}
-	err := filepath.WalkDir(work, func(path string, d fs.DirEntry, err error) error {
+	err = filepath.WalkDir(work, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, metaEnding) {
 			return err
 		}
-		f, err := fileOf(dir, path)
+		f, err := fileOf(dir, path, current)
 		if len(f.Mutants) > 0 {
 			out.Files = append(out.Files, f)
 		}
@@ -117,44 +147,65 @@ func gather(dir, report string) error {
 	return os.WriteFile(report, append(data, '\n'), 0o644)
 }
 
+// functionsOf reads, of mutmut's stats, the functions it made mutants of
+// in the run that wrote them.
+func functionsOf(path string) (map[string]string, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var s stats
+	if err := json.Unmarshal(data, &s); err != nil {
+		return nil, fmt.Errorf("%w: %s", err, afresh)
+	}
+	if s.Functions == nil {
+		return nil, errors.New("it does not say which functions mutmut made mutants of: " + upgrade)
+	}
+	return s.Functions, nil
+}
+
+// upgrade is what to do about results of a mutmut too old to read.
+const upgrade = "upgrade mutmut to 3.9 or later (pip install --upgrade mutmut), " + afresh
+
 // fileOf is what the .meta file at path says of the mutants of its code
-// file in dir: none, when the code file is gone, for what mutmut keeps of
-// it is then of no code.
-func fileOf(dir, path string) (gatheredFile, error) {
+// file in dir, for the functions in current.
+func fileOf(dir, path string, current map[string]string) (gatheredFile, error) {
 	file, err := filepath.Rel(filepath.Join(dir, workFolder), strings.TrimSuffix(path, ".meta"))
 	if err != nil {
 		return gatheredFile{}, err
 	}
-	if _, err := os.Stat(filepath.Join(dir, file)); err != nil {
-		return gatheredFile{}, nil
-	}
-	mutants, err := mutantsOf(path)
+	mutants, err := mutantsOf(path, current)
 	if err != nil {
 		return gatheredFile{}, fmt.Errorf("%s: %w", filepath.ToSlash(filepath.Join(workFolder, file+".meta")), err)
 	}
 	return gatheredFile{filepath.ToSlash(file), mutants}, nil
 }
 
-// mutantsOf reads one .meta file's mutants, in the order of their names.
-func mutantsOf(path string) ([]gatheredMutant, error) {
+// mutantsOf reads one .meta file's mutants, in the order of their names:
+// those of the functions in current. mutmut never clears a .meta away, so
+// one may be of a file its settings now leave out, or that is gone, with
+// results of code mutmut no longer looks at. A mutant's name starts with
+// its function's, up to mutmut's mark.
+func mutantsOf(path string, current map[string]string) ([]gatheredMutant, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
 	var m meta
 	if err := json.Unmarshal(data, &m); err != nil {
-		return nil, err
-	}
-	if len(m.Exits) > 0 && m.Spans == nil {
-		return nil, errors.New("it does not say where its mutants are, which mutmut does from 3.9 on (pip install --upgrade mutmut)")
+		return nil, fmt.Errorf("%w: %s", err, afresh)
 	}
 	var out []gatheredMutant
 	for _, name := range slices.Sorted(maps.Keys(m.Exits)) {
-		mutant := gatheredMutant{Name: name, Exit: m.Exits[name]}
-		if span := m.Spans[name]; len(span) > 0 {
-			mutant.Line = span[0]
+		function, _, _ := strings.Cut(name, "__mutmut_")
+		if _, mutated := current[function]; !mutated {
+			continue
 		}
-		out = append(out, mutant)
+		span := m.Spans[name]
+		if len(span) == 0 {
+			return nil, errors.New("it does not say where its mutants are: " + upgrade)
+		}
+		out = append(out, gatheredMutant{Name: name, Exit: m.Exits[name], Line: span[0]})
 	}
 	return out, nil
 }

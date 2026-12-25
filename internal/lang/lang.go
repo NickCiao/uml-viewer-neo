@@ -128,12 +128,14 @@ func Sources(root string, langs []Language) ([]Source, error) {
 }
 
 // subFolders names the folders in dir where a source may start, in order.
+// A copy mutmut keeps of the repo has the repo's marker files in it, and
+// is none of its sources.
 func subFolders(dir string) []string {
 	var out []string
 	entries, _ := os.ReadDir(dir)
 	for _, e := range entries {
 		name := e.Name()
-		if e.IsDir() && !notSources[name] && !strings.HasPrefix(name, ".") && !strings.HasPrefix(name, "_") {
+		if e.IsDir() && !notSources[name] && !strings.HasPrefix(name, ".") && !strings.HasPrefix(name, "_") && !MutmutWork(filepath.Join(dir, name)) {
 			out = append(out, name)
 		}
 	}

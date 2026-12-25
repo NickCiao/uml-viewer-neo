@@ -41,14 +41,17 @@ type Coverage struct {
 // relative to the folder the command runs in unless it is absolute. Note,
 // when set, is something the person should be told when the command runs.
 //
-// Gather is for a tool that writes no one file of what it found: when the
-// tool has ended well, it makes the report, at the path it is given, of
-// what the tool left in the folder it ran in.
+// Gather is for a tool that does not write its report where it is told. It
+// is called as the run begins, with the folder the tool runs in, so that
+// it can see what is there before; and what it returns is called when the
+// tool has run to its end, with the path the report is to be written to
+// and whether the tool ended badly. That writes the report there, of what
+// the tool left, or none when the tool left nothing of this run.
 type Command struct {
 	Args, Env []string
 	Report    string
 	Note      string
-	Gather    func(dir, report string) error
+	Gather    func(dir string) func(report string, failed bool) error
 }
 
 // ReportIn is the report's place when the command runs in dir: where it is

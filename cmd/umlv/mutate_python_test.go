@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -10,6 +12,7 @@ import (
 	"testing"
 
 	"uml-viewer-neo/internal/facts"
+	"uml-viewer-neo/internal/metrics"
 )
 
 // mutmut puts a program of that name first on PATH, in place of the real
@@ -26,7 +29,8 @@ func mutmut(t *testing.T, script string) {
 }
 
 // leaves is a script that leaves, in mutants/, what mutmut 3.10 wrote of
-// the Python sample: a .meta file for each of its code files.
+// the Python sample: a .meta file for each of its code files, and its
+// stats, which it writes anew in every run.
 func leaves(t *testing.T) string {
 	t.Helper()
 	meta, err := filepath.Abs("../../internal/lang/python/testdata/mutmut")
@@ -123,27 +127,114 @@ func TestMutmutThatFailsHasNoReportMadeOfWhatItLeftBefore(t *testing.T) {
 }
 
 func TestMutmutThatLeavesNothingAReportCanBeMadeOfIsSaid(t *testing.T) {
-	const older = `mkdir -p mutants/src/shop && echo '{"exit_code_by_key": {"shop.checkout.x_run__mutmut_1": 1}}' > mutants/src/shop/checkout.py.meta`
+	const (
+		elsewhere = "umlv: mutmut wrote no mutants/mutmut-stats.json in this run, and umlv reads its results only in mutants/: mutmut's mutants_dir setting puts them elsewhere\n"
+		older     = `rm -r mutants && mkdir -p mutants/src/shop && echo '{"function_hashes": {"shop.checkout.x_run": "1"}}' > mutants/mutmut-stats.json &&
+			echo '{"exit_code_by_key": {"shop.checkout.x_run__mutmut_1": 1}}' > mutants/src/shop/checkout.py.meta`
+	)
 	for _, c := range []struct{ name, script, want string }{
-		{"its folder is elsewhere", "true",
-			"umlv: mutmut left no mutants/ folder, and umlv reads its results only there: mutmut's mutants_dir setting puts them elsewhere\n"},
+		{"its folder is elsewhere", "rm -r mutants", elsewhere},
+		// the folder of the runs before the repo had it moved is still there, and none of this run's
+		{"its folder is elsewhere, and the one before is left", "true", elsewhere},
 		{"a mutmut before 3.9", older,
-			"umlv: could not read what mutmut left: mutants/src/shop/checkout.py.meta: it does not say where its mutants are, which mutmut does from 3.9 on (pip install --upgrade mutmut)\n"},
+			"umlv: could not read what mutmut left: mutants/src/shop/checkout.py.meta: it does not say where its mutants are: upgrade mutmut to 3.9 or later (pip install --upgrade mutmut), delete mutants/ and run umlv --mutate again\n"},
+		// mutmut writes a .meta whole after every mutant, and one that is killed as it writes leaves it empty
+		{"a file torn as mutmut was stopped", leaves(t) + " && : > mutants/src/shop/checkout.py.meta",
+			"umlv: could not read what mutmut left: mutants/src/shop/checkout.py.meta: unexpected end of JSON input: delete mutants/ and run umlv --mutate again\n"},
 	} {
 		dir := copySample(t, "python")
 		mutmut(t, leaves(t))
 		scan(t, dir, "--mutate") // a report of an earlier run is in place
-		if err := os.RemoveAll(filepath.Join(dir, "mutants")); err != nil {
-			t.Fatal(err)
-		}
 		mutmut(t, c.script)
 		out, errOut, p := scan(t, dir, "--mutate")
-		// mutmut ran to its end and there is no report of the run: the one before it goes, as after any such run
-		want := c.want + "umlv: the mutation tool wrote no mutation report, so the one before it is removed\n" +
-			"umlv: no mutation report at " + filepath.Join(dir, filepath.FromSlash(pythonReport)) + ". " + mutmutNeeds
-		if !strings.Contains(errOut, want) || strings.Contains(out, "mutants") || p.Mutation != nil || there(dir, pythonReport) {
-			t.Errorf("%s: summary %q, stderr %q, mutation %+v", c.name, out, errOut, p.Mutation)
+		// mutmut ran to its end and there is no report of the run: the one before it goes, as after any such
+		// run. Why has been said, and it is not that the tests fail.
+		want := runsMutmut + c.want + "umlv: the mutation tool wrote no mutation report, so the one before it is removed\n"
+		if !strings.Contains(errOut, want) || strings.Contains(errOut, "no mutation report at") || strings.Contains(errOut, "pytest") {
+			t.Errorf("%s: stderr %q", c.name, errOut)
 		}
+		if strings.Contains(out, "mutants") || p.Mutation != nil || there(dir, pythonReport) {
+			t.Errorf("%s: summary %q, mutation %+v", c.name, out, p.Mutation)
+		}
+	}
+}
+
+func TestTheMutantsOfAFileMutmutNoLongerMutatesAreNotCounted(t *testing.T) {
+	// mutmut keeps what it wrote of a file's mutants when its settings come
+	// to leave the file out, and says in its stats which functions it
+	// mutated this time.
+	dir := copySample(t, "python")
+	mutmut(t, leaves(t))
+	if out, _, _ := scan(t, dir, "--mutate"); !strings.Contains(out, pythonLamps) {
+		t.Fatalf("summary %q", out)
+	}
+	mutmut(t, leaves(t)+` && echo '{"function_hashes": {"shop.checkout.x_run": "1eec5aa959f3", "shop.checkout.x_never_called": "3b7ae3afb678"}}' > mutants/mutmut-stats.json`)
+	out, _, p := scan(t, dir, "--mutate")
+	if !strings.Contains(out, "mutants: 0 red, 1 amber, 2 green, 2 unlit") || !there(dir, "mutants/src/shop/cart/basket.py.meta") {
+		t.Fatalf("summary %q", out)
+	}
+	for _, m := range p.Modules {
+		if want := map[string]*facts.Mutation{"src/shop/cart/basket.py": nil, "src/shop/checkout.py": lamp(facts.Amber, 3, 0, 2)}; m.ID == "src/shop/cart/basket.py" || m.ID == "src/shop/checkout.py" {
+			if !reflect.DeepEqual(m.Mutation, want[m.ID]) {
+				t.Errorf("%s: second lamp = %+v", m.ID, m.Mutation)
+			}
+		}
+	}
+}
+
+func TestAPythonSourceInASubFolderIsMutatedThereAndMutmutsFolderIsNoneOfTheRepos(t *testing.T) {
+	shop := copyTree(t, "../../internal/lang/python/testdata/shop", "my repo/services/shop")
+	dir := filepath.Dir(filepath.Dir(shop))
+	files(t, dir, map[string]string{
+		"go.mod":         "module example.com/repo\n\ngo 1.22\n",
+		"tool/tool.go":   "package tool\n\nfunc Run() int { return 1 }\n",
+		"web/index.html": "<p>hello</p>\n",
+	})
+	// mutmut copies what is beside the code it mutates, a file that marks another language's project among it
+	mutmut(t, "[ -f pyproject.toml ] || { echo 'not run in the source' >&2; exit 3; }\n"+leaves(t)+
+		" && mkdir -p mutants/src/shop/web && echo '{}' > mutants/src/shop/web/package.json && echo 'export const x = 1' > mutants/src/shop/web/index.ts"+
+		" && cp pyproject.toml mutants/ && mkdir -p mutants/src/shop/cart && cp src/shop/cart/basket.py mutants/src/shop/cart/")
+	out, errOut, p := scan(t, dir, "--mutate")
+	if !strings.Contains(errOut, "umlv: running mutmut run in services/shop\n"+mutmutNote) || !strings.Contains(errOut, "umlv: running gremlins unleash") {
+		t.Fatalf("stderr %q", errOut)
+	}
+	if !there(dir, ".umlv/raw/services/shop/python.mutants.json") || !there(dir, ".umlv/raw/services/shop/python.mutated.json") || there(shop, ".umlv") {
+		t.Fatal("the report is not kept in the repo's own folder")
+	}
+	want := map[string]*facts.Mutation{
+		"services/shop/src/shop/__init__.py":      lamp(facts.Green, 0, 0, 0),
+		"services/shop/src/shop/cart/__init__.py": lamp(facts.Green, 0, 0, 0),
+		"services/shop/src/shop/cart/basket.py":   lamp(facts.Amber, 3, 1, 0),
+		"services/shop/src/shop/checkout.py":      lamp(facts.Amber, 3, 0, 2),
+		"services/shop/src/shop/pricing.py":       nil,
+		"example.com/repo/tool":                   nil, // gremlins is not on PATH
+	}
+	got := map[string]*facts.Mutation{}
+	for _, m := range p.Modules {
+		got[m.ID] = m.Mutation
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("summary %q, second lamps = %v", out, got)
+	}
+	// the scans after find the same modules: none of mutmut's copies, in any language
+	if _, _, p = scan(t, dir); len(p.Modules) != len(want) {
+		t.Fatalf("a scan after mutmut has %d modules", len(p.Modules))
+	}
+}
+
+func TestWhatCouldNotBeGatheredOfARunThatWasStoppedIsNotSaid(t *testing.T) {
+	// A stop may reach umlv just after the tool ended of it: what the tool
+	// left is then of half a run, and the report before it stays.
+	lost := &metrics.GatherError{Err: errors.New("could not read what mutmut left")}
+	var said strings.Builder
+	if !mutating.ended(context.Background(), lost, &said) || said.String() != "umlv: could not read what mutmut left\n" {
+		t.Fatalf("of a run that ran to its end: %q", said.String())
+	}
+	stopped, stop := context.WithCancel(context.Background())
+	stop()
+	said.Reset()
+	if mutating.ended(stopped, lost, &said) || said.String() != "" {
+		t.Fatalf("of a run that was stopped: it counts as ended, or said %q", said.String())
 	}
 }
 
@@ -165,6 +256,10 @@ func TestMutateWithoutMutmutSaysHowToInstallIt(t *testing.T) {
 	const missing = "umlv: mutmut is not installed or not on PATH; install it in the repo's Python environment with `pip install mutmut`\n"
 	if !strings.HasSuffix(errOut, runsMutmut+missing) || strings.Contains(out, "mutants") || p.Mutation != nil {
 		t.Fatalf("summary %q, stderr %q, mutation %+v", out, errOut, p.Mutation)
+	}
+	// nothing is said of the folder a mutmut that is not there would make
+	if _, errOut, _ = scan(t, copySample(t, "python"), "--mutate"); !strings.HasSuffix(errOut, runsMutmut+missing) || strings.Contains(errOut, "mutants/") {
+		t.Fatalf("in a repo mutmut never ran in: stderr %q", errOut)
 	}
 	// the older report is kept, for mutmut never ran: the scans after read it as before
 	if out, _, p = scan(t, dir); !strings.Contains(out, pythonLamps) || !p.Mutation.StaleKnown {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -684,15 +685,22 @@ func TestARunDoesNotWaitLongForWhatItsCommandLeftRunning(t *testing.T) {
 }
 
 // gathers is a command that leaves its results in a file of its own, and
-// has its report gathered of that: the file's words, and that it was read.
+// has its report gathered of that when it wrote the file anew: the file's
+// words, and how the tool ended. called counts the gatherings.
 func gathers(script string, called *int) Command {
-	return Command{Args: []string{"sh", "-c", script}, Report: ".umlv/raw/r.txt", Gather: func(dir, report string) error {
-		*called++
-		left, err := os.ReadFile(filepath.Join(dir, "left.txt"))
-		if err != nil {
-			return errors.New("the tool left nothing")
+	return Command{Args: []string{"sh", "-c", script}, Report: ".umlv/raw/r.txt", Gather: func(dir string) func(string, bool) error {
+		before, _ := os.ReadFile(filepath.Join(dir, "left.txt"))
+		return func(report string, failed bool) error {
+			*called++
+			left, err := os.ReadFile(filepath.Join(dir, "left.txt"))
+			switch {
+			case err != nil:
+				return errors.New("the tool left nothing")
+			case string(left) == string(before):
+				return nil // what is there is of an earlier run
+			}
+			return os.WriteFile(report, fmt.Appendf(nil, "gathered (failed %v): %s", failed, left), 0o644)
 		}
-		return os.WriteFile(report, append([]byte("gathered: "), left...), 0o644)
 	}}
 }
 
@@ -710,42 +718,54 @@ func TestAToolThatWritesNoOneReportHasItGatheredWhenItEndedWell(t *testing.T) {
 	if left, err := a.Place(); left != nil || err != nil {
 		t.Fatal(left, err)
 	}
-	want := map[string]string{".umlv/raw/r.txt": "gathered: found\n", "left.txt": "found\n"}
+	want := map[string]string{".umlv/raw/r.txt": "gathered (failed false): found\n", "left.txt": "found\n"}
 	if got := under(t, root); !reflect.DeepEqual(got, want) {
 		t.Fatalf("after placing: %q", got)
 	}
 }
 
-func TestWhatAToolLeftIsNotGatheredWhenItFailedOrWasStopped(t *testing.T) {
-	// What a failed tool left is of an earlier run, or of half of this one:
-	// a report made of it would pass for one of this run.
+func TestAToolThatEndedBadlyIsGatheredOfOnlyWhatItLeftOfThisRun(t *testing.T) {
+	// What gathers is told how the tool ended, and sees what was there
+	// before: a tool that fails before it has written anything has left
+	// what an earlier run did, and a report of that would pass for one of
+	// this run.
 	root, called := t.TempDir(), 0
 	write(t, root, map[string]string{".umlv/raw/r.txt": "the run before\n", "left.txt": "of an earlier run\n"})
 	ran, _, err := through(t, context.Background(), root, gathers("exit 1", &called), &bytes.Buffer{})
 	var exit *exec.ExitError
-	if !errors.As(ran, &exit) || err != nil || called != 0 {
+	if !errors.As(ran, &exit) || err != nil || called != 1 {
 		t.Fatalf("ran = %v, err = %v, gathered %d times", ran, err, called)
 	}
 	if got := under(t, root); !reflect.DeepEqual(got, map[string]string{"left.txt": "of an earlier run\n"}) {
 		t.Fatalf("a run that failed left %q", got)
 	}
-
-	// a tool that ended as it was being stopped ended of the stop, even with a clean exit
-	ctx, stop := context.WithCancel(context.Background())
-	root = t.TempDir()
-	a, _ := begin(t, root, gathers("echo half > left.txt; while [ ! -e go ]; do sleep 0.01; done", &called))
-	ended := make(chan error, 1)
-	go func() { ended <- a.Run(ctx, &bytes.Buffer{}) }()
-	for deadline := time.Now().Add(10 * time.Second); under(t, root)["left.txt"] == ""; {
-		if time.Now().After(deadline) {
-			t.Fatal("the tool did not start")
-		}
-		time.Sleep(5 * time.Millisecond)
+	// one that wrote its results and then ended badly, as a tool does whose own threshold the run is under, has them gathered
+	ran, _, err = through(t, context.Background(), root, gathers("echo fresh > left.txt; exit 1", &called), &bytes.Buffer{})
+	want := map[string]string{".umlv/raw/r.txt": "gathered (failed true): fresh\n", "left.txt": "fresh\n"}
+	if got := under(t, root); !errors.As(ran, &exit) || err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("ran = %v, err = %v, and it left %q", ran, err, got)
 	}
-	stop()
-	write(t, root, map[string]string{"go": "now\n"})
-	if err := <-ended; err == nil || called != 0 || a.Fresh() != "" {
-		t.Fatalf("a stopped run: err = %v, gathered %d times, a report at %q", err, called, a.Fresh())
+	called = 0
+
+	// a tool that ended as it was being stopped ended of the stop, with a clean exit or a bad one: what it
+	// had written by then is of half a run
+	for _, exit := range []string{"exit 0", "exit 3"} {
+		ctx, stop := context.WithCancel(context.Background())
+		root = t.TempDir()
+		a, _ := begin(t, root, gathers("echo half > left.txt; while [ ! -e go ]; do sleep 0.01; done; "+exit, &called))
+		ended := make(chan error, 1)
+		go func() { ended <- a.Run(ctx, &bytes.Buffer{}) }()
+		for deadline := time.Now().Add(10 * time.Second); under(t, root)["left.txt"] == ""; {
+			if time.Now().After(deadline) {
+				t.Fatal("the tool did not start")
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		stop()
+		write(t, root, map[string]string{"go": "now\n"})
+		if err := <-ended; err == nil || called != 0 || a.Fresh() != "" {
+			t.Fatalf("a stopped run that ended with %s: err = %v, gathered %d times, a report at %q", exit, err, called, a.Fresh())
+		}
 	}
 }
 
@@ -753,16 +773,19 @@ func TestWhatCannotBeGatheredIsSaidAndLeavesNoReport(t *testing.T) {
 	root, called := t.TempDir(), 0
 	write(t, root, map[string]string{".umlv/raw/r.txt": "the run before\n"})
 	c := gathers("true", &called)
-	half := c.Gather
-	c.Gather = func(dir, report string) error {
-		os.WriteFile(report, []byte("half"), 0o644)
-		return half(dir, report)
+	whole := c.Gather
+	c.Gather = func(dir string) func(string, bool) error {
+		gather := whole(dir)
+		return func(report string, failed bool) error {
+			os.WriteFile(report, []byte("half"), 0o644)
+			return gather(report, failed)
+		}
 	}
 	a, _ := begin(t, root, c)
 	err := a.Run(context.Background(), &bytes.Buffer{})
 	var lost *GatherError
-	if !errors.As(err, &lost) || err.Error() != "the tool left nothing" || called != 1 {
-		t.Fatalf("err = %v, gathered %d times", err, called)
+	if !errors.As(err, &lost) || err.Error() != "the tool left nothing" || called != 1 || !a.Lost() {
+		t.Fatalf("err = %v, gathered %d times, lost %v", err, called, a.Lost())
 	}
 	// the tool ran to its end, so the run is placed: and it wrote no report, so the one before goes
 	if a.Fresh() != "" {
@@ -773,5 +796,61 @@ func TestWhatCannotBeGatheredIsSaidAndLeavesNoReport(t *testing.T) {
 	}
 	if got := under(t, root); len(got) != 0 {
 		t.Fatalf("after placing: %q", got)
+	}
+}
+
+func TestAToolThatLeftSomethingRunningHasItsReportGatheredAllTheSame(t *testing.T) {
+	// a worker that outlives the tool holds its output open; the tool ended well, and so is gathered of
+	within(t, 200*time.Millisecond)
+	root, called := t.TempDir(), 0
+	a, _ := begin(t, root, gathers("sleep 8 & echo found > left.txt", &called))
+	began := time.Now()
+	if err := a.Run(context.Background(), &bytes.Buffer{}); err != nil || called != 1 || time.Since(began) > 6*time.Second {
+		t.Fatalf("err = %v, gathered %d times, after %v", err, called, time.Since(began))
+	}
+	if a.Lost() {
+		t.Fatal("a run that was gathered counts as one that could not be")
+	}
+	if left, err := a.Place(); left != nil || err != nil || under(t, root)[".umlv/raw/r.txt"] != "gathered (failed false): found\n" {
+		t.Fatalf("the report: %v, %v, %q", left, err, under(t, root))
+	}
+}
+
+func TestOneWritingOfAFileIsToldFromAnotherByItsTimeAndLength(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "stats.json")
+	none := WritingOf(file)
+	if !none.Is(Writing{}) || !none.Is(WritingOf(file+".other")) {
+		t.Fatal("a file that is not there is not the zero writing")
+	}
+	at := time.Date(2026, 9, 30, 20, 0, 0, 0, time.UTC)
+	set := func(text string, at time.Time) Writing {
+		t.Helper()
+		if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(file, at, at); err != nil {
+			t.Fatal(err)
+		}
+		return WritingOf(file)
+	}
+	first := set("one", at)
+	if first.Is(none) || !first.Is(WritingOf(file)) || !first.Is(set("one", at.In(time.FixedZone("east", 3600)))) {
+		t.Fatal("the same writing is not told as the same")
+	}
+	if first.Is(set("two", at.Add(time.Second))) {
+		t.Fatal("a later writing of the same length is told as the same")
+	}
+	if first.Is(set("three", at)) {
+		t.Fatal("a writing of another length at the same time is told as the same")
+	}
+	// written since: there, and another writing than the one before
+	if now := WritingOf(file); !now.Since(first) || !now.Since(none) || now.Since(now) {
+		t.Fatal("a file written anew is not told as written since")
+	}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if WritingOf(file).Since(first) || none.Since(none) {
+		t.Fatal("a file that is gone is told as written since")
 	}
 }

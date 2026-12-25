@@ -48,8 +48,8 @@ func ReadCoverageJSON(data []byte) (metrics.Coverage, error) {
 // stop at two files of one name.
 func coverageCommand(root string) metrics.Command {
 	args := []string{"python3", "-m", "pytest", "-q", "--cov", "--cov-report", "json:{report}"}
-	if mutmutWork(filepath.Join(root, workFolder)) {
-		args = append(args, "--ignore="+workFolder)
+	for _, folder := range workFolders(root) {
+		args = append(args, "--ignore="+folder)
 	}
 	return metrics.Command{
 		Args:   args,

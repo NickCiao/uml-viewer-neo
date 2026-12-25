@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -86,14 +87,30 @@ func walk(dir string, read func(name string) bool, top bool, lines *[]string) {
 	}
 }
 
-// mutmutWork is whether a folder is the one mutmut keeps its mutated copies
-// of a Python repo's code in, which it rewrites as it runs.
+// mutmutWork is whether a folder is one mutmut keeps its mutated copies of
+// a Python repo's code in, which it rewrites as it runs. The rule is the
+// scan's (lang.MutmutWork), written out here so that this package needs no
+// other: mutmut's stats in the folder, whatever it is called, or its
+// results beside a copy in one called mutants.
 func mutmutWork(dir string) bool {
+	if st, err := os.Stat(filepath.Join(dir, "mutmut-stats.json")); err == nil && !st.IsDir() {
+		return true
+	}
 	if filepath.Base(dir) != "mutants" {
 		return false
 	}
-	_, err := os.Stat(filepath.Join(dir, "mutmut-stats.json"))
-	return err == nil
+	found := false
+	filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return fs.SkipDir
+		}
+		if !d.IsDir() && strings.HasSuffix(d.Name(), ".py.meta") {
+			found = true
+			return fs.SkipAll
+		}
+		return nil
+	})
+	return found
 }
 
 // watched is whether a folder is one to look in, given the names beside it.

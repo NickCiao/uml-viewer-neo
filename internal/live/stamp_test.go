@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"uml-viewer-neo/internal/lang"
 )
 
 // write puts text in a file under dir, making its folders, at a time of
@@ -113,19 +115,35 @@ func TestTheTreesMarkLeavesOutTheFoldersNobodyEditsByHand(t *testing.T) {
 			t.Errorf("writing %s changed the mark", quiet)
 		}
 	}
-	// The copies of the code mutmut keeps, and rewrites as it runs, are told by the stats it writes beside them.
-	dir := t.TempDir()
-	write(t, dir, "mutants/mutmut-stats.json", "{}")
-	before := whole(dir)
-	write(t, dir, "mutants/src/shop/cart.py", "def x_mutated(): pass")
-	if whole(dir) != before {
-		t.Error("writing in mutmut's folder changed the mark")
+	// The copies of the code mutmut keeps, and rewrites as it runs, are told by what it writes beside them: its
+	// stats, wherever the repo has it keep them, or after a first run whose tests failed only its results; and
+	// in a project below the repo's root as at the root.
+	for _, mutmuts := range [][2]string{
+		{"mutants/mutmut-stats.json", "mutants/src/shop/cart.py"},
+		{"mutants/src/shop/pricing.py.meta", "mutants/src/shop/cart.py"},
+		{"work/mutmut-stats.json", "work/shop/cart.py"},
+		{"svc/py/mutants/mutmut-stats.json", "svc/py/mutants/app.py"},
+	} {
+		dir := t.TempDir()
+		write(t, dir, mutmuts[0], "{}")
+		before := whole(dir)
+		write(t, dir, mutmuts[1], "def x_mutated(): pass")
+		if whole(dir) != before {
+			t.Errorf("writing %s in mutmut's folder changed the mark", mutmuts[1])
+		}
 	}
+	dir := t.TempDir()
 	write(t, dir, "game/mutants/ooze.py", "def ooze(): pass")
-	before = whole(dir)
+	write(t, dir, "svc/py/mutants/mutmut-stats.json", "{}")
+	before := whole(dir)
 	write(t, dir, "game/mutants/slime.py", "def slime(): pass")
 	if whole(dir) == before {
 		t.Error("a file added to a Python package called mutants did not change the mark")
+	}
+	before = whole(dir)
+	write(t, dir, "svc/py/app.py", "def serve(): pass")
+	if whole(dir) == before {
+		t.Error("a file added beside mutmut's folder did not change the mark")
 	}
 	// A folder called target is cargo's only beside a Cargo.toml.
 	dir = t.TempDir()
@@ -345,5 +363,34 @@ func TestWatchLooksNoMoreOftenThanAskedHoweverFastALookIs(t *testing.T) {
 	}, func() {})
 	if looks < 2 || looks > 6 {
 		t.Errorf("%d looks in 300 ms, want about five", looks)
+	}
+}
+
+func TestTheWatchersRuleForMutmutsFolderIsTheScans(t *testing.T) {
+	// The rule is written out twice, here and in lang, so that this
+	// package needs no other. They are to agree on every kind of folder.
+	for _, c := range []struct {
+		files []string
+		dir   string
+		want  bool
+	}{
+		{[]string{"mutants/mutmut-stats.json", "mutants/src/shop/cart.py.meta"}, "mutants", true},
+		{[]string{"mutants/src/shop/cart.py.meta"}, "mutants", true},
+		{[]string{"work/mutmut-stats.json", "work/shop/cart.py"}, "work", true},
+		{[]string{"mutants/__init__.py", "mutants/ooze.py"}, "mutants", false},
+		{[]string{"work/shop/cart.py.meta"}, "work", false},
+		{[]string{"svc/mutants/mutmut-stats.json", "svc/mutants/app.py.meta"}, "svc", false},
+		{[]string{"mutants/mutmut-stats.json", "mutants/src/shop/cart.py"}, "mutants/src", false},
+		{[]string{"work/mutmut-stats.json/x"}, "work", false},
+		{nil, "mutants", false},
+	} {
+		root := t.TempDir()
+		for _, f := range c.files {
+			write(t, root, f, "{}")
+		}
+		dir := filepath.Join(root, filepath.FromSlash(c.dir))
+		if got, scans := mutmutWork(dir), lang.MutmutWork(dir); got != c.want || scans != c.want {
+			t.Errorf("%v, %s: the watcher says %v and the scan %v; want %v", c.files, c.dir, got, scans, c.want)
+		}
 	}
 }

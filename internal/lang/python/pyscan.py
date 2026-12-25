@@ -27,10 +27,15 @@ def is_test_file(name):
 
 def mutmut_work(path):
     """Whether path is a folder mutmut keeps its work in: mutated copies of the
-    code, which are none of the repo's. One that is only called mutants is."""
+    code, which are none of the repo's. Its stats tell it whatever it is called
+    (mutmut's mutants_dir setting names it); its results beside the copies tell
+    it under mutmut's own name for it, which is all a first run whose tests
+    fail leaves. One that is only called mutants is the repo's own. The same
+    rule as lang.MutmutWork in Go."""
+    if os.path.isfile(os.path.join(path, "mutmut-stats.json")):
+        return True
     return os.path.basename(path) == "mutants" and any(
-        name.endswith(".py.meta") or name == "mutmut-stats.json"
-        for _, _, names in os.walk(path) for name in names)
+        name.endswith(".py.meta") for _, _, names in os.walk(path) for name in names)
 
 
 def python_files(scan_dir):
