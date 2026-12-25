@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"uml-viewer-neo/internal/metrics"
 )
@@ -28,9 +29,10 @@ func put(t *testing.T, dir string, files map[string]string) {
 	}
 }
 
-// afterMutmut is a copy of the sample shop as mutmut 3.10 left it: with
-// testdata/mutmut, the .meta files it wrote of the shop, in its mutants/.
-func afterMutmut(t *testing.T) string {
+// leftByMutmut is a copy of the sample shop as mutmut 3.10 left it: with
+// testdata/mutmut, the .meta files and the stats it wrote of the shop, in
+// its mutants/.
+func leftByMutmut(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	for from, to := range map[string]string{"testdata/shop": "", "testdata/mutmut": workFolder} {
@@ -59,7 +61,7 @@ func gatherIn(t *testing.T, dir string) (metrics.Mutations, error) {
 }
 
 func TestGatherMakesOneReportOfWhatMutmutLeft(t *testing.T) {
-	dir := afterMutmut(t)
+	dir := leftByMutmut(t)
 	report := filepath.Join(t.TempDir(), "report.json")
 	if err := gather(dir, report); err != nil {
 		t.Fatal(err)
@@ -90,49 +92,145 @@ func TestGatherMakesOneReportOfWhatMutmutLeft(t *testing.T) {
 	}
 }
 
-func TestGatherLeavesOutWhatMutmutKeepsOfACodeFileThatIsGone(t *testing.T) {
-	dir := afterMutmut(t)
-	if err := os.Remove(filepath.Join(dir, "src/shop/checkout.py")); err != nil {
-		t.Fatal(err)
-	}
+func TestGatherLeavesOutTheMutantsOfFunctionsMutmutNoLongerMutates(t *testing.T) {
+	// mutmut never clears a .meta away. When its settings come to leave a
+	// file out, or the file is gone, what it wrote of the file's mutants
+	// stays, and its stats no longer have the file's functions.
+	dir := leftByMutmut(t)
+	put(t, dir, map[string]string{"mutants/" + statsFile: `{"function_hashes": {"shop.checkout.x_run": "1eec5aa959f3", "shop.checkout.x_never_called": "3b7ae3afb678"}}`})
 	got, err := gatherIn(t, dir)
-	if err != nil || len(got.Mutants) != 4 {
+	if err != nil || len(got.Mutants) != 5 {
 		t.Fatalf("mutants = %+v, err = %v", got, err)
 	}
 	for _, m := range got.Mutants {
-		if m.File != "src/shop/cart/basket.py" {
+		if m.File != "src/shop/checkout.py" {
 			t.Errorf("a mutant of %s", m.File)
 		}
+	}
+	// and of one function of a file that has others: only that function's are left out
+	put(t, dir, map[string]string{"mutants/" + statsFile: `{"function_hashes": {"shop.checkout.x_never_called": "3b7ae3afb678"}}`})
+	if got, err = gatherIn(t, dir); err != nil || len(got.Mutants) != 2 || got.Mutants[0].Line != 24 || got.Mutants[0].Fate != metrics.Uncovered {
+		t.Fatalf("with one function left: mutants = %+v, err = %v", got, err)
+	}
+	// a function whose name starts as another's does is another: f_more is not f
+	other := t.TempDir()
+	put(t, other, map[string]string{
+		"mutants/" + statsFile:    `{"function_hashes": {"pkg.mod.x_f": "1"}}`,
+		"mutants/pkg/mod.py.meta": `{"exit_code_by_key": {"pkg.mod.x_f__mutmut_1": 1, "pkg.mod.x_f_more__mutmut_1": 0}, "source_span_by_key": {"pkg.mod.x_f__mutmut_1": [3, 4, 3, 9], "pkg.mod.x_f_more__mutmut_1": [7, 4, 7, 9]}}`,
+	})
+	if got, err = gatherIn(t, other); err != nil || !reflect.DeepEqual(got.Mutants, []metrics.Mutant{{File: "pkg/mod.py", Line: 3, Fate: metrics.Killed}}) {
+		t.Fatalf("mutants = %+v, err = %v", got, err)
+	}
+}
+
+func TestAMutantIsOnTheLineItsChangeStartsOn(t *testing.T) {
+	// a change that takes in more than one line is told by its first
+	dir := t.TempDir()
+	put(t, dir, map[string]string{
+		"mutants/" + statsFile:    `{"function_hashes": {"pkg.mod.x_f": "1"}}`,
+		"mutants/pkg/mod.py.meta": `{"exit_code_by_key": {"pkg.mod.x_f__mutmut_1": 0}, "source_span_by_key": {"pkg.mod.x_f__mutmut_1": [12, 4, 15, 9]}}`,
+	})
+	if got, err := gatherIn(t, dir); err != nil || !reflect.DeepEqual(got.Mutants, []metrics.Mutant{{File: "pkg/mod.py", Line: 12, Fate: metrics.Survived}}) {
+		t.Fatalf("mutants = %+v, err = %v", got, err)
 	}
 }
 
 func TestGatherSaysWhatItCannotMakeAReportOf(t *testing.T) {
-	const noSpans = `{"exit_code_by_key": {"pkg.mod.x_f__mutmut_1": 1}}`
+	const (
+		functions = `{"function_hashes": {"pkg.mod.x_f": "1"}}`
+		noSpans   = `{"exit_code_by_key": {"pkg.mod.x_f__mutmut_1": 1}}`
+		// as a mutmut that says where mutants are writes anew what an older one left: every mutant untried, and none placed
+		emptySpans = `{"exit_code_by_key": {"pkg.mod.x_f__mutmut_1": null}, "source_span_by_key": {}}`
+		upgrade    = "upgrade mutmut to 3.9 or later (pip install --upgrade mutmut), delete mutants/ and run umlv --mutate again"
+	)
 	for _, c := range []struct {
 		name  string
 		files map[string]string
 		want  string
 	}{
-		{"no folder of mutmut's", map[string]string{"pkg/mod.py": "x = 1\n"},
-			"mutmut left no mutants/ folder, and umlv reads its results only there: mutmut's mutants_dir setting puts them elsewhere"},
-		{"a file where the folder would be", map[string]string{"mutants": "not a folder\n"},
-			"mutmut left no mutants/ folder"},
-		{"a mutmut that does not say where its mutants are", map[string]string{"pkg/mod.py": "x = 1\n", "mutants/pkg/mod.py.meta": noSpans},
-			"could not read what mutmut left: mutants/pkg/mod.py.meta: it does not say where its mutants are, which mutmut does from 3.9 on (pip install --upgrade mutmut)"},
-		{"a file that is no JSON", map[string]string{"pkg/mod.py": "x = 1\n", "mutants/pkg/mod.py.meta": "{"},
-			"could not read what mutmut left: mutants/pkg/mod.py.meta: "},
+		{"no stats of mutmut's", map[string]string{"mutants/pkg/mod.py.meta": noSpans},
+			"could not read what mutmut left: mutants/mutmut-stats.json: open "},
+		{"stats that are no JSON", map[string]string{"mutants/" + statsFile: ""},
+			"could not read what mutmut left: mutants/mutmut-stats.json: unexpected end of JSON input: delete mutants/ and run umlv --mutate again"},
+		{"stats that do not say which functions were mutated", map[string]string{"mutants/" + statsFile: `{"stats_time": 1}`},
+			"could not read what mutmut left: mutants/mutmut-stats.json: it does not say which functions mutmut made mutants of: " + upgrade},
+		{"a mutmut that does not say where its mutants are", map[string]string{"mutants/" + statsFile: functions, "mutants/pkg/mod.py.meta": noSpans},
+			"could not read what mutmut left: mutants/pkg/mod.py.meta: it does not say where its mutants are: " + upgrade},
+		{"what an older mutmut left, written anew", map[string]string{"mutants/" + statsFile: functions, "mutants/pkg/mod.py.meta": emptySpans},
+			"could not read what mutmut left: mutants/pkg/mod.py.meta: it does not say where its mutants are: " + upgrade},
+		// mutmut writes the file whole after every mutant, and one that is killed as it writes leaves it torn, or empty
+		{"a file torn as mutmut was stopped", map[string]string{"mutants/" + statsFile: functions, "mutants/pkg/mod.py.meta": ""},
+			"could not read what mutmut left: mutants/pkg/mod.py.meta: unexpected end of JSON input: delete mutants/ and run umlv --mutate again"},
 	} {
 		dir := t.TempDir()
 		put(t, dir, c.files)
-		if _, err := gatherIn(t, dir); err == nil || !strings.HasPrefix(err.Error(), c.want) {
+		_, err := gatherIn(t, dir)
+		if exact := !strings.HasSuffix(c.want, "open "); err == nil || !strings.HasPrefix(err.Error(), c.want) || exact && err.Error() != c.want {
 			t.Errorf("%s: err = %v", c.name, err)
 		}
 	}
-	// a file mutmut made no mutant of says nothing of where they are, and is no cause to refuse
+	// a file mutmut made no mutant of says nothing of where they are, and is no cause to refuse; nor is one whose
+	// mutants are of functions mutmut no longer mutates
 	dir := t.TempDir()
-	put(t, dir, map[string]string{"pkg/mod.py": "x = 1\n", "mutants/pkg/mod.py.meta": `{"exit_code_by_key": {}}`})
+	put(t, dir, map[string]string{"mutants/" + statsFile: `{"function_hashes": {}}`, "mutants/pkg/mod.py.meta": `{"exit_code_by_key": {}}`, "mutants/pkg/old.py.meta": noSpans})
 	if got, err := gatherIn(t, dir); err != nil || len(got.Mutants) != 0 {
 		t.Fatalf("no mutants: %+v, err = %v", got, err)
+	}
+}
+
+func TestOnlyWhatMutmutWroteInThisRunIsGathered(t *testing.T) {
+	const elsewhere = "mutmut wrote no mutants/mutmut-stats.json in this run, and umlv reads its results only in mutants/: mutmut's mutants_dir setting puts them elsewhere"
+	report := filepath.Join(t.TempDir(), "report.json")
+	gatheredOf := func() string {
+		data, _ := os.ReadFile(report)
+		os.Remove(report)
+		return string(data)
+	}
+	old := time.Date(2026, 9, 30, 20, 0, 0, 0, time.UTC)
+	written := func(dir string, at time.Time) {
+		t.Helper()
+		if err := os.Chtimes(filepath.Join(dir, workFolder, statsFile), at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// no folder of mutmut's, before or after: where the repo has it moved, or keeps a package of its own called mutants
+	dir := t.TempDir()
+	put(t, dir, map[string]string{"mutants/ooze.py": "def ooze(): pass\n"})
+	after := mutateCommand(dir).Gather(dir)
+	if err := after(report, false); err == nil || err.Error() != elsewhere || gatheredOf() != "" {
+		t.Fatalf("with no stats of mutmut's: %v", err)
+	}
+	// mutmut keeps its results from one run to the next, so what is in its folder when it ends badly is of an earlier run
+	dir = leftByMutmut(t)
+	written(dir, old)
+	after = mutateCommand(dir).Gather(dir)
+	written(dir, old.Add(time.Minute)) // it writes its stats before it runs the tests that fail
+	if err := after(report, true); err != nil || gatheredOf() != "" {
+		t.Fatalf("of a mutmut that ended badly: %v", err)
+	}
+	// a folder left by the runs before the repo had it moved: this run wrote nothing in it
+	after = mutateCommand(dir).Gather(dir)
+	if err := after(report, false); err == nil || err.Error() != elsewhere || gatheredOf() != "" {
+		t.Fatalf("with the stats as they were before the run: %v", err)
+	}
+	// nor did it where the folder that was there is gone
+	gone := leftByMutmut(t)
+	after = mutateCommand(gone).Gather(gone)
+	if err := os.RemoveAll(filepath.Join(gone, workFolder)); err != nil {
+		t.Fatal(err)
+	}
+	if err := after(report, false); err == nil || err.Error() != elsewhere || gatheredOf() != "" {
+		t.Fatalf("with mutmut's folder gone: %v", err)
+	}
+	after = mutateCommand(dir).Gather(dir)
+	// a run that ended well wrote its stats anew, of the same length as before when nothing has changed
+	written(dir, old.Add(time.Hour))
+	if err := after(report, false); err != nil {
+		t.Fatal(err)
+	}
+	if got := gatheredOf(); !strings.Contains(got, "shop.checkout.x_run__mutmut_1") {
+		t.Fatalf("of a mutmut that ended well: %s", got)
 	}
 }
 
@@ -199,10 +297,21 @@ func TestTheMutationCommandRunsMutmutAndSaysOnceWhereItKeepsItsWork(t *testing.T
 	if c.Note != note {
 		t.Fatalf("note = %q", c.Note)
 	}
+	// a package of the repo's own that is called mutants is not mutmut's folder
+	put(t, dir, map[string]string{"mutants/ooze.py": "def ooze(): pass\n"})
+	if c := mutateCommand(dir); c.Note != note {
+		t.Fatalf("note with a package called mutants = %q", c.Note)
+	}
 	// with the folder there, the person has been told
 	put(t, dir, map[string]string{"mutants/pkg/mod.py.meta": "{}"})
 	if c := mutateCommand(dir); c.Note != "" {
 		t.Fatalf("note with the folder there = %q", c.Note)
+	}
+	// and where the repo has had the folder moved, it is not in mutants/ that mutmut keeps its copies
+	moved := t.TempDir()
+	put(t, moved, map[string]string{"work/" + statsFile: "{}"})
+	if c := mutateCommand(moved); c.Note != "" {
+		t.Fatalf("note with the folder moved = %q", c.Note)
 	}
 	if Lang.Mutate == nil || Lang.ReadMutants == nil || !strings.Contains(Lang.MutateHint, "mutmut") {
 		t.Fatal("Python has no mutation tool")
@@ -216,7 +325,7 @@ func TestTheTestsPassByTheCopiesMutmutKeepsOfThem(t *testing.T) {
 	if c := coverageCommand(t.TempDir()); !reflect.DeepEqual(c.Args, plain) {
 		t.Fatalf("with no mutants/: %v", c.Args)
 	}
-	if c := coverageCommand(afterMutmut(t)); !reflect.DeepEqual(c.Args, append(slices.Clone(plain), "--ignore=mutants")) {
+	if c := coverageCommand(leftByMutmut(t)); !reflect.DeepEqual(c.Args, append(slices.Clone(plain), "--ignore=mutants")) {
 		t.Fatalf("after mutmut: %v", c.Args)
 	}
 	// a folder that is only called mutants holds the repo's own tests
@@ -225,6 +334,11 @@ func TestTheTestsPassByTheCopiesMutmutKeepsOfThem(t *testing.T) {
 	if c := coverageCommand(dir); !reflect.DeepEqual(c.Args, plain) {
 		t.Fatalf("with a package called mutants: %v", c.Args)
 	}
+	// where the repo has had mutmut's folder moved, it is passed by under the name it has
+	put(t, dir, map[string]string{"work/" + statsFile: "{}", "work/tests/test_shop.py": "def test_run(): pass\n"})
+	if c := coverageCommand(dir); !reflect.DeepEqual(c.Args, append(slices.Clone(plain), "--ignore=work")) {
+		t.Fatalf("with mutmut's folder moved: %v", c.Args)
+	}
 }
 
 func TestScanLeavesOutTheCopiesMutmutKeepsOfTheCode(t *testing.T) {
@@ -232,7 +346,7 @@ func TestScanLeavesOutTheCopiesMutmutKeepsOfTheCode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := afterMutmut(t)
+	dir := leftByMutmut(t)
 	// mutmut's copies of the code, as it leaves them beside its .meta files
 	err = fs.WalkDir(os.DirFS(filepath.Join(dir, "src")), ".", func(path string, d fs.DirEntry, err error) error {
 		if err == nil && strings.HasSuffix(path, ".py") {
@@ -275,6 +389,25 @@ func TestScanLeavesOutTheCopiesMutmutKeepsOfTheCode(t *testing.T) {
 	put(t, own, map[string]string{"game/__init__.py": "", "game/mutants/__init__.py": "", "game/mutants/ooze.py": "def ooze(): pass\n"})
 	if got := ids(own); !reflect.DeepEqual(got, []string{"game/__init__.py", "game/mutants/__init__.py", "game/mutants/ooze.py"}) {
 		t.Fatalf("a package called mutants: modules = %v", got)
+	}
+	// where the repo has had mutmut's folder moved, its stats tell it, whatever it is called
+	moved := t.TempDir()
+	put(t, moved, map[string]string{
+		"shopflat/calc.py":           "def add(a, b): return a + b\n",
+		".mutmut-cache/" + statsFile: "{}", ".mutmut-cache/shopflat/calc.py": "def x_add__mutmut_1(a, b): return a - b\n",
+		"work/" + statsFile: "{}", "work/shopflat/calc.py": "def x_add__mutmut_1(a, b): return a - b\n",
+	})
+	if got := ids(moved); !reflect.DeepEqual(got, []string{"shopflat/calc.py"}) {
+		t.Fatalf("with mutmut's folder moved: modules = %v", got)
+	}
+	// a folder with mutmut's folder in it is not mutmut's: a project below the scan's root keeps its code
+	nested := t.TempDir()
+	put(t, nested, map[string]string{
+		"svc/app.py": "def serve(): pass\n", "svc/mutants/app.py": "def x_serve__mutmut_1(): pass\n",
+		"svc/mutants/app.py.meta": "{}", "svc/mutants/" + statsFile: "{}",
+	})
+	if got := ids(nested); !reflect.DeepEqual(got, []string{"svc/app.py"}) {
+		t.Fatalf("with a project below the root: modules = %v", got)
 	}
 }
 

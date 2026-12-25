@@ -26,7 +26,8 @@ umlv --mutate --no-open <repo>    # also runs the repo's mutation tool: can take
   below). It runs the tests once for every mutant, so ask before running it. A plain run reuses
   the last mutation report. `--metrics` and `--mutate` can be passed together or apart: each
   refreshes only its own report. mutmut leaves a `mutants/` folder of mutated copies in the repo:
-  it is not source, `umlv` skips it, and it should not be committed.
+  it is not source, `umlv` skips it, and it should not be committed. If `umlv` says it cannot
+  read what mutmut left there, delete `mutants/` and run `--mutate` again.
 - Stdout is one summary line: how many modules, and how many of each grade. Once a mutation report
   exists it also counts the second grades, after `; mutants:`. When imports break the
   policy's dependency rule, a line on stderr says how many. So does one when files could not be

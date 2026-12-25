@@ -496,7 +496,7 @@ that were killed:
 
 - **What is counted.** Killed, over killed and survived and not run by any
   test. A mutant no test runs counts as not killed: the tests would not
-  notice it. That is the score Stryker and mutmut report. Upstream, and
+  notice it. Stryker's own score counts it so too. Upstream, and
   gremlins' own "test efficacy", leave those mutants out, and a module
   with one well-tested function and nine that no test runs would then read
   green on the tool's word. The cut-offs are Stryker's own (80 and 60);
@@ -575,13 +575,15 @@ that were killed:
   (A tool that could not be started at all, such as one that is not
   installed, leaves the report before it: nothing was found out.)
 - **A tool that writes no one report** has it gathered. mutmut keeps what
-  it found in files of its own, one for each code file. When it has ended
-  well, `umlv` makes the report of those, in the run's own folder, and
-  places it as any other. When it ended badly or was stopped, `umlv`
-  gathers nothing: what such a tool keeps is then of an earlier run, or
-  of half of this one, and a report of it would pass for one of this run.
-  What cannot be gathered is said, and the run then counts as one that
-  wrote no report.
+  it found in files of its own, one for each code file, from one run to
+  the next. When it has ended well, `umlv` makes the report of what is
+  there of this run, in the run's own folder, and places it as any other.
+  What mutmut still keeps of a file it no longer mutates is of an earlier
+  run, and is left out. When it ended badly or was stopped, `umlv` gathers
+  nothing: all that such a tool keeps is then of an earlier run, or of
+  half of this one, and a report of it would pass for one of this run.
+  What cannot be gathered is said, with what to do about it, and the run
+  then counts as one that wrote no report.
 - **It takes long.** A mutation tool runs tests once for every mutant, so
   minutes for a small repo and far longer for a big one. That is why it
   has a flag of its own, and why a served page runs it on the first scan
@@ -591,8 +593,8 @@ that were killed:
   keys for mutation. (mutmut's are in `pyproject.toml` or `setup.cfg`.)
 - **What it does not do yet.** The card counts a function's surviving
   mutants and does not list them: the tool's own report does, in
-  `.umlv/raw/`. Only Go has a mutation tool so far; with `--mutate`,
-  `umlv` says which sources have none.
+  `.umlv/raw/`. Not every language has a mutation tool yet; with
+  `--mutate`, `umlv` says which sources have none.
 
 ## Live
 
@@ -619,7 +621,8 @@ the like), plus the policy and the coverage reports, wherever they are.
 Other files are not looked at: a log that is written all day changes
 nothing on the page. Nor are the folders nobody edits by hand (those whose
 names start with a dot, `node_modules`, `__pycache__`, `site-packages`,
-cargo's `target` and Python virtual environments). When the stamp is no
+cargo's `target`, Python virtual environments and the folder mutmut keeps
+its copies of the code in). When the stamp is no
 longer the scanned one and has held still for one look, it scans again, so
 files saved together are scanned together; sources that will not hold
 still, because a tool writes them over and over, are scanned as they are
@@ -1112,13 +1115,33 @@ there, settings from `pyproject.toml` or `setup.cfg` included. mutmut needs
 the tests to pass under pytest before it starts.
 
 mutmut writes no one report. It keeps mutated copies of the code in
-`mutants/`, in the folder it runs in, and beside each copy a `.meta` file
-that says how each mutant of that file ended and where it is. When mutmut
-has ended well, `umlv` gathers those into `.umlv/raw/python.mutants.json`:
-each mutant of each code file that is still there, with the name mutmut
-gave it, the exit code of the tests that ran on it, and its line. A mutmut
-that ends badly has nothing gathered, because it keeps its results from
-one run to the next and those in its folder are then of an earlier run.
+`mutants/`, in the folder it runs in; beside each copy a `.meta` file that
+says how each mutant of that file ended and where it is; and in
+`mutmut-stats.json` there, among other things, the functions it made
+mutants of in its last run. When mutmut has ended well, `umlv` gathers
+those into `.umlv/raw/python.mutants.json`: each mutant of each of those
+functions, with the name mutmut gave it, the exit code of the tests that
+ran on it, and the line its change starts on. mutmut never clears a
+`.meta` away, so what it wrote of a file that is gone, or that its
+settings have come to leave out, stays in its folder, and is not gathered.
+
+A mutmut that ends badly has nothing gathered, because it keeps its
+results from one run to the next and those in its folder are then of an
+earlier run. Nor has one that did not write its stats anew in `mutants/`,
+as every run that ends well does: where mutmut's `mutants_dir` setting has
+it keep its work elsewhere, `umlv` says so and there is no report, also
+when a `mutants/` of earlier runs is still there. What `umlv` cannot read
+in the folder it says, with what to do. Results that do not say where the
+mutants are were left by a mutmut before 3.9, and a `.meta` that is cut
+short by a mutmut that was killed as it wrote it. mutmut keeps either as
+it is for as long as the code is as it was, so the folder has to be
+deleted for mutmut to make them anew.
+
+Which of its results still hold is mutmut's to say: it tries a mutant
+again when the file it is in has been written since, and `umlv` takes its
+word. And with its `mutate_only_covered_lines` setting mutmut makes no
+mutant in a line no test runs, so code no test runs then counts for
+nothing, where otherwise its mutants count as not killed.
 `umlv` reads an exit code as mutmut itself does:
 
 | The tests' exit code, as mutmut names it | `umlv` counts it as |
@@ -1130,17 +1153,21 @@ one run to the next and those in its folder are then of an earlier run.
 | none: not checked; 2: interrupted; 34: skipped | left untried: neither way |
 | 37: caught by type check | no mutant |
 
-`mutants/` is mutmut's own and none of the repo's code. The scan leaves it
-out; `umlv`'s pytest run passes it by with `--ignore=mutants`, since
-pytest would take the copies of the tests in it for more tests and stop at
-two files of one name; and a served page does not watch it. `umlv` knows
-the folder by what mutmut writes in it (a `.meta` file beside a copy, or
-`mutmut-stats.json`), so a package of the repo's own that is only called
-`mutants` is read as code. The folder is best left out of version control,
-which `umlv` says the first time mutmut makes it. `umlv` looks for it only
-under that name: where mutmut's `mutants_dir` setting moves it, `umlv`
-says so and there is no report. A policy that sets its own test command
-has to pass the folder by itself.
+mutmut's folder is none of the repo's code, in any language: mutmut copies
+all that is under the code it mutates, and the tests, and the repo's
+`pyproject.toml`. No source starts in it; the Python and Go scans leave it
+out (the TypeScript scan leaves out every folder called `mutants`);
+`umlv`'s pytest run passes it by with `--ignore=mutants`, since pytest
+would take the copies of the tests in it for more tests and stop at two
+files of one name; and a served page does not watch it. `umlv` knows the
+folder by what mutmut writes in it. Its `mutmut-stats.json` tells it
+whatever it is called, so one that `mutants_dir` has moved is left out and
+passed by as well. A first run whose tests fail leaves no stats, only a
+`.meta` file beside each copy, and those tell it under the name `mutants`.
+A package of the repo's own that is only called `mutants` is read as code.
+The folder is best left out of version control, which `umlv` says when
+mutmut is about to make it for the first time. A policy that sets its own
+test command has to pass the folder by itself.
 
 The TypeScript and Python scanners are scripts carried inside the binary and
 piped into `node -` or `python3 -` on standard input, so nothing is written
@@ -1221,7 +1248,7 @@ arrow is 1.5px, the selection border 2px, and a lamp 10px across.
 |---|---|---|
 | `cmd/umlv` | Flags, the list of languages, wiring, all printing and exit codes | everything |
 | `internal/facts` | The shared types: modules, functions, scores, grades, page data | nothing |
-| `internal/lang` | What every language provides (recognise, scan, coverage command, report reader and, where it has one, its mutation tool's command and report reader); finding a repo's sources, placing each one's scan, coverage and mutants in the repo, and merging the scans; and the code that runs a scanner script | `facts`, `metrics` |
+| `internal/lang` | What every language provides (recognise, scan, coverage command, report reader and, where it has one, its mutation tool's command and report reader); finding a repo's sources, placing each one's scan, coverage and mutants in the repo, and merging the scans; the code that runs a scanner script; and telling the folder mutmut keeps its copies of a repo in, which no language scans | `facts`, `metrics` |
 | `internal/lang/golang` | The Go scanner, inside the binary; the cover-profile reader; the gremlins report reader | `lang`, `facts`, `metrics` |
 | `internal/lang/typescript` | `tsscan.js` and a pinned TypeScript compiler, embedded; the istanbul reader; which test runner a project uses | `lang`, `facts`, `metrics` |
 | `internal/lang/python` | `pyscan.py`, embedded; the coverage.py reader; what gathers mutmut's results into one report, and its reader | `lang`, `facts`, `metrics` |
@@ -1278,7 +1305,7 @@ would only be incomplete.
 | `--mutate`: the mutation tool is not installed | Warn; say how to install it; the page has no second lamps for that source in this run. The older report is kept, and read by the runs after |
 | `--mutate`: the mutation tool ends badly | Warn; use whatever report it wrote |
 | `--mutate`: the mutation tool runs to its end and writes no report, as when the tests fail before any mutant is tried | Remove the report before it, and say so; say that there is no report and what the tool needs; no second lamps for that source until it runs again |
-| `--mutate`: what a tool left cannot be gathered into a report, as with a mutmut before 3.9 or one whose `mutants_dir` setting moves its folder | Say why; then as for a tool that wrote no report |
+| `--mutate`: what a tool left cannot be gathered into a report, as with a mutmut before 3.9, one whose `mutants_dir` setting moves its folder, or results cut short by a kill | Say why, and what to do about it; remove the report before it, and say so; no second lamps for that source until it runs again |
 | `--mutate`: the report cannot be read, is of a dry run, is of a run kept to a part of the mutants, or is of a version `umlv` does not read | Warn; say which; no second lamps for that source |
 | `--mutate`: the tool tried mutants it could not judge, or left some untried | Say how many of each; they count neither way |
 | `--mutate`: a source's language has no mutation tool yet | Say so; its second lamps stay unlit, or the page has none when no source has a report |

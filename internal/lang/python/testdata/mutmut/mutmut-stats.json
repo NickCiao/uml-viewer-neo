@@ -1,0 +1,52 @@
+{
+    "tests_by_mangled_function_name": {
+        "shop.cart.basket.x\u01c1Basket\u01c1__init__": [
+            "tests/test_shop.py::test_full",
+            "tests/test_shop.py::test_run"
+        ],
+        "shop.checkout.x_run": [
+            "tests/test_shop.py::test_run"
+        ],
+        "shop.cart.basket.x\u01c1Basket\u01c1add": [
+            "tests/test_shop.py::test_full",
+            "tests/test_shop.py::test_run"
+        ],
+        "shop.cart.basket.x\u01c1Basket\u01c1full": [
+            "tests/test_shop.py::test_full"
+        ]
+    },
+    "duration_by_test": {
+        "tests/test_shop.py::test_run": 0.00026103100026375614,
+        "tests/test_shop.py::test_full": 0.00012550599967653397
+    },
+    "stats_time": 0.19942208099999997,
+    "function_hashes": {
+        "shop.cart.basket.x\u01c1Basket\u01c1__init__": "ab1395c2dded",
+        "shop.cart.basket.x\u01c1Basket\u01c1add": "92af3d3f04c7",
+        "shop.cart.basket.x\u01c1Basket\u01c1full": "d1ae6834ba1b",
+        "shop.checkout.x_run": "1eec5aa959f3",
+        "shop.checkout.x_never_called": "3b7ae3afb678"
+    },
+    "function_dependencies": {
+        "shop.cart.basket.x\u01c1Basket\u01c1__init__": [
+            "shop.checkout.x_run"
+        ],
+        "shop.cart.basket.x\u01c1Basket\u01c1add": [
+            "shop.checkout.x_run"
+        ]
+    },
+    "config_fingerprint": {
+        "test_execution": "2e38e77b22c3",
+        "test_selection": "2e38e77b22c3",
+        "timeout": "d3052321fdc3",
+        "type_check": "2e38e77b22c3",
+        "mutant_generation": "2e38e77b22c3"
+    },
+    "watched_file_hashes": {
+        "pyproject.toml": "82715987cc6c"
+    },
+    "git_commit": null,
+    "test_file_hashes": {
+        "tests/test_shop.py": "13cb90f34ff0"
+    }
+}

@@ -34,6 +34,10 @@ type Attempt struct {
 	// began: a command may be told where to write and write there all the
 	// same.
 	was time.Time
+	// gather makes the report of what the tool left, for a command whose
+	// report is gathered; lost is that it could not.
+	gather func(report string, failed bool) error
+	lost   bool
 }
 
 // Begin gets a run of c in dir ready. scratch is a folder of umlv's own, in
@@ -50,6 +54,9 @@ func (c Command) Begin(dir, scratch string) (*Attempt, error) {
 		return nil, err
 	}
 	a, place := &Attempt{c: c, dir: dir}, c.ReportIn(dir)
+	if c.Gather != nil {
+		a.gather = c.Gather(dir)
+	}
 	if err := os.MkdirAll(filepath.Dir(place), 0o755); err != nil {
 		return nil, err
 	}
@@ -104,10 +111,9 @@ func (a *Attempt) staged() string {
 // command's output still open. That is waited for no longer than Teardown
 // either, and a command that ended well has ended well all the same.
 //
-// A command whose report is gathered has it gathered when it ended well
-// and was not stopped: what it left when it failed is of an earlier run,
-// or of half of this one. What could not be gathered comes back as a
-// *GatherError.
+// A command whose report is gathered has it gathered when it ran to its
+// end, well or badly, and was not stopped. What could not be gathered
+// comes back as a *GatherError.
 func (a *Attempt) Run(ctx context.Context, out io.Writer) error {
 	report := a.c.ReportIn(a.dir)
 	if a.own != "" {
@@ -124,18 +130,57 @@ func (a *Attempt) Run(ctx context.Context, out io.Writer) error {
 	cmd.Stdout, cmd.Stderr = out, out
 	cmd.Cancel = func() error { return passOn(ctx, cmd.Process) }
 	cmd.WaitDelay = Teardown
-	if err := cmd.Run(); err != nil && !errors.Is(err, exec.ErrWaitDelay) {
-		return err
+	ran := cmd.Run()
+	if errors.Is(ran, exec.ErrWaitDelay) {
+		ran = nil
 	}
-	if a.c.Gather == nil || ctx.Err() != nil {
-		return nil
+	return a.gathered(ctx, report, ran)
+}
+
+// gathered has the report made of what the tool left, when that is how
+// the command comes by one, and is how the run ended. A tool that was
+// stopped, or never started, left nothing of a whole run.
+func (a *Attempt) gathered(ctx context.Context, report string, ran error) error {
+	var exit *exec.ExitError
+	failed := errors.As(ran, &exit)
+	if a.gather == nil || ctx.Err() != nil || ran != nil && !failed {
+		return ran
 	}
-	if err := a.c.Gather(a.dir, report); err != nil {
+	if err := a.gather(report, failed); err != nil {
 		os.Remove(report) // half a report is none
+		a.lost = true
 		return &GatherError{err}
 	}
-	return nil
+	return ran
 }
+
+// Lost is whether the run ended with what the tool left not made into a
+// report, which Run has said why: no more is to be said of a report that
+// is not there.
+func (a *Attempt) Lost() bool { return a != nil && a.lost }
+
+// Writing tells one writing of a file from another: when, and how long it
+// is. A file that is not there is the zero of both.
+type Writing struct {
+	at   time.Time
+	size int64
+}
+
+// WritingOf is the writing of the file as it is now.
+func WritingOf(file string) Writing {
+	st, err := os.Stat(file)
+	if err != nil {
+		return Writing{}
+	}
+	return Writing{st.ModTime(), st.Size()}
+}
+
+// Is reports whether the two are one writing.
+func (w Writing) Is(other Writing) bool { return w.at.Equal(other.at) && w.size == other.size }
+
+// Since reports whether the file is there and was written since before
+// was taken of it.
+func (w Writing) Since(before Writing) bool { return !w.Is(Writing{}) && !w.Is(before) }
 
 // GatherError is why a command that ran to its end has no report all the
 // same: what it left could not be made into one.

@@ -707,14 +707,16 @@ func measure(ctx context.Context, o options, p part, first bool, stderr io.Write
 
 // reported runs the part's tests, or its mutation tool, and puts the report
 // they wrote in its place. It reports whether there is a report of theirs
-// to read there, or would be had they written one.
+// to read there, or would be had they written one. Where what a tool left
+// could not be made into a report, that has been said, and there is none
+// to read or to say more of.
 func (k job) reported(ctx context.Context, root, dir string, p part, first bool, c metrics.Command, stderr io.Writer) bool {
 	if ctx.Err() != nil {
 		return false // stopped before this run began: its report stays as it was
 	}
 	run, ran := k.run(ctx, root, dir, p.src, first, c, stderr)
 	if ran {
-		return k.placed(root, c.ReportIn(dir), p, run, stderr)
+		return k.placed(root, c.ReportIn(dir), p, run, stderr) && !run.Lost()
 	}
 	// They could not run, or were stopped: and however they took the stop,
 	// what they wrote is half a report at best. (The hint is for the first;
@@ -768,11 +770,9 @@ func (k job) run(ctx context.Context, root, dir string, src lang.Source, first b
 		where = " in " + src.Root
 	}
 	fmt.Fprintf(stderr, "umlv: running %s%s\n", strings.Join(c.Args, " "), where)
-	if c.Note != "" {
-		fmt.Fprintln(stderr, "umlv:", c.Note)
-	}
 	run, err := c.Begin(dir, running(root))
 	if err == nil {
+		tell(stderr, c.Note) // of what the command does as it runs, so said of one that is there to run
 		err = run.Run(ctx, direct(stderr))
 	}
 	return run, k.ended(ctx, err, stderr)

@@ -437,3 +437,30 @@ func TestWithoutCommentTrimsAndDropsTheComment(t *testing.T) {
 		}
 	}
 }
+
+func TestScanLeavesOutTheCopiesMutmutKeepsOfARepoWithPythonInIt(t *testing.T) {
+	// mutmut copies all that is under the Python it mutates, and the
+	// tests: Go that is among them is then there twice, and `go list`
+	// lists both.
+	root := t.TempDir()
+	write(t, root, map[string]string{
+		"go.mod":                          "module x\n\ngo 1.22\n",
+		"src/shop/native/fast.go":         "package native\n\nfunc Fast() {}\n",
+		"mutants/mutmut-stats.json":       "{}",
+		"mutants/src/shop/native/fast.go": "package native\n\nfunc Fast() {}\n",
+		"mutants/test/helpers/h.go":       "package helpers\n\nfunc H() {}\n",
+		// a package of the repo's own that is only called mutants is its code
+		"game/mutants/ooze.go": "package mutants\n\nfunc Ooze() {}\n",
+	})
+	s, err := Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, m := range s.Modules {
+		ids = append(ids, m.ID)
+	}
+	if want := []string{"x/game/mutants", "x/src/shop/native"}; !reflect.DeepEqual(ids, want) {
+		t.Fatalf("modules = %v, want %v", ids, want)
+	}
+}

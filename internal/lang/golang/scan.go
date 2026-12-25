@@ -26,6 +26,7 @@ import (
 	"strings"
 
 	"uml-viewer-neo/internal/facts"
+	"uml-viewer-neo/internal/lang"
 )
 
 type listed struct {
@@ -89,6 +90,11 @@ func Scan(root string) (facts.Scan, error) {
 	if err != nil {
 		return facts.Scan{}, err
 	}
+	// what mutmut copies of a repo with Python in it may have Go beside it, and is none of the repo's
+	pkgs = slices.DeleteFunc(pkgs, func(p listed) bool {
+		rel, err := filepath.Rel(root, p.Dir)
+		return err == nil && lang.UnderMutmutWork(root, rel)
+	})
 	prefix := modulePath(pkgs)
 	requires := readRequires(filepath.Join(root, "go.mod"))
 
