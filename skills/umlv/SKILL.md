@@ -29,7 +29,9 @@ umlv --mutate --no-open <repo>    # also runs the repo's mutation tool: can take
   refreshes only its own report. mutmut leaves a `mutants/` folder of mutated copies in the repo:
   it is not source, `umlv` skips it, and it should not be committed. If `umlv` says it cannot
   read what mutmut left there, delete `mutants/` and run `--mutate` again. Nor should Stryker's
-  `reports/mutation/` be committed, where it writes the report `umlv` takes a copy of.
+  `reports/mutation/` be committed, where it writes the report `umlv` takes a copy of, or the
+  `.stryker-tmp/` a stopped run leaves. Stryker must be in the repo's `node_modules`: if `umlv`
+  says it is not installed, run `npm install` (or `npm init stryker@latest` to set it up).
 - Stdout is one summary line: how many modules, and how many of each grade. Once a mutation report
   exists it also counts the second grades, after `; mutants:`. When imports break the
   policy's dependency rule, a line on stderr says how many. So does one when files could not be

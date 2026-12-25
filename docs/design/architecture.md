@@ -1082,7 +1082,7 @@ report under the repo's own `.umlv/raw/`, in a folder named after it, so
 | Language | Recognised by | A module is | Scanned by | Coverage | Mutants |
 |---|---|---|---|---|---|
 | Go | `go.mod` | a package | `go list` and `go/parser`, inside the binary | `go test -coverprofile` | `gremlins unleash` |
-| TypeScript, JavaScript | `tsconfig.json`, `package.json` | a file | TypeScript's own parser, through `node` | vitest or jest, istanbul JSON; or Node's own `node --test`, lcov | `npx stryker run` |
+| TypeScript, JavaScript | `tsconfig.json`, `package.json` | a file | TypeScript's own parser, through `node` | vitest or jest, istanbul JSON; or Node's own `node --test`, lcov | `stryker run`, the repo's own, by `node` |
 | Python | `pyproject.toml`, `setup.py` | a file | Python's `ast`, through `python3` | `python3 -m pytest --cov`, coverage.py JSON | `mutmut run` |
 | Rust | `Cargo.toml` | a file | `cargo metadata` and a lexer of its own, inside the binary | `cargo llvm-cov --lcov` | not yet |
 
@@ -1179,18 +1179,31 @@ TypeScript's and JavaScript's mutants are made by
 [Stryker](https://stryker-mutator.io), which is a package of the repo's
 own: `npm init stryker@latest` sets it up, with the plugin for the repo's
 test runner (7.0 or later, which is the first that can be told to clear
-away its copies of the repo however a run ends). `umlv --mutate` runs
-`npx stryker run --reporters json,progress --cleanTempDir always` in the
-source's folder. The settings are the repo's, from its `stryker.config`
-file; with none, Stryker runs the tests by `npm test`. Two things are
-`umlv`'s. The reporters: Stryker's JSON report, and its progress on the
-terminal, in place of the ones the repo lists for its own runs. And that
-Stryker clears away `.stryker-tmp`, its copies of the repo, however the run
-ends: left alone it keeps the copy of a run whose tests failed, tests and
-all. Where Stryker is not among the repo's packages (no
-`node_modules/@stryker-mutator/core` in the source's folder or one above
-it), `umlv` says how to set it up and does not run `npx`, which would
-offer to fetch a package of that name.
+away its copies of the repo however a run ends). `umlv --mutate` runs it
+in the source's folder as `npx stryker run --reporters json,progress
+--cleanTempDir always` would, with one difference: it has `node` run
+Stryker's own program, the one the package names for `stryker`
+(`node_modules/@stryker-mutator/core/bin/stryker.js`), with the programs
+of the repo's packages first on `PATH` as npx has them. npx does not pass
+a stop on to what it runs, so a stopped `umlv` would leave Stryker
+running, to write a report that a later run could take for its own; and
+where the repo has no Stryker, npx offers to fetch a package of that
+name. The settings are the repo's, from its `stryker.config` file; with
+none, Stryker runs the tests by `npm test`. Two things are `umlv`'s. The
+reporters: Stryker's JSON report, and its progress on the terminal, in
+place of the ones the repo lists for its own runs. And that Stryker
+clears away `.stryker-tmp`, its copies of the repo, when the run ends,
+well or badly: left alone it keeps the copy of a run whose tests failed,
+tests and all. (A run that is stopped leaves its copy all the same.)
+
+Stryker has to be among the repo's packages: in
+`node_modules/@stryker-mutator/core` of the source's folder or of one
+above it, as a workspace has it, looked for from where the folder really
+is, as `node` does. Where it is not, `umlv` says so and runs nothing:
+`npm install` puts it there when the repo's `package.json` lists it, and
+`npm init stryker@latest` sets it up when not. One that is installed
+another way (for the whole machine, or by Yarn's Plug'n'Play) is not
+found.
 
 Stryker writes its JSON report at `reports/mutation/mutation.json` in the
 folder it runs in, and only a settings file can tell it another place. So
@@ -1199,12 +1212,13 @@ wrote it, which it tells by the file's time and length as the run began.
 A run whose score is under the repo's own `thresholds.break` writes the
 report and then ends badly, and is read. A run whose tests fail before any
 mutant is tried writes none, and the report Stryker left there before is of
-an earlier run: there is no report. Where the repo's
-`jsonReporter.fileName` puts the report elsewhere, `umlv` says so and
-there is no report. `reports/mutation/` is best left out of version
-control, which `umlv` says the first time Stryker writes there. Of the
-report `umlv` reads each mutant's file, the line it starts on, and its
-status:
+an earlier run: there is no report. Nor is there one where Stryker ends
+well and has written none there, which `umlv` says, with what makes it
+so: the repo's `jsonReporter.fileName` puts the report elsewhere, and
+Stryker writes none of a dry run (`dryRunOnly`) or of a run that finds no
+tests (`allowEmpty`). `reports/mutation/` is best left out of version
+control. Of the report `umlv` reads each mutant's file, the line it
+starts on, and its status:
 
 | Stryker says | `umlv` counts it as |
 |---|---|
@@ -1217,18 +1231,25 @@ status:
 
 Stryker's own score takes a `Timeout` for noticed, so it can read a little
 higher than the lamp's, which counts a mutant whose tests ran out of time
-neither way for every tool. A report of a dry run (`dryRunOnly`) judges
-nothing and is not read. Nor is one of a run kept to some lines of a file,
-by a pattern of `mutate` that ends in a line range such as
-`src/app.ts:10-20` (both are under the report's `config`). A run kept to
-whole files is read: the files left out have no mutants, and their modules
-no second lamp. A file is told by its path from the folder Stryker ran in.
+neither way for every tool. A report is not read when the run's `mutate`
+setting, which is under the report's `config`, has a pattern that names
+some lines of a file, such as `src/app.ts:10-20`. That holds also where
+another pattern takes in the whole of that file and Stryker mutates all
+of it, since the report does not say that it did. A run kept to whole
+files is read: the files left out have no mutants, so a module with
+functions in them has no mutant judged and its second lamp is unlit. A
+file is told by its path from the folder Stryker ran in.
 
-A `.stryker-tmp` that a run by hand left behind is none of the repo's code.
-The scan and a served page leave it out, as they do every folder whose name
-starts with a dot, and `umlv`'s vitest run passes it by with
-`--exclude=.stryker-tmp/**`, since vitest would run the copies of the
-tests in it as more tests.
+A `.stryker-tmp` is none of the repo's code. A stopped run leaves one,
+and so does a run by hand whose tests fail, where it ran: in the project
+or in a package below it. The scan and a served page leave it out, as
+they do every folder whose name starts with a dot. `umlv`'s vitest run
+passes every one by with `--exclude=**/.stryker-tmp/**` when the source
+has one, since vitest would run the copies of the tests in it as more
+tests. Its jest run is given nothing for it: jest's patterns on the
+command line take the place of the repo's own, so a repo that uses jest
+has to keep the folder out itself (`testPathIgnorePatterns`), as it does
+for its own runs.
 
 The TypeScript and Python scanners are scripts carried inside the binary and
 piped into `node -` or `python3 -` on standard input, so nothing is written
@@ -1366,8 +1387,8 @@ would only be incomplete.
 | `--mutate`: the mutation tool is not installed | Warn; say how to install it; the page has no second lamps for that source in this run. The older report is kept, and read by the runs after |
 | `--mutate`: the mutation tool ends badly | Warn; use whatever report it wrote |
 | `--mutate`: the mutation tool runs to its end and writes no report, as when the tests fail before any mutant is tried | Remove the report before it, and say so; say that there is no report and what the tool needs; no second lamps for that source until it runs again |
-| `--mutate`: what a tool left cannot be gathered into a report, as with a mutmut before 3.9, one whose `mutants_dir` setting moves its folder, results cut short by a kill, or a Stryker whose `jsonReporter.fileName` setting moves its report | Say why, and what to do about it; remove the report before it, and say so; no second lamps for that source until it runs again |
-| `--mutate`: the report cannot be read, is of a dry run, is of a run kept to a part of the mutants, or is of a version `umlv` does not read | Warn; say which; no second lamps for that source |
+| `--mutate`: what a tool left cannot be gathered into a report, as with a mutmut before 3.9, one whose `mutants_dir` setting moves its folder, results cut short by a kill, or a Stryker that ends well with no report where it writes one by default | Say why, and what to do about it; remove the report before it, and say so; no second lamps for that source until it runs again |
+| `--mutate`: the report cannot be read, is of a run kept to a part of the mutants, or is of a version `umlv` does not read | Warn; say which; no second lamps for that source |
 | `--mutate`: the tool tried mutants it could not judge, or left some untried | Say how many of each; they count neither way |
 | `--mutate`: a source's language has no mutation tool yet | Say so; its second lamps stay unlit, or the page has none when no source has a report |
 | A source file has changed since the mutation tool ran | Warn, naming up to three such files and counting the rest; leave the mutants of their functions out, and what has one of those functions without a second lamp |
@@ -1394,9 +1415,10 @@ the page draws shows up as a diff;
 Those tests are what `umlv --metrics` runs to grade the page's code in the
 self-check.
 `--mutate` is tested end to end with a stand-in for gremlins, for mutmut,
-or for the `npx` that runs Stryker, put first on `PATH`, which writes what the real tool was captured
-writing, so the tests need no mutation tool installed; the real ones were
-run by hand against the sample repos.
+put first on `PATH`, or for Stryker's program among the sample repo's
+packages, which writes what the real tool was captured writing, so the
+tests need no mutation tool installed; the real ones were run by hand
+against the sample repos.
 `--serve` is tested whole: a test starts it on a free port against a copy
 of a sample repo, reads the event stream as a page would, changes files and
 waits for the scans, and stops it in the middle of one; the page's side runs
