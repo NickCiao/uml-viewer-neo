@@ -266,10 +266,10 @@ func TestPlacedPutsACoverageReportInTheRepo(t *testing.T) {
 }
 
 func TestPlacedMutantsPutsAMutationReportInTheRepo(t *testing.T) {
-	report := metrics.Mutations{Unjudged: 2, Mutants: []metrics.Mutant{
+	report := metrics.Mutations{Unjudged: 2, Skipped: 4, Mutants: []metrics.Mutant{
 		{File: "cart/cart.go", Line: 3, Fate: metrics.Survived}, {File: "shop.go", Line: 9, Fate: metrics.Uncovered}}}
 	got := Source{Lang: tsLang, Root: "services/shop"}.PlacedMutants(report)
-	want := metrics.Mutations{Unjudged: 2, Mutants: []metrics.Mutant{
+	want := metrics.Mutations{Unjudged: 2, Skipped: 4, Mutants: []metrics.Mutant{
 		{File: "services/shop/cart/cart.go", Line: 3, Fate: metrics.Survived}, {File: "services/shop/shop.go", Line: 9, Fate: metrics.Uncovered}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v", got)

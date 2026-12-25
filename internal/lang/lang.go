@@ -302,7 +302,7 @@ func (s Source) PlacedMutants(report metrics.Mutations) metrics.Mutations {
 	if s.Root == "" {
 		return report
 	}
-	out := metrics.Mutations{Mutants: make([]metrics.Mutant, len(report.Mutants)), Unjudged: report.Unjudged}
+	out := metrics.Mutations{Mutants: make([]metrics.Mutant, len(report.Mutants)), Unjudged: report.Unjudged, Skipped: report.Skipped}
 	for i, m := range report.Mutants {
 		m.File = path.Join(s.Root, m.File)
 		out.Mutants[i] = m

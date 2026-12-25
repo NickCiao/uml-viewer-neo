@@ -690,3 +690,39 @@ func TestBuildLightsEachTypesSecondLampFromItsMethodsMutants(t *testing.T) {
 		t.Fatalf("store, changed: %+v, %+v, %+v", store.Mutation, store.Types[0].Mutation, store.Funcs.Mutation)
 	}
 }
+
+func TestBuildTakesFromAFolderOnlyTheLampWhoseRunItsFileHasChangedSince(t *testing.T) {
+	amber := &facts.Mutation{Grade: facts.Amber, Mutants: facts.Mutants{Killed: 7, Survived: 1, Uncovered: 1}}
+	// the basket changed since the mutation tool ran, and not since the tests
+	o := withMutants(shopOptions())
+	o.Mutation.Stale = []string{"src/cart/basket.ts"}
+	p := Build(shopScan(), shopScores(), o)
+	for where, f := range map[string]facts.FolderScore{
+		"cart/":                     p.Folders["cart"],
+		"the proposal's sales/":     p.Proposals[0].Folders["sales"],
+		"the proposal's sales/cart": p.Proposals[0].Folders["sales/cart"],
+	} {
+		if f.Mutation != nil || f.Grade != facts.Amber || f.Stats == nil {
+			t.Errorf("changed since the mutation tool ran, %s has grade %s, stats %v, mutants %+v: want the first lamp alone", where, f.Grade, f.Stats, f.Mutation)
+		}
+	}
+	// and the other way about: changed since the tests, and not since the mutation tool
+	o = withMutants(shopOptions())
+	o.Stale = []string{"src/cart/basket.ts"}
+	p = Build(shopScan(), shopScores(), o)
+	for where, f := range map[string]facts.FolderScore{"cart/": p.Folders["cart"], "the proposal's sales/cart": p.Proposals[0].Folders["sales/cart"]} {
+		if !reflect.DeepEqual(f.Mutation, amber) || f.Grade != facts.Unlit || f.Stats != nil {
+			t.Errorf("changed since the tests ran, %s has grade %s, stats %v, mutants %+v: want the second lamp alone", where, f.Grade, f.Stats, f.Mutation)
+		}
+	}
+	// a folder beside the changed file's keeps both: pricing alone changed, and cart/ does not hold it
+	o = withMutants(shopOptions())
+	o.Mutation.Stale = []string{"src/pricing.ts"}
+	p = Build(shopScan(), shopScores(), o)
+	if f := p.Folders["cart"]; !reflect.DeepEqual(f.Mutation, amber) || f.Stats == nil {
+		t.Errorf("cart/, with pricing changed: %+v, mutants %+v", f, f.Mutation)
+	}
+	if f := p.Proposals[0].Folders["sales"]; f.Mutation != nil || f.Stats == nil {
+		t.Errorf("the proposal's sales/, which holds pricing: %+v, mutants %+v", f, f.Mutation)
+	}
+}

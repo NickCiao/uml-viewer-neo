@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -245,20 +246,28 @@ func TestAMutationReportUmlvDidNotSeeWrittenIsTakenAsItIs(t *testing.T) {
 
 func TestMutateSaysWhatTheMutationToolCouldNotJudge(t *testing.T) {
 	dir := copyShop(t)
+	// a mutant that does not compile is none, and nothing is said of it
 	gremlins(t, reportOf("shop.go", "13 KILLED", "13 TIMED OUT", "13 ERRORED", "13 NOT VIABLE", "13 SKIPPED"))
 	out, errOut, p := scan(t, dir, "--mutate")
-	const two = "umlv: the mutation tool could not judge 2 of the go mutants, as when their tests time out; they are counted neither way\n"
+	const two = "umlv: the mutation tool could not judge 2 of the go mutants, as when their tests time out; they are counted neither way\n" +
+		"umlv: the mutation tool left 1 of the go mutants untried, as its settings or a stop told it to; it is counted neither way\n"
 	if !strings.Contains(errOut, two) || !strings.Contains(out, "mutants: 0 red, 0 amber, 1 green, 1 unlit") || !reflect.DeepEqual(byID(p)[shopID].Mutation, lamp(facts.Green, 1, 0, 0)) {
 		t.Fatalf("summary %q, stderr %q, shop %+v", out, errOut, byID(p)[shopID].Mutation)
 	}
 	// read again without --mutate, it is not said again: the run that asked has heard it
-	if _, errOut, _ = scan(t, dir); strings.Contains(errOut, "judge") {
+	if _, errOut, _ = scan(t, dir); strings.Contains(errOut, "judge") || strings.Contains(errOut, "untried") {
 		t.Fatalf("read again: stderr %q", errOut)
 	}
-	gremlins(t, reportOf("shop.go", "13 FLAKY"))
-	const one = "umlv: the mutation tool could not judge 1 of the go mutants, as when its tests time out; it is counted neither way\n"
+	gremlins(t, reportOf("shop.go", "13 FLAKY", "13 SKIPPED", "13 SKIPPED"))
+	const one = "umlv: the mutation tool could not judge 1 of the go mutants, as when its tests time out; it is counted neither way\n" +
+		"umlv: the mutation tool left 2 of the go mutants untried, as its settings or a stop told it to; they are counted neither way\n"
 	if out, errOut, _ = scan(t, dir, "--mutate"); !strings.Contains(errOut, one) || !strings.Contains(out, "mutants: 0 red, 0 amber, 0 green, 2 unlit") {
 		t.Fatalf("with one: summary %q, stderr %q", out, errOut)
+	}
+	// with every mutant judged, neither is said
+	gremlins(t, writes(t))
+	if _, errOut, _ = scan(t, dir, "--mutate"); strings.Contains(errOut, "judge") || strings.Contains(errOut, "untried") {
+		t.Fatalf("with all judged: stderr %q", errOut)
 	}
 }
 
@@ -283,13 +292,23 @@ func TestAMutationToolThatEndsBadlyStillHasItsReportRead(t *testing.T) {
 
 func TestMutateWithoutAReportSaysWhyAndLightsNothing(t *testing.T) {
 	const hint = "Go's mutants are made by gremlins, which needs `go test ./...` to pass."
-	cases := []struct{ name, script, want string }{
+	const removed = "umlv: the mutation tool wrote no mutation report, so the one before it is removed\n"
+	cases := []struct {
+		name, script, want string
+		left               bool // a report is left in place, which umlv cannot read
+	}{
+		// a tool that ran to its end and wrote nothing cannot pass off the report before it, as tests cannot
 		{"the tests fail, and gremlins writes nothing", "echo 'ERROR: failed to gather coverage' >&2; exit 1",
-			"umlv: the mutation tool exited with code 1; using whatever report it wrote\numlv: no mutation report at "},
+			"umlv: the mutation tool exited with code 1; using whatever report it wrote\n" + removed + "umlv: no mutation report at ", false},
+		{"gremlins ends well and writes nothing", "true", removed + "umlv: no mutation report at ", false},
+		// a report that is there and is refused says what is the matter with it, and no more
 		{"a report of a dry run", reportOf("shop.go", "13 RUNNABLE"),
-			"umlv: could not read the mutation report: it is of a dry run, which judges no mutant. " + hint},
+			"umlv: could not read the mutation report: it is of a dry run, which judges no mutant\n", true},
 		{"a report umlv cannot read", "echo '{\"schema_version\": 7}' > \"$3\"",
-			"umlv: could not read the mutation report: it says schema_version 7, and umlv reads 1, which gremlins writes from 0.9 on. " + hint},
+			"umlv: could not read the mutation report: it says schema_version 7, and umlv reads 1, which gremlins writes from 0.9 on\n", true},
+		// the repo's own settings keep gremlins to the lines changed since a commit: too few mutants to read a lamp from
+		{"a report of the mutants in a diff", `echo '{"schema_version": 1, "config": {"unleash.diff": "HEAD"}, "files": [{"file_name": "shop.go", "mutations": [{"status": "NOT COVERED", "line": 13}]}]}' > "$3"`,
+			"umlv: could not read the mutation report: it is of a run that gremlins' diff setting kept to a part of the mutants, and a lamp is read from all of them\n", true},
 	}
 	for _, c := range cases {
 		dir := copyShop(t)
@@ -297,8 +316,22 @@ func TestMutateWithoutAReportSaysWhyAndLightsNothing(t *testing.T) {
 		scan(t, dir, "--mutate") // an older report is in place
 		gremlins(t, c.script)
 		out, errOut, p := scan(t, dir, "--mutate")
-		if !strings.Contains(errOut, c.want) || !strings.Contains(errOut, hint) || strings.Contains(out, "mutants") || p.Mutation != nil {
+		if !strings.Contains(errOut, c.want) || strings.Contains(out, "mutants") || p.Mutation != nil {
 			t.Errorf("%s: summary %q, stderr %q, mutation %+v", c.name, out, errOut, p.Mutation)
+		}
+		// what the tool needs is said where it wrote no report, and nowhere else
+		if strings.HasSuffix(errOut, ". "+hint+"\n") == c.left {
+			t.Errorf("%s: stderr %q, and a report left in place: %v", c.name, errOut, c.left)
+		}
+		if strings.Contains(errOut, removed) == c.left {
+			t.Errorf("%s: stderr %q, and a report left in place: %v", c.name, errOut, c.left)
+		}
+		if _, err := os.Stat(filepath.Join(dir, ".umlv/raw/go.mutants.json")); (err == nil) != c.left {
+			t.Errorf("%s: the report in place: %v, want one left: %v", c.name, err, c.left)
+		}
+		// the scans after have no second lamps either, and say nothing of it: nobody asked for mutants
+		if out, errOut, p = scan(t, dir); strings.Contains(out, "mutants") || errOut != "" || p.Mutation != nil {
+			t.Errorf("%s, read again: summary %q, stderr %q, mutation %+v", c.name, out, errOut, p.Mutation)
 		}
 	}
 }
@@ -319,9 +352,37 @@ func TestMutateWithoutGremlinsSaysHowToInstallIt(t *testing.T) {
 	t.Setenv("PATH", bin)
 	out, errOut, p := scan(t, dir, "--mutate")
 	const missing = "umlv: gremlins is not installed or not on PATH; install it with `go install github.com/go-gremlins/gremlins/cmd/gremlins@latest`\n"
-	// the older report is not read: it is older than the request
-	if !strings.Contains(errOut, missing) || strings.Contains(out, "mutants") || p.Mutation != nil {
+	// the older report is not read: it is older than the request. And no more is said than how to install the
+	// tool: what it needs of the repo's tests is for a tool that ran.
+	if errOut != runsGremlins+missing || strings.Contains(out, "mutants") || p.Mutation != nil {
 		t.Fatalf("summary %q, stderr %q, mutation %+v", out, errOut, p.Mutation)
+	}
+	// it is kept all the same, for the tool never ran: the scans after read it as before
+	if out, errOut, p = scan(t, dir); !strings.Contains(out, "mutants: 1 red, 0 amber, 1 green, 0 unlit") || errOut != "" || !p.Mutation.StaleKnown {
+		t.Fatalf("read again: summary %q, stderr %q, mutation %+v", out, errOut, p.Mutation)
+	}
+}
+
+func TestAFileThatHasFunctionsOnlySinceTheMutationToolRanIsToldAsChanged(t *testing.T) {
+	dir := copyShop(t)
+	gremlins(t, writes(t))
+	scan(t, dir, "--mutate")
+	// a file the tool never saw: the report has no mutants of it, which is not to say its functions have none
+	files(t, dir, map[string]string{"internal/cart/more.go": "package cart\n\nfunc More(n int) bool { return n > 3 }\n"})
+	out, errOut, p := scan(t, dir)
+	const more = "umlv: 1 file has changed since the mutation tool last ran, so the mutants of its functions are not counted: internal/cart/more.go. Run umlv --mutate to measure them again.\n"
+	if errOut != more || !strings.Contains(out, "mutants: 1 red, 0 amber, 0 green, 1 unlit") || !slices.Equal(p.Mutation.Stale, []string{"internal/cart/more.go"}) {
+		t.Fatalf("summary %q, stderr %q, stale %v", out, errOut, p.Mutation.Stale)
+	}
+	m := byID(p)
+	if m[cartID].Mutation != nil || !reflect.DeepEqual(m[shopID].Mutation, lamp(facts.Red, 0, 1, 0)) {
+		t.Fatalf("cart %+v, shop %+v", m[cartID].Mutation, m[shopID].Mutation)
+	}
+	// the functions of the files the tool did see keep their mutants: the card says which function is without
+	for _, f := range m[cartID].Functions {
+		if want := map[string]*facts.Mutants{"Cart.Full": {Killed: 2}}[f.Name]; !reflect.DeepEqual(f.Mutants, want) {
+			t.Errorf("%s has %+v, want %+v", f.Name, f.Mutants, want)
+		}
 	}
 }
 
@@ -391,6 +452,33 @@ func TestOnlyTheFirstScanOfAServedPageRunsTheMutationTool(t *testing.T) {
 	}
 	if both := (options{metrics: true, mutate: true}); !both.tests() || !both.mutates() || !both.runs() {
 		t.Errorf("with both flags: %+v", both)
+	}
+}
+
+func TestServeRunsTheMutationToolOnceAndReadsItsReportAtEveryScanAfter(t *testing.T) {
+	dir := copyShop(t)
+	ran := filepath.Join(t.TempDir(), "ran")
+	gremlins(t, fmt.Sprintf("echo ran >> '%s'\n", ran)+writes(t))
+	s := served(t, "--mutate", "--no-open", dir)
+	if out := s.out.String(); !strings.Contains(out, "mutants: 1 red, 0 amber, 1 green, 0 unlit") {
+		t.Fatalf("the first scan said %q", out)
+	}
+	next := followed(t, s)
+	// a save: the page is made again from the report there is, less the mutants of the file that changed
+	add(t, dir, "internal/cart/cart.go", "\n// more\n")
+	name, data := next()
+	var p facts.Page
+	if json.Unmarshal([]byte(data), &p); name != "page" || p.Mutation == nil || !slices.Equal(p.Mutation.Stale, []string{"internal/cart/cart.go"}) {
+		t.Fatalf("after the save: event %q, mutation %+v", name, p.Mutation)
+	}
+	if m := byID(p); m[cartID].Mutation != nil || !reflect.DeepEqual(m[shopID].Mutation, lamp(facts.Red, 0, 1, 0)) {
+		t.Fatalf("after the save: cart %+v, shop %+v", m[cartID].Mutation, m[shopID].Mutation)
+	}
+	if times, _ := os.ReadFile(ran); string(times) != "ran\n" {
+		t.Errorf("the mutation tool ran %q, want once", times)
+	}
+	if errOut := s.errOut.String(); strings.Count(errOut, "umlv: running") != 1 || !strings.Contains(errOut, cartMutantsStale) {
+		t.Errorf("umlv said %s", errOut)
 	}
 }
 

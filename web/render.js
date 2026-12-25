@@ -503,11 +503,30 @@ const visibility = (f) => f.exported
 const modulesIn = (page, key) => page.modules.filter((m) => `${m.tree.join('/')}/`.startsWith(`${key}/`));
 const inside = (page, key) => modulesIn(page, key).flatMap((m) => m.functions);
 
+// Whose mutants a folder's second lamp is read from: those of the modules
+// inside that have one of their own. A module of a language with no
+// mutation tool, or with no mutant judged, adds none, and the card says
+// when there is such a module.
+function mutantsOver(page, b) {
+  const all = modulesIn(page, b.key);
+  const lit = all.filter((m) => m.mutation).length;
+  return lit === all.length ? ', over all the functions inside' : `, over the functions of ${lit} of ${all.length} modules inside`;
+}
+
+// How many of a folder's modules the first lamp is read from. On a page
+// with second lamps the card says which lamp it speaks of.
+function measuredLine(page, b) {
+  const [modules, measured] = page.mutation ? ['modules ', 'have a grade'] : ['', 'measured'];
+  return b.measured === b.modules
+    ? `<p>${b.measured} of ${b.modules} ${modules}${measured}</p>`
+    : `<p>${b.measured} of ${b.modules} modules ${measured}${b.pool ? '; the grade covers only those' : ''}</p>`;
+}
+
 // A folder that holds a function changed since the tests ran has no grade,
 // as a module that holds one has none; nor has a folder that holds a file
 // that could not be read as code.
 function folderGrade(page, b, named) {
-  const mutants = mutantSection(page, b.mutation, inside(page, b.key), 'Mutants', ', over all the functions inside');
+  const mutants = mutantSection(page, b.mutation, inside(page, b.key), 'Mutants', mutantsOver(page, b));
   if (!b.pool) return '<p>Grade: not measured</p>' + unreadInFolder(page, b, named) + staleLine(page, inside(page, b.key)) + mutants;
   const s = b.pool.stats;
   return `<p>Grade: ${b.grade} (μ + σ = ${fmt(s.mu + s.sigma)} over all ${b.pool.functions} measured functions inside; ` +
@@ -518,10 +537,7 @@ function folderSection(page, b, named) {
   const children = viewAt(page, b.key.split('/')).boxes.filter((c) => c.key !== b.key);
   const items = children.map((c) => `<li>${dots(page, c)}${esc(c.label)}</li>`).join('');
   const worst = b.worst ? `<p>Worst module: ${esc(b.worst.label)}, ${b.worst.grade} (μ + σ = ${fmt(b.worst.score)})</p>` : '';
-  const measured = b.measured === b.modules
-    ? `<p>${b.measured} of ${b.modules} measured</p>`
-    : `<p>${b.measured} of ${b.modules} modules measured${b.pool ? '; the grade covers only those' : ''}</p>`;
-  return folderGrade(page, b, named) + worst + measured + `<button data-open="${esc(b.key)}">Open</button>` +
+  return folderGrade(page, b, named) + worst + measuredLine(page, b) + `<button data-open="${esc(b.key)}">Open</button>` +
     `<h3>Contents</h3><ul>${items}</ul>`;
 }
 

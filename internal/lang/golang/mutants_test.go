@@ -58,14 +58,16 @@ func TestReadMutantsCountsTheMutantsGremlinsJudgedAndTellsThoseItCouldNot(t *tes
 		mutant("ERRORED", 4),
 		mutant("FLAKY", 4),
 		mutant("A STATUS OF A LATER GREMLINS", 4),
-		// no mutant to judge: it does not compile, or the repo said to leave it
+		// no mutant to judge: it does not compile
 		mutant("NOT VIABLE", 5),
+		// made and not tried: in a file the settings leave out, or the run was stopped
 		mutant("SKIPPED", 5),
+		mutant("SKIPPED", 6),
 	))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := metrics.Mutations{Unjudged: 5, Mutants: []metrics.Mutant{
+	want := metrics.Mutations{Unjudged: 5, Skipped: 2, Mutants: []metrics.Mutant{
 		// the file is the one the report lists the mutants under, as the folder gremlins ran in has it:
 		// a mutant's ID has it as the module does, which is another where the source is below its go.mod
 		{File: "a/a.go", Line: 1, Fate: metrics.Killed},
@@ -95,8 +97,22 @@ func TestReadMutantsRefusesWhatIsNoReportOfARun(t *testing.T) {
 			t.Errorf("%s: %+v, error %v, want one with %q", c.name, got, err, c.want)
 		}
 	}
+	// a run kept to a part of the mutants: its report says so in the settings it lists
+	for setting, value := range map[string]string{"diff": "origin/main", "mutant": "a/a.go:F:KIND#1"} {
+		report := fmt.Sprintf(`{"schema_version": 1, "config": {"unleash.%s": %q, "unleash.dry-run": false}, "files": [{"file_name": "a/a.go", "mutations": [%s, %s]}]}`,
+			setting, value, mutant("KILLED", 1), mutant("SKIPPED", 2))
+		want := "gremlins' " + setting + " setting kept to a part of the mutants"
+		if got, err := ReadMutants([]byte(report)); err == nil || !strings.Contains(err.Error(), want) || len(got.Mutants) != 0 {
+			t.Errorf("a run with --%s: %+v, error %v, want one with %q", setting, got, err, want)
+		}
+	}
+	// the same settings left empty, as gremlins lists them for a whole run, are of a whole run
+	whole := `{"schema_version": 1, "config": {"unleash.diff": "", "unleash.mutant": "", "unleash.output-statuses": "l"}, "files": [{"file_name": "a/a.go", "mutations": [` + mutant("KILLED", 1) + `]}]}`
+	if got, err := ReadMutants([]byte(whole)); err != nil || len(got.Mutants) != 1 {
+		t.Errorf("a whole run: %+v, %v", got, err)
+	}
 	// a mutant that was not judged needs no file: nothing is counted of it
-	if got, err := ReadMutants(reportOf("", mutant("ERRORED", 1), mutant("SKIPPED", 1))); err != nil || got.Unjudged != 1 {
+	if got, err := ReadMutants(reportOf("", mutant("ERRORED", 1), mutant("SKIPPED", 1))); err != nil || got.Unjudged != 1 || got.Skipped != 1 {
 		t.Errorf("unjudged mutants of no file: %+v, %v", got, err)
 	}
 	// a run that found nothing to mutate is a report all the same

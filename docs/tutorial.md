@@ -127,9 +127,11 @@ A card spells the second lamp out ("Mutants: amber (5 of 7 mutants killed, 71%; 
 together, as it does for the first lamp: `orders/` is green with 11 of 13.
 
 The two lamps are measured separately. You can pass `--metrics` and `--mutate` together or on
-different days, and each lamp shows what its own last run found. If you edit a file, both of its
-lamps go dark, and each comes back when its own kind of run happens again. If you never run
-`--mutate`, the page has only the round lamps.
+different days, and each lamp shows what its own last run found. If you edit a code file after
+`umlv` has run them, both of its lamps go dark, and each comes back when its own kind of run
+happens again. Editing a test doesn't do that: the lamps keep what the last run found, so run
+`--mutate` again after you change tests. If you never run `--mutate`, the page has only the
+round lamps.
 
 ## The numbers on a box
 

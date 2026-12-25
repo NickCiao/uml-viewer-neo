@@ -250,8 +250,28 @@ test('a folder card says what its mutants were pooled over, tells its own module
     '<p>Mutants: amber (7 of 9 mutants killed, 77%, over all the functions inside; amber is 60% or more, under 80%)</p>' +
     '<p class="stats">1 survived · 1 not run by any test</p>'), html);
   assert.ok(html.includes('<li><span class="lamp-dot lamp-amber"></span><span class="lamp-dot lamp-square lamp-amber"></span>basket</li>'), html);
+  // with two lamps on the page, the count of modules says which lamp it is of
+  assert.ok(html.includes('<p>1 of 2 modules have a grade; the grade covers only those</p><button'), html);
   const before = renderCard(plain, viewAt(plain, []), 'cart');
   assert.ok(before.includes('<li><span class="lamp-dot lamp-amber"></span>basket</li>') && !before.includes('utants'));
+  assert.ok(before.includes('<p>1 of 2 modules measured; the grade covers only those</p><button'), before);
+});
+
+test('a folder card says so when its mutants are of only some of the modules inside', () => {
+  // a module with no second lamp of its own, as one of a language that has no mutation tool: it adds no mutants
+  const some = structuredClone(page);
+  delete some.modules.find((m) => m.id === 'src/cart/index.ts').mutation;
+  const html = renderCard(some, viewAt(some, []), 'cart');
+  assert.ok(html.includes('<p>Mutants: amber (7 of 9 mutants killed, 77%, over the functions of 1 of 2 modules inside; amber is 60% or more, under 80%)</p>'), html);
+  // and with every module measured both ways, both lines say all
+  const all = structuredClone(page);
+  for (const m of all.modules) if (m.grade === 'unlit') { m.grade = 'green'; m.stats = { mu: 1, sigma: 0, max: 1 }; }
+  const whole = renderCard(all, viewAt(all, []), 'cart');
+  assert.ok(whole.includes(', over all the functions inside;') && whole.includes('<p>2 of 2 modules have a grade</p><button'), whole);
+  // a page with one lamp keeps the shorter word for it
+  const one = structuredClone(all);
+  delete one.mutation;
+  assert.ok(renderCard(one, viewAt(one, []), 'cart').includes('<p>2 of 2 measured</p><button'));
 });
 
 test('a type has a second lamp read from its methods\' mutants, and the other functions one of theirs', () => {
