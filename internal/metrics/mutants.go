@@ -26,12 +26,14 @@ type Mutant struct {
 	Fate Fate
 }
 
-// Mutations is one mutation report: the mutants its tool judged, and how
-// many more it tested and could not judge, as when their tests timed out
-// or could not be run. Those count neither way.
+// Mutations is one mutation report: the mutants its tool judged, how many
+// more it tested and could not judge, as when their tests timed out or
+// could not be run, and how many it made and left untried, as its settings
+// told it to. Neither of the last two counts either way.
 type Mutations struct {
 	Mutants  []Mutant
 	Unjudged int
+	Skipped  int
 }
 
 // The share of its mutants, in percent, that code needs killed for each

@@ -222,7 +222,11 @@ were killed, of those judged. A folder's card shows its grade spelled out
 the same way, its worst module, how many of its modules were measured, its
 children, and an Open link; a box that is both labels its module's grade
 "This module" to keep the two apart. A folder's mutants are spelled out the
-same way, pooled over all the functions inside. Both list what the box uses and what
+same way, pooled over all the functions inside, or "over the functions of 5
+of 6 modules inside" when a module there has no second lamp of its own, as
+one of a language with no mutation tool; on a page with second lamps the
+count of measured modules reads "5 of 6 modules have a grade", to say which
+lamp it is of. Both list what the box uses and what
 uses it. The card opens over the right of the stage,
 so selecting a box never re-lays-out the diagram; while it is open, the
 fitted view is centred in the width the card leaves, so the box's partners
@@ -372,7 +376,8 @@ their report:
   the moment between the two still finds the old report known. A command
   that is told where to write and writes to the report's place all the
   same has its report left there, when it writes it anew at every run.
-  Tests that run to their end and write no report leave none.
+  Tests that run to their end and write no report leave none: the one
+  before them is removed, and the terminal says so.
 - **A run that is stopped** leaves the report before it as it was: of the
   tests that were running, and of those that had not begun. (Tests of
   another source that had ended by then have their report in place.)
@@ -500,11 +505,20 @@ that were killed:
   on the page is rounded down, so that it never reads as the grade above.
 - **What is not.** A mutant the tool tried and could not judge counts
   neither way: its tests timed out, could not be run, or did not fail the
-  same way twice. After a run with `--mutate` the terminal says how many
-  there were. A mutant that does not compile, or that the repo's own
-  settings told the tool to leave alone, is no mutant at all. Nor is one
-  outside every function, such as a changed constant: it belongs to no
-  function's row, as code outside a function is in no CRAP score.
+  same way twice. Nor does one the tool made and left untried, in a file
+  its own settings leave out, or because it was stopped. After a run with
+  `--mutate` the terminal says how many there were of each. A mutant that
+  does not compile is no mutant at all. Nor is one outside every function,
+  such as a changed constant: it belongs to no function's row, as code
+  outside a function is in no CRAP score.
+- **A run of only some of the mutants is refused.** A tool can be told to
+  try only the mutants in the lines changed since a commit, or only those
+  named (gremlins' `diff` and `mutant`). A lamp read from those few would
+  speak for a whole function, or a whole module, on the word of one
+  changed line, and the report would stand where the one of all the
+  mutants did. gremlins writes the settings of a run into its report, so
+  `umlv` can tell, and reads no such report: it says which setting, and
+  that source has no second lamps.
 - **Where a mutant belongs.** A report tells a mutant by its file and
   line, and it belongs to the innermost function written on that line. A
   module's second lamp reads the mutants of all its functions together, a
@@ -539,12 +553,26 @@ that were killed:
   report: tests run again by `--metrics` say nothing new of the mutants.
   A report `umlv` did not see written, such as one from CI, is taken as
   it is.
+- **What is not told: a change to the tests.** The files `umlv` keeps
+  track of are those with functions on the page. A test that is added,
+  weakened or removed changes what a mutation run would find, and no
+  file on the page: the second lamps stay as the last run left them, and
+  the time in the header is what says how old that is. The same holds for
+  the first lamp, and for a file whose own code is as it was while a
+  function it calls changed in another. Run `umlv --mutate` after
+  changing tests. (Later: [the tests as part of what a run saw](#later).)
 - **While it runs,** the tool writes in a folder of the run's own in
   `.umlv/running/`, as the tests do, and the report is moved into place
   when the run ends. A run that is stopped leaves the report before it. A
   tool that ends badly having written its report, as gremlins does when
   the repo's own settings set a threshold the run is under, has the
-  report read all the same.
+  report read all the same. A tool that runs to its end and writes none,
+  as gremlins does when the repo's tests fail before any mutant is tried,
+  leaves none, as tests do: the report before it is removed, and the
+  terminal says so. The tool has just found the repo in a state it cannot
+  measure, and the report before it is of another.
+  (A tool that could not be started at all, such as one that is not
+  installed, leaves the report before it: nothing was found out.)
 - **It takes long.** A mutation tool runs tests once for every mutant, so
   minutes for a small repo and far longer for a big one. That is why it
   has a flag of its own, and why a served page runs it on the first scan
@@ -904,8 +932,10 @@ Some limits remain:
 
 Every mutation tool writes its own report. Each language's reader turns its
 tool's into the same list: for each mutant the tool judged, its file, its
-line and how it ended (killed, survived, or not run by any test), and a
-count of the mutants it tried and could not judge. Files are told from the
+line and how it ended (killed, survived, or not run by any test), a
+count of the mutants it tried and could not judge, and one of those it
+left untried. A reader refuses a report of a run that was kept to a part
+of the mutants, when the report can tell it. Files are told from the
 source's folder, as coverage units are, and placed in the repo with them.
 The second lamps are worked out from that list and the scan's function
 positions only, so they never need to know which tool ran.
@@ -1054,9 +1084,12 @@ each mutant's file, line and status:
 | `LIVED` | survived |
 | `NOT COVERED` | not run by any test |
 | `TIMED OUT`, `RUN TIMED OUT`, `ERRORED`, `FLAKY`, or a status `umlv` does not know | not judged: neither way |
-| `NOT VIABLE`, `SKIPPED` | no mutant |
+| `SKIPPED` | left untried: neither way |
+| `NOT VIABLE` | no mutant |
 
-A report of a dry run (`RUNNABLE`) judges nothing and is not read. A file
+A report of a dry run (`RUNNABLE`) judges nothing and is not read. Nor is
+one of a run its `diff` or `mutant` setting kept to a part of the mutants
+(`unleash.diff`, `unleash.mutant` under the report's `config`). A file
 is told as the report's `file_name` has it, from the folder gremlins ran
 in; a mutant's `id` tells it from the module's folder instead, which is
 another where a source sits below its `go.mod`.
@@ -1194,10 +1227,11 @@ would only be incomplete.
 | A source file cannot be read as code: it has a mistake in it, cannot be opened, or nests deeper than its parser goes | Warn, naming up to three such files with the line and what the scanner said, and counting the rest; leave their functions off the page, and what holds one of them ungraded |
 | What the files held when the tests ran cannot be kept | Warn; this run still leaves out what changed during it, and later runs take the report as it is |
 | The coverage tool is not installed | Warn; name the package; continue unlit |
-| `--mutate`: the mutation tool is not installed | Warn; say how to install it; the page has no second lamps for that source, an older report included |
-| `--mutate`: the mutation tool ends badly | Warn; use whatever report it wrote. With none, as when the tests fail before any mutant is tried, say that there is no report and what the tool needs |
-| `--mutate`: the report cannot be read, is of a dry run, or is of a version `umlv` does not read | Warn; say which; no second lamps for that source |
-| `--mutate`: the tool tried mutants it could not judge | Say how many; they count neither way |
+| `--mutate`: the mutation tool is not installed | Warn; say how to install it; the page has no second lamps for that source in this run. The older report is kept, and read by the runs after |
+| `--mutate`: the mutation tool ends badly | Warn; use whatever report it wrote |
+| `--mutate`: the mutation tool runs to its end and writes no report, as when the tests fail before any mutant is tried | Remove the report before it, and say so; say that there is no report and what the tool needs; no second lamps for that source until it runs again |
+| `--mutate`: the report cannot be read, is of a dry run, is of a run kept to a part of the mutants, or is of a version `umlv` does not read | Warn; say which; no second lamps for that source |
+| `--mutate`: the tool tried mutants it could not judge, or left some untried | Say how many of each; they count neither way |
 | `--mutate`: a source's language has no mutation tool yet | Say so; its second lamps stay unlit, or the page has none when no source has a report |
 | A source file has changed since the mutation tool ran | Warn, naming up to three such files and counting the rest; leave the mutants of their functions out, and what has one of those functions without a second lamp |
 | `umlv` is stopped while the mutation tool runs | As for the tests: the tool is left ten seconds to end, and its report from before stays as it was |
@@ -1242,3 +1276,4 @@ repo, once in colour and once in greyscale.
 | Mutation testing for TypeScript, Python and Rust | Stryker, mutmut and cargo-mutants; each a report reader in its language's package, lighting the second lamp as gremlins does for Go |
 | Surviving mutants on the card | Which mutants survived in a function and what each changed, where today the card only counts them |
 | Mutating only what changed | A mutation run over the files changed since the last one, for big repos where a whole run takes too long |
+| The tests as part of what a run saw | Keep what the test files held as well as the code's, for both lamps, and leave unlit what a changed test could have measured otherwise; and have the page say when a report came from elsewhere and nothing can be told (`staleKnown` is in `data.json` only) |

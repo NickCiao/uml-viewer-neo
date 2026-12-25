@@ -119,6 +119,72 @@ func TestUmlvIsStoppedByACtrlCAndByAKillAndKnowsWhichItIsToPassOn(t *testing.T) 
 	}
 }
 
+func TestAMutationToolStoppedHalfWayLeavesTheReportBeforeItAsItWas(t *testing.T) {
+	// A mutation tool runs for far longer than tests do, so a stop is the likelier for it.
+	unstopped(t)
+	patiently(t)
+	for _, c := range []struct {
+		how string
+		by  syscall.Signal
+	}{
+		{"the signal of a Ctrl-C", syscall.SIGINT},
+		{"a kill", syscall.SIGTERM},
+	} {
+		at(t, false) // umlv alone is told, and passes it on
+		dir := copyShop(t)
+		gremlins(t, writes(t))
+		scan(t, dir, "--mutate")
+		kept := func() (texts [2]string) {
+			for i, name := range []string{".umlv/raw/go.mutants.json", ".umlv/raw/go.mutated.json"} {
+				text, err := os.ReadFile(filepath.Join(dir, name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				texts[i] = string(text)
+			}
+			return texts
+		}
+		was := kept()
+		// a tool that has written the start of its report when it is told to end
+		notes := t.TempDir()
+		gremlins(t, fmt.Sprintf(`cd %q; trap 'echo told >> told; kill $worker; exit 3' INT TERM; sleep 5 & worker=$!; echo half > "$3"; wait`, notes))
+		type said struct {
+			code        int
+			out, errOut string
+		}
+		ended := make(chan said, 1)
+		go func() {
+			code, out, errOut, _ := umlv(t, "--mutate", "--no-open", dir)
+			ended <- said{code, out, errOut}
+		}()
+		eventually(t, "the mutation tool writes the start of its report", func() bool {
+			half, _ := filepath.Glob(filepath.Join(dir, ".umlv/running/run-*/go.mutants.json"))
+			return len(half) == 1
+		})
+		if err := syscall.Kill(os.Getpid(), c.by); err != nil {
+			t.Fatal(err)
+		}
+		run := <-ended
+		// umlv ends as a program does that was stopped, having said no more than that it ran the tool
+		if run.code != 130 || run.out != "" || run.errOut != runsGremlins {
+			t.Errorf("stopped by %s: exit %d, said %q and %q", c.how, run.code, run.out, run.errOut)
+		}
+		if told, _ := os.ReadFile(filepath.Join(notes, "told")); string(told) != "told\n" {
+			t.Errorf("stopped by %s: the mutation tool was told %q", c.how, told)
+		}
+		// nothing is left of the run, and nothing is lost of the one before
+		if !cleared(dir) {
+			t.Errorf("stopped by %s: the folder the mutation tool wrote in is still there", c.how)
+		}
+		if got := kept(); got != was {
+			t.Errorf("stopped by %s: the report and what is kept of its run have changed: %q, was %q", c.how, got, was)
+		}
+		if out, errOut, p := scan(t, dir); !strings.Contains(out, "mutants: 1 red, 0 amber, 1 green, 0 unlit") || errOut != "" || !p.Mutation.StaleKnown || p.Mutation.Stale != nil {
+			t.Errorf("the run after: summary %q, stderr %q, mutation %+v", out, errOut, p.Mutation)
+		}
+	}
+}
+
 // at says whether umlv runs at the front of a terminal, for the length of a
 // test: the tests themselves may run at one or at none.
 func at(t *testing.T, terminal bool) {

@@ -604,24 +604,57 @@ func mutate(ctx context.Context, o options, p part, stderr io.Writer) (mutation,
 	report, wrote, err := readMutants(dir, l, c, p.scan)
 	if err != nil {
 		if o.mutates() {
-			fmt.Fprintf(stderr, "umlv: %v. %s\n", err, l.MutateHint)
+			tell(stderr, withHint(err, l.MutateHint))
 		}
 		return mutation{}, false
 	}
-	if o.mutates() && report.Unjudged > 0 {
-		fmt.Fprintln(stderr, "umlv:", unjudged(report.Unjudged, p.src))
+	if o.mutates() {
+		tell(stderr, unjudged(report.Unjudged, p.src))
+		tell(stderr, skipped(report.Skipped, p.src))
 	}
 	return mutation{p.src.PlacedMutants(report), wrote.at, mutating.ran(o.root, p.src, wrote.sum, p.ranBefore(o.mutates()))}, true
 }
 
-// unjudged says that the mutation tool gave no verdict on n of a source's
-// mutants, and that they are in neither count.
-func unjudged(n int, src lang.Source) string {
-	their, they := "their", "they are"
-	if n == 1 {
-		their, they = "its", "it is"
+// withHint says why a source has no mutation report to go by, and for one
+// that was never written, what its tool needs to write one. A report that
+// is there and is refused has said what is the matter with it.
+func withHint(err error, hint string) string {
+	if errors.Is(err, errNoReport) {
+		return err.Error() + ". " + hint
 	}
-	return fmt.Sprintf("the mutation tool could not judge %d of the %s mutants, as when %s tests time out; %s counted neither way", n, src.Label(), their, they)
+	return err.Error()
+}
+
+// tell says a thing on the terminal, when there is one to say.
+func tell(stderr io.Writer, said string) {
+	if said != "" {
+		fmt.Fprintln(stderr, "umlv:", said)
+	}
+}
+
+// unjudged says that the mutation tool gave no verdict on n of a source's
+// mutants, and that they are in neither count; with none, nothing.
+func unjudged(n int, src lang.Source) string {
+	switch n {
+	case 0:
+		return ""
+	case 1:
+		return fmt.Sprintf("the mutation tool could not judge 1 of the %s mutants, as when its tests time out; it is counted neither way", src.Label())
+	}
+	return fmt.Sprintf("the mutation tool could not judge %d of the %s mutants, as when their tests time out; they are counted neither way", n, src.Label())
+}
+
+// skipped says that the mutation tool made n of a source's mutants and
+// did not try them, and that they are in neither count; with none,
+// nothing.
+func skipped(n int, src lang.Source) string {
+	switch n {
+	case 0:
+		return ""
+	case 1:
+		return fmt.Sprintf("the mutation tool left 1 of the %s mutants untried, as its settings or a stop told it to; it is counted neither way", src.Label())
+	}
+	return fmt.Sprintf("the mutation tool left %d of the %s mutants untried, as its settings or a stop told it to; they are counted neither way", n, src.Label())
 }
 
 // ranBefore is what the part's files held before a run this scan made, or
@@ -686,7 +719,7 @@ func (k job) reported(ctx context.Context, root, dir string, p part, first bool,
 	// They could not run, or were stopped: and however they took the stop,
 	// what they wrote is half a report at best. (The hint is for the first;
 	// a umlv that was stopped says no more.)
-	fmt.Fprintln(stderr, "umlv:", k.hint(p.src.Lang))
+	tell(stderr, k.unrun(p.src.Lang))
 	run.Drop()
 	return false
 }
@@ -844,11 +877,11 @@ func readMutants(root string, l lang.Language, c metrics.Command, scan facts.Sca
 func (k job) read(root string, c metrics.Command) ([]byte, written, error) {
 	path := c.ReportIn(root)
 	if c.Report == "" {
-		return nil, written{}, fmt.Errorf("no %s at %s", k.report, path)
+		return nil, written{}, fmt.Errorf("%w %s at %s", errNoReport, k.report, path)
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, written{}, fmt.Errorf("no %s at %s", k.report, path)
+		return nil, written{}, fmt.Errorf("%w %s at %s", errNoReport, k.report, path)
 	}
 	defer f.Close()
 	// the time and the bytes of the one file: a run may put another in its place between the two
@@ -862,6 +895,9 @@ func (k job) read(root string, c metrics.Command) ([]byte, written, error) {
 	}
 	return data, written{st.ModTime(), sum(data)}, nil
 }
+
+// errNoReport starts what is said of a report that is not there.
+var errNoReport = errors.New("no")
 
 var installHints = map[string]string{
 	"go":       "install Go from https://go.dev/dl",

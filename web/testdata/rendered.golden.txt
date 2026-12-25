@@ -2613,7 +2613,7 @@ checkout → cart/basket</title>
 <p>Mutants: amber (7 of 9 mutants killed, 77%, over all the functions inside; amber is 60% or more, under 80%)</p>
 <p class="stats">1 survived · 1 not run by any test</p>
 <p>Worst module: basket, amber (μ + σ = 9.0)</p>
-<p>1 of 2 modules measured; the grade covers only those</p>
+<p>1 of 2 modules have a grade; the grade covers only those</p>
 <button data-open="cart">Open</button>
 <h3>Contents</h3>
 <ul>
@@ -3532,7 +3532,7 @@ checkout → sales/cart/basket</title>
 <p>Mutants: green (11 of 13 mutants killed, 84%, over all the functions inside; green is 80% or more)</p>
 <p class="stats">1 survived · 1 not run by any test</p>
 <p>Worst module: cart/basket, amber (μ + σ = 9.0)</p>
-<p>2 of 3 modules measured; the grade covers only those</p>
+<p>2 of 3 modules have a grade; the grade covers only those</p>
 <button data-open="sales">Open</button>
 <h3>Contents</h3>
 <ul>
@@ -3902,7 +3902,7 @@ checkout → cart/basket</title>
 <p>Grade: not measured</p>
 <p>Mutants: amber (7 of 9 mutants killed, 77%, over all the functions inside; amber is 60% or more, under 80%)</p>
 <p class="stats">1 survived · 1 not run by any test</p>
-<p>0 of 2 modules measured</p>
+<p>0 of 2 modules have a grade</p>
 <button data-open="cart">Open</button>
 <h3>Contents</h3>
 <ul>

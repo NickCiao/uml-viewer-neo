@@ -230,12 +230,18 @@ func TestPlacedSaysWhatCouldNotBePutInPlaceAndKeepsWhatIsKnownOfTheReportThere(t
 	if got := covering.ran(dir, src, sumOf(place), nil); !reflect.DeepEqual(got, now) {
 		t.Fatalf("the report in place: %v, want %v", got, now)
 	}
-	// a run that wrote no report has nothing to keep, and what is kept stays as it was
+	// a run that wrote no report has nothing to keep, and what is kept stays as it was; the report
+	// before it goes, which umlv says, for it is the person's last measurement that is gone
 	said.Reset()
 	keptBefore, _ := os.ReadFile(covering.memoryFile(dir, src))
 	none := wrote{"", func() (error, error) { return nil, os.Remove(place) }}
-	if !covering.placed(dir, place, part{src: src, before: held{"a.go": "3"}}, none, &said) || said.Len() != 0 {
+	if !covering.placed(dir, place, part{src: src, before: held{"a.go": "3"}}, none, &said) || said.String() != "umlv: the tests wrote no coverage report, so the one before it is removed\n" {
 		t.Fatalf("with no report: said %q", said.String())
+	}
+	// and with none before it there is nothing to say
+	said.Reset()
+	if !covering.placed(dir, place, part{src: src, before: held{"a.go": "3"}}, wrote{"", func() (error, error) { return nil, nil }}, &said) || said.Len() != 0 {
+		t.Fatalf("with no report, and none before: said %q", said.String())
 	}
 	if keptAfter, _ := os.ReadFile(covering.memoryFile(dir, src)); string(keptAfter) != string(keptBefore) || len(keptAfter) == 0 {
 		t.Fatalf("kept after a run with no report: %s, was %s", keptAfter, keptBefore)

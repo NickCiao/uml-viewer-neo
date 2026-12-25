@@ -38,18 +38,25 @@ type job struct {
 	// lost is what a file that has changed since is without, said of "its"
 	// or "their" functions.
 	lost string
-	// hint says what the language's tool needs, when no report appears.
-	hint func(l lang.Language) string
+	// hint says what the language's tool needs, when no report appears,
+	// and unrun the same when the tool could not be run at all, if there
+	// is more to say then than why it could not.
+	hint, unrun func(l lang.Language) string
 }
+
+// coverageHint is what a language's tests need to write their report.
+func coverageHint(l lang.Language) string { return l.CoverageHint }
 
 var (
 	covering = job{
 		kept: "tested", report: "coverage report", flag: "--metrics", who: "tests", the: "the tests", they: "they",
-		lost: "%s functions are not measured", hint: func(l lang.Language) string { return l.CoverageHint },
+		lost: "%s functions are not measured", hint: coverageHint, unrun: coverageHint,
 	}
 	mutating = job{
 		kept: "mutated", report: "mutation report", flag: "--mutate", who: "the mutation tool", the: "the mutation tool", they: "it",
 		lost: "the mutants of %s functions are not counted", hint: func(l lang.Language) string { return l.MutateHint },
+		// a mutation tool that is not installed has said how to install it
+		unrun: func(lang.Language) string { return "" },
 	}
 )
 
@@ -166,8 +173,9 @@ func sumOf(file string) string {
 // report before it, which is kept as well. It reports whether the report
 // is where it is read.
 func (k job) placed(root, place string, p part, run attempt, stderr io.Writer) bool {
+	was := sumOf(place)
 	if fresh := sumOf(run.Fresh()); fresh != "" {
-		k.remember(root, p.src, fresh, p.before, sumOf(place), stderr)
+		k.remember(root, p.src, fresh, p.before, was, stderr)
 	}
 	left, err := run.Place()
 	if err != nil {
@@ -176,6 +184,9 @@ func (k job) placed(root, place string, p part, run attempt, stderr io.Writer) b
 	}
 	if left != nil {
 		fmt.Fprintf(stderr, "umlv: the %s is in its place, but not all that %s wrote beside it: %v\n", k.report, k.the, left)
+	}
+	if was != "" && sumOf(place) == "" {
+		fmt.Fprintf(stderr, "umlv: %s wrote no %s, so the one before it is removed\n", k.the, k.report)
 	}
 	return true
 }
