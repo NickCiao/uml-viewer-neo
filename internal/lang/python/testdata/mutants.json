@@ -1,0 +1,61 @@
+{
+ "schema_version": 1,
+ "tool": "mutmut",
+ "files": [
+  {
+   "file_name": "src/shop/cart/basket.py",
+   "mutants": [
+    {
+     "name": "shop.cart.basket.xǁBasketǁ__init____mutmut_1",
+     "exit_code": 1,
+     "line": 3
+    },
+    {
+     "name": "shop.cart.basket.xǁBasketǁadd__mutmut_1",
+     "exit_code": 0,
+     "line": 6
+    },
+    {
+     "name": "shop.cart.basket.xǁBasketǁfull__mutmut_1",
+     "exit_code": 1,
+     "line": 9
+    },
+    {
+     "name": "shop.cart.basket.xǁBasketǁfull__mutmut_2",
+     "exit_code": 1,
+     "line": 9
+    }
+   ]
+  },
+  {
+   "file_name": "src/shop/checkout.py",
+   "mutants": [
+    {
+     "name": "shop.checkout.x_never_called__mutmut_1",
+     "exit_code": 33,
+     "line": 24
+    },
+    {
+     "name": "shop.checkout.x_never_called__mutmut_2",
+     "exit_code": 33,
+     "line": 24
+    },
+    {
+     "name": "shop.checkout.x_run__mutmut_1",
+     "exit_code": 1,
+     "line": 16
+    },
+    {
+     "name": "shop.checkout.x_run__mutmut_2",
+     "exit_code": 1,
+     "line": 19
+    },
+    {
+     "name": "shop.checkout.x_run__mutmut_3",
+     "exit_code": 1,
+     "line": 20
+    }
+   ]
+  }
+ ]
+}

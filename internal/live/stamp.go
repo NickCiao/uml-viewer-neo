@@ -77,13 +77,23 @@ func walk(dir string, read func(name string) bool, top bool, lines *[]string) {
 		path := filepath.Join(dir, e.Name())
 		switch {
 		case e.IsDir():
-			if watched(e.Name(), names) {
+			if watched(e.Name(), names) && !mutmutWork(path) {
 				walk(path, read, false, lines)
 			}
 		case read(e.Name()):
 			*lines = append(*lines, line(path))
 		}
 	}
+}
+
+// mutmutWork is whether a folder is the one mutmut keeps its mutated copies
+// of a Python repo's code in, which it rewrites as it runs.
+func mutmutWork(dir string) bool {
+	if filepath.Base(dir) != "mutants" {
+		return false
+	}
+	_, err := os.Stat(filepath.Join(dir, "mutmut-stats.json"))
+	return err == nil
 }
 
 // watched is whether a folder is one to look in, given the names beside it.

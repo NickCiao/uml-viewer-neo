@@ -1,0 +1,72 @@
+{
+    "exit_code_by_key": {
+        "shop.checkout.x_run__mutmut_1": 1,
+        "shop.checkout.x_run__mutmut_2": 1,
+        "shop.checkout.x_run__mutmut_3": 1,
+        "shop.checkout.x_never_called__mutmut_1": 33,
+        "shop.checkout.x_never_called__mutmut_2": 33
+    },
+    "hash_by_function_name": {
+        "x_run": "1eec5aa959f3",
+        "x_never_called": "3b7ae3afb678"
+    },
+    "type_check_error_by_key": {},
+    "durations_by_key": {
+        "shop.checkout.x_run__mutmut_2": 0.053111,
+        "shop.checkout.x_run__mutmut_1": 0.06402,
+        "shop.checkout.x_run__mutmut_3": 0.052128
+    },
+    "estimated_durations_by_key": {
+        "shop.checkout.x_never_called__mutmut_1": 0,
+        "shop.checkout.x_never_called__mutmut_2": 0,
+        "shop.checkout.x_run__mutmut_1": 0.0001391040004818933,
+        "shop.checkout.x_run__mutmut_2": 0.0001391040004818933,
+        "shop.checkout.x_run__mutmut_3": 0.0001391040004818933
+    },
+    "source_span_by_key": {
+        "shop.checkout.x_run__mutmut_1": [
+            16,
+            4,
+            16,
+            21
+        ],
+        "shop.checkout.x_run__mutmut_2": [
+            19,
+            12,
+            19,
+            28
+        ],
+        "shop.checkout.x_run__mutmut_3": [
+            20,
+            11,
+            20,
+            24
+        ],
+        "shop.checkout.x_never_called__mutmut_1": [
+            24,
+            11,
+            24,
+            36
+        ],
+        "shop.checkout.x_never_called__mutmut_2": [
+            24,
+            22,
+            24,
+            35
+        ]
+    },
+    "removed_span_by_key": {
+        "shop.checkout.x_run__mutmut_1": [
+            16,
+            13,
+            16,
+            21
+        ],
+        "shop.checkout.x_never_called__mutmut_1": [
+            24,
+            22,
+            24,
+            35
+        ]
+    }
+}

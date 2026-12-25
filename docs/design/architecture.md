@@ -508,7 +508,8 @@ that were killed:
   same way twice. Nor does one the tool made and left untried, in a file
   its own settings leave out, or because it was stopped. After a run with
   `--mutate` the terminal says how many there were of each. A mutant that
-  does not compile is no mutant at all. Nor is one outside every function,
+  does not compile is no mutant at all, nor is one a type checker turns
+  down before any test runs. Nor is one outside every function,
   such as a changed constant: it belongs to no function's row, as code
   outside a function is in no CRAP score.
 - **A run of only some of the mutants is refused.** A tool can be told to
@@ -573,13 +574,21 @@ that were killed:
   measure, and the report before it is of another.
   (A tool that could not be started at all, such as one that is not
   installed, leaves the report before it: nothing was found out.)
+- **A tool that writes no one report** has it gathered. mutmut keeps what
+  it found in files of its own, one for each code file. When it has ended
+  well, `umlv` makes the report of those, in the run's own folder, and
+  places it as any other. When it ended badly or was stopped, `umlv`
+  gathers nothing: what such a tool keeps is then of an earlier run, or
+  of half of this one, and a report of it would pass for one of this run.
+  What cannot be gathered is said, and the run then counts as one that
+  wrote no report.
 - **It takes long.** A mutation tool runs tests once for every mutant, so
   minutes for a small repo and far longer for a big one. That is why it
   has a flag of its own, and why a served page runs it on the first scan
   only (see [Live](#live)). What to mutate, how long to wait for a test
   and how many to run at once are the tool's settings, which it reads
   from the repo's own file for them (`.gremlins.yaml`); the policy has no
-  keys for mutation.
+  keys for mutation. (mutmut's are in `pyproject.toml` or `setup.cfg`.)
 - **What it does not do yet.** The card counts a function's surviving
   mutants and does not list them: the tool's own report does, in
   `.umlv/raw/`. Only Go has a mutation tool so far; with `--mutate`,
@@ -1065,7 +1074,7 @@ report under the repo's own `.umlv/raw/`, in a folder named after it, so
 |---|---|---|---|---|---|
 | Go | `go.mod` | a package | `go list` and `go/parser`, inside the binary | `go test -coverprofile` | `gremlins unleash` |
 | TypeScript, JavaScript | `tsconfig.json`, `package.json` | a file | TypeScript's own parser, through `node` | vitest or jest, istanbul JSON; or Node's own `node --test`, lcov | not yet |
-| Python | `pyproject.toml`, `setup.py` | a file | Python's `ast`, through `python3` | `python3 -m pytest --cov`, coverage.py JSON | not yet |
+| Python | `pyproject.toml`, `setup.py` | a file | Python's `ast`, through `python3` | `python3 -m pytest --cov`, coverage.py JSON | `mutmut run` |
 | Rust | `Cargo.toml` | a file | `cargo metadata` and a lexer of its own, inside the binary | `cargo llvm-cov --lcov` | not yet |
 
 Go's mutants are made by [gremlins](https://github.com/go-gremlins/gremlins),
@@ -1093,6 +1102,45 @@ one of a run its `diff` or `mutant` setting kept to a part of the mutants
 is told as the report's `file_name` has it, from the folder gremlins ran
 in; a mutant's `id` tells it from the module's folder instead, which is
 another where a source sits below its `go.mod`.
+
+Python's mutants are made by [mutmut](https://github.com/boxed/mutmut),
+which is not part of Python: install it in the repo's Python environment
+with `pip install mutmut` (3.9 or later, which is the first to say which
+line each mutant is on). `umlv --mutate` runs `mutmut run` in the source's
+folder and adds nothing, so the run is the one `mutmut run` gives by hand
+there, settings from `pyproject.toml` or `setup.cfg` included. mutmut needs
+the tests to pass under pytest before it starts.
+
+mutmut writes no one report. It keeps mutated copies of the code in
+`mutants/`, in the folder it runs in, and beside each copy a `.meta` file
+that says how each mutant of that file ended and where it is. When mutmut
+has ended well, `umlv` gathers those into `.umlv/raw/python.mutants.json`:
+each mutant of each code file that is still there, with the name mutmut
+gave it, the exit code of the tests that ran on it, and its line. A mutmut
+that ends badly has nothing gathered, because it keeps its results from
+one run to the next and those in its folder are then of an earlier run.
+`umlv` reads an exit code as mutmut itself does:
+
+| The tests' exit code, as mutmut names it | `umlv` counts it as |
+|---|---|
+| 1, 3: killed | killed |
+| 0: survived | survived |
+| 5, 33: no tests | not run by any test |
+| 36, 24, -24, 152, 255: timeout; 35: suspicious; -11, -9: segfault; any other code | not judged: neither way |
+| none: not checked; 2: interrupted; 34: skipped | left untried: neither way |
+| 37: caught by type check | no mutant |
+
+`mutants/` is mutmut's own and none of the repo's code. The scan leaves it
+out; `umlv`'s pytest run passes it by with `--ignore=mutants`, since
+pytest would take the copies of the tests in it for more tests and stop at
+two files of one name; and a served page does not watch it. `umlv` knows
+the folder by what mutmut writes in it (a `.meta` file beside a copy, or
+`mutmut-stats.json`), so a package of the repo's own that is only called
+`mutants` is read as code. The folder is best left out of version control,
+which `umlv` says the first time mutmut makes it. `umlv` looks for it only
+under that name: where mutmut's `mutants_dir` setting moves it, `umlv`
+says so and there is no report. A policy that sets its own test command
+has to pass the folder by itself.
 
 The TypeScript and Python scanners are scripts carried inside the binary and
 piped into `node -` or `python3 -` on standard input, so nothing is written
@@ -1176,9 +1224,9 @@ arrow is 1.5px, the selection border 2px, and a lamp 10px across.
 | `internal/lang` | What every language provides (recognise, scan, coverage command, report reader and, where it has one, its mutation tool's command and report reader); finding a repo's sources, placing each one's scan, coverage and mutants in the repo, and merging the scans; and the code that runs a scanner script | `facts`, `metrics` |
 | `internal/lang/golang` | The Go scanner, inside the binary; the cover-profile reader; the gremlins report reader | `lang`, `facts`, `metrics` |
 | `internal/lang/typescript` | `tsscan.js` and a pinned TypeScript compiler, embedded; the istanbul reader; which test runner a project uses | `lang`, `facts`, `metrics` |
-| `internal/lang/python` | `pyscan.py`, embedded; the coverage.py reader | `lang`, `facts`, `metrics` |
+| `internal/lang/python` | `pyscan.py`, embedded; the coverage.py reader; what gathers mutmut's results into one report, and its reader | `lang`, `facts`, `metrics` |
 | `internal/lang/rust` | The Rust scanner, inside the binary: `cargo metadata` for the packages, and a lexer and reader of its own for their files | `lang`, `facts`, `metrics` |
-| `internal/metrics` | Coverage units, the lcov reader, running a command, CRAP, module and folder stats and grades; mutants, whose function each belongs to, and the second lamp's grade | `facts` |
+| `internal/metrics` | Coverage units, the lcov reader, running a command and gathering its report where it writes none, CRAP, module and folder stats and grades; mutants, whose function each belongs to, and the second lamp's grade | `facts` |
 | `internal/policy` | Read, default, write and apply the policy | `facts` |
 | `internal/page` | Build the page data, bundle the page code, write `index.html` | `facts`, `metrics`, `web` |
 | `internal/live` | For `--serve`: the stamp of a repo's files and the loop that watches it; the server that hands out the page and tells open copies of each scan | nothing |
@@ -1230,6 +1278,7 @@ would only be incomplete.
 | `--mutate`: the mutation tool is not installed | Warn; say how to install it; the page has no second lamps for that source in this run. The older report is kept, and read by the runs after |
 | `--mutate`: the mutation tool ends badly | Warn; use whatever report it wrote |
 | `--mutate`: the mutation tool runs to its end and writes no report, as when the tests fail before any mutant is tried | Remove the report before it, and say so; say that there is no report and what the tool needs; no second lamps for that source until it runs again |
+| `--mutate`: what a tool left cannot be gathered into a report, as with a mutmut before 3.9 or one whose `mutants_dir` setting moves its folder | Say why; then as for a tool that wrote no report |
 | `--mutate`: the report cannot be read, is of a dry run, is of a run kept to a part of the mutants, or is of a version `umlv` does not read | Warn; say which; no second lamps for that source |
 | `--mutate`: the tool tried mutants it could not judge, or left some untried | Say how many of each; they count neither way |
 | `--mutate`: a source's language has no mutation tool yet | Say so; its second lamps stay unlit, or the page has none when no source has a report |
@@ -1244,7 +1293,7 @@ format: a real Go profile from the sample repo, the lcov report Node's
 runner wrote for a sample project (a test runs Node again and checks that
 the fresh report covers the same functions), and coverage.py and istanbul files written
 by hand until real ones are captured. The Go package also has the reports gremlins
-wrote of its sample repo, from the module's folder and from a folder below it. All live in the package's own `testdata/`.
+wrote of its sample repo, from the module's folder and from a folder below it, and the Python package the `.meta` files mutmut wrote of its own and the report `umlv` gathered of them. All live in the package's own `testdata/`.
 CRAP, stats and grading are table-driven, including the coverage edge
 cases. The page's `model.js` and `render.js` run under
 `node --test web/*.test.js` against the page data a Go test writes; the
@@ -1256,9 +1305,10 @@ the page draws shows up as a diff;
 `UPDATE_GOLDEN=1 node --test web/golden.test.js` writes the file again.
 Those tests are what `umlv --metrics` runs to grade the page's code in the
 self-check.
-`--mutate` is tested end to end with a stand-in for gremlins put first on
-`PATH`, which writes the captured report, so the tests need no mutation
-tool installed; the real one was run by hand against the sample repos.
+`--mutate` is tested end to end with a stand-in for gremlins, or for
+mutmut, put first on `PATH`, which writes what the real tool was captured
+writing, so the tests need no mutation tool installed; the real ones were
+run by hand against the sample repos.
 `--serve` is tested whole: a test starts it on a free port against a copy
 of a sample repo, reads the event stream as a page would, changes files and
 waits for the scans, and stops it in the middle of one; the page's side runs
@@ -1273,7 +1323,7 @@ repo, once in colour and once in greyscale.
 
 | Feature | Notes |
 |---|---|
-| Mutation testing for TypeScript, Python and Rust | Stryker, mutmut and cargo-mutants; each a report reader in its language's package, lighting the second lamp as gremlins does for Go |
+| Mutation testing for TypeScript and Rust | Stryker and cargo-mutants; each a report reader in its language's package, lighting the second lamp as gremlins does for Go and mutmut for Python |
 | Surviving mutants on the card | Which mutants survived in a function and what each changed, where today the card only counts them |
 | Mutating only what changed | A mutation run over the files changed since the last one, for big repos where a whole run takes too long |
 | The tests as part of what a run saw | Keep what the test files held as well as the code's, for both lamps, and leave unlit what a changed test could have measured otherwise; and have the page say when a report came from elsewhere and nothing can be told (`staleKnown` is in `data.json` only) |

@@ -387,9 +387,9 @@ func TestAFileThatHasFunctionsOnlySinceTheMutationToolRanIsToldAsChanged(t *test
 }
 
 func TestMutateSaysWhichLanguageHasNoMutationToolYet(t *testing.T) {
-	dir := copySample(t, "python")
+	dir := copySample(t, "rust")
 	out, errOut, p := scan(t, dir, "--mutate")
-	if !strings.Contains(errOut, "umlv: no mutation tool is known for python yet, so it has no second lamps\n") || strings.Contains(out, "mutants") || p.Mutation != nil {
+	if !strings.Contains(errOut, "umlv: no mutation tool is known for rust yet, so it has no second lamps\n") || strings.Contains(out, "mutants") || p.Mutation != nil {
 		t.Fatalf("summary %q, stderr %q, mutation %+v", out, errOut, p.Mutation)
 	}
 	// and without --mutate nothing is said of it
@@ -402,16 +402,17 @@ func TestASourceInASubFolderIsMutatedThereAndItsReportKeptInTheRepos(t *testing.
 	shop := copyTree(t, "../../internal/lang/golang/testdata/shop", "my repo/services/shop")
 	dir := filepath.Dir(filepath.Dir(shop))
 	files(t, dir, map[string]string{
-		".umlv/policy.toml": "[[sources]]\nlang = \"python\"\n\n[[sources]]\nlang = \"go\"\nroot = \"services/shop\"\n",
-		"tool.py":           "def run():\n    return 1\n",
+		".umlv/policy.toml": "[[sources]]\nlang = \"rust\"\n\n[[sources]]\nlang = \"go\"\nroot = \"services/shop\"\n",
+		"Cargo.toml":        "[package]\nname = \"tool\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+		"src/lib.rs":        "pub fn run() -> i32 {\n    1\n}\n",
 	})
 	gremlins(t, "[ -f go.mod ] || { echo 'not run in the source' >&2; exit 3; }\n"+writes(t))
 	out, errOut, p := scan(t, dir, "--mutate")
 	if !strings.Contains(errOut, "umlv: running gremlins unleash --output {report} in services/shop\n") ||
-		!strings.Contains(errOut, "umlv: no mutation tool is known for python yet, so it has no second lamps\n") {
+		!strings.Contains(errOut, "umlv: no mutation tool is known for rust yet, so it has no second lamps\n") {
 		t.Fatalf("stderr %q", errOut)
 	}
-	// the Python module's second lamp is unlit: its source has no report
+	// the Rust module's second lamp is unlit: its source has no report
 	if !strings.Contains(out, "mutants: 1 red, 0 amber, 1 green, 1 unlit") {
 		t.Fatalf("summary %q", out)
 	}

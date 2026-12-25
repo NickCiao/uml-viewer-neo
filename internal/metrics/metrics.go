@@ -40,10 +40,15 @@ type Coverage struct {
 // {reportdir} the folder that is in. Report is where the report is read,
 // relative to the folder the command runs in unless it is absolute. Note,
 // when set, is something the person should be told when the command runs.
+//
+// Gather is for a tool that writes no one file of what it found: when the
+// tool has ended well, it makes the report, at the path it is given, of
+// what the tool left in the folder it ran in.
 type Command struct {
 	Args, Env []string
 	Report    string
 	Note      string
+	Gather    func(dir, report string) error
 }
 
 // ReportIn is the report's place when the command runs in dir: where it is
@@ -55,9 +60,10 @@ func (c Command) ReportIn(dir string) string {
 	return filepath.Join(dir, c.Report)
 }
 
-// told is whether the command takes the path to write its report to.
+// told is whether the run is given the path to write its report to: the
+// command, or what gathers its report.
 func (c Command) told() bool {
-	return slices.ContainsFunc(c.Args, func(arg string) bool {
+	return c.Gather != nil || slices.ContainsFunc(c.Args, func(arg string) bool {
 		return strings.Contains(arg, "{report}") || strings.Contains(arg, "{reportdir}")
 	})
 }

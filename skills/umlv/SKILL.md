@@ -20,11 +20,13 @@ umlv --mutate --no-open <repo>    # also runs the repo's mutation tool: can take
 - `--metrics` runs the repo's own test suite. Do it only when running tests is acceptable here.
   A plain run reuses the last coverage report, so grades survive between runs, except for files
   that have changed since those tests ran (`stale` below).
-- `--mutate` runs the repo's mutation tool (Go only so far: gremlins, which must be installed),
-  and gives each module a second grade: the share of its mutants the tests killed (`mutation`
+- `--mutate` runs the repo's mutation tool, which must be installed already (Go: gremlins;
+  Python: mutmut 3.9 or later; none yet for TypeScript or Rust), and gives each module a second
+  grade: the share of its mutants the tests killed (`mutation`
   below). It runs the tests once for every mutant, so ask before running it. A plain run reuses
   the last mutation report. `--metrics` and `--mutate` can be passed together or apart: each
-  refreshes only its own report.
+  refreshes only its own report. mutmut leaves a `mutants/` folder of mutated copies in the repo:
+  it is not source, `umlv` skips it, and it should not be committed.
 - Stdout is one summary line: how many modules, and how many of each grade. Once a mutation report
   exists it also counts the second grades, after `; mutants:`. When imports break the
   policy's dependency rule, a line on stderr says how many. So does one when files could not be
@@ -129,7 +131,9 @@ jq -r '.modules[] | .id as $from | (.breaks // [])[] | "\($from) -> \(.)"' "$D"
   changed since. Changed tests are not tracked, so after tests are added or removed the second
   grades are out of date until `--mutate` runs again, with nothing in `data.json` to say so. Which mutants survived, and what each changed, is in the tool's own report:
   `.umlv/raw/go.mutants.json` (gremlins' JSON; `files[].mutations[]` with `status`, `line`,
-  `original`, `mutated`).
+  `original`, `mutated`), or `.umlv/raw/python.mutants.json` (gathered by `umlv` from mutmut;
+  `files[].mutants[]` with `name`, `line` and `exit_code`, where 0 is survived and 33 is no test;
+  `mutmut show <name>` prints the change).
 - A file that does not parse has none of its functions in the scan. Its module names it under
   `unread`, and the module and the folders it is in are `unlit` until the file is mended: a line
   on stderr says which files, and `line` and `why` say where to look. JavaScript with Flow's type

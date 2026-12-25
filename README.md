@@ -14,8 +14,10 @@ language, say Go with a `web/` folder of TypeScript, shows them in one picture; 
 to one. `--metrics` runs the repo's
 own tests with coverage first, which lights the lamps; later runs reuse that report. `--mutate`
 runs the repo's mutation tool first and lights a second, square lamp on every box: of the small
-changes the tool made to the code, how many the tests caught. That is Go only so far, with
-[gremlins](https://github.com/go-gremlins/gremlins), and it can take a long while. The same data
+changes the tool made to the code, how many the tests caught. That works for Go, with
+[gremlins](https://github.com/go-gremlins/gremlins), and for Python, with
+[mutmut](https://github.com/boxed/mutmut); you install the tool yourself, and a run can take a
+long while. The same data
 is written to `.umlv/data.json` for scripts and agents. `.umlv/policy.toml` is written once and is
 yours to edit: which libraries show as ovals, which folders to leave out, the levels of the
 dependency rule, proposals (other ways to group the folders, each drawn as a diagram of its own),

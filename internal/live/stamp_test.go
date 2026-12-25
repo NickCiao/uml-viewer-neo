@@ -113,10 +113,24 @@ func TestTheTreesMarkLeavesOutTheFoldersNobodyEditsByHand(t *testing.T) {
 			t.Errorf("writing %s changed the mark", quiet)
 		}
 	}
-	// A folder called target is cargo's only beside a Cargo.toml.
+	// The copies of the code mutmut keeps, and rewrites as it runs, are told by the stats it writes beside them.
 	dir := t.TempDir()
-	write(t, dir, "internal/target/target.go", "package target")
+	write(t, dir, "mutants/mutmut-stats.json", "{}")
 	before := whole(dir)
+	write(t, dir, "mutants/src/shop/cart.py", "def x_mutated(): pass")
+	if whole(dir) != before {
+		t.Error("writing in mutmut's folder changed the mark")
+	}
+	write(t, dir, "game/mutants/ooze.py", "def ooze(): pass")
+	before = whole(dir)
+	write(t, dir, "game/mutants/slime.py", "def slime(): pass")
+	if whole(dir) == before {
+		t.Error("a file added to a Python package called mutants did not change the mark")
+	}
+	// A folder called target is cargo's only beside a Cargo.toml.
+	dir = t.TempDir()
+	write(t, dir, "internal/target/target.go", "package target")
+	before = whole(dir)
 	write(t, dir, "internal/target/aim.go", "package target")
 	if whole(dir) == before {
 		t.Error("a file added to a Go package called target did not change the mark")

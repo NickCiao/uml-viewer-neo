@@ -348,14 +348,16 @@ func TestTheWatchedReportsIncludeWhatIsKeptOfEachSourcesRuns(t *testing.T) {
 	parts := []part{
 		{src: lang.Source{Lang: languages[0]}},
 		{src: lang.Source{Lang: languages[0], Root: "tools"}, report: "out/cover.txt"},
-		{src: lang.Source{Lang: python.Lang, Root: "py"}}, // a language with no mutation tool has no mutation report
+		{src: lang.Source{Lang: python.Lang, Root: "py"}},
+		{src: lang.Source{Lang: lang.Language{Name: "cobol", Coverage: python.Lang.Coverage}, Root: "old"}}, // a language with no mutation tool has no mutation report
 	}
 	got := reports(root, parts)
 	raw := func(names ...string) string { return filepath.Join(append([]string{root, ".umlv/raw"}, names...)...) }
 	want := []string{
 		languages[0].Coverage(root).ReportIn(root), raw("go.tested.json"), raw("go.mutants.json"), raw("go.mutated.json"),
 		filepath.Join(root, "tools/out/cover.txt"), raw("tools", "go.tested.json"), raw("tools", "go.mutants.json"), raw("tools", "go.mutated.json"),
-		raw("py", "coverage.json"), raw("py", "python.tested.json"),
+		raw("py", "coverage.json"), raw("py", "python.tested.json"), raw("py", "python.mutants.json"), raw("py", "python.mutated.json"),
+		raw("old", "coverage.json"), raw("old", "cobol.tested.json"),
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("reports = %v, want %v", got, want)

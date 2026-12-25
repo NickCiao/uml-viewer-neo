@@ -103,6 +103,11 @@ func (a *Attempt) staged() string {
 // What a command started may live on when it has ended, with the
 // command's output still open. That is waited for no longer than Teardown
 // either, and a command that ended well has ended well all the same.
+//
+// A command whose report is gathered has it gathered when it ended well
+// and was not stopped: what it left when it failed is of an earlier run,
+// or of half of this one. What could not be gathered comes back as a
+// *GatherError.
 func (a *Attempt) Run(ctx context.Context, out io.Writer) error {
 	report := a.c.ReportIn(a.dir)
 	if a.own != "" {
@@ -119,11 +124,25 @@ func (a *Attempt) Run(ctx context.Context, out io.Writer) error {
 	cmd.Stdout, cmd.Stderr = out, out
 	cmd.Cancel = func() error { return passOn(ctx, cmd.Process) }
 	cmd.WaitDelay = Teardown
-	if err := cmd.Run(); !errors.Is(err, exec.ErrWaitDelay) {
+	if err := cmd.Run(); err != nil && !errors.Is(err, exec.ErrWaitDelay) {
 		return err
+	}
+	if a.c.Gather == nil || ctx.Err() != nil {
+		return nil
+	}
+	if err := a.c.Gather(a.dir, report); err != nil {
+		os.Remove(report) // half a report is none
+		return &GatherError{err}
 	}
 	return nil
 }
+
+// GatherError is why a command that ran to its end has no report all the
+// same: what it left could not be made into one.
+type GatherError struct{ Err error }
+
+func (e *GatherError) Error() string { return e.Err.Error() }
+func (e *GatherError) Unwrap() error { return e.Err }
 
 // Teardown is how long tests that were stopped are given to end by
 // themselves before they are killed. It is a variable for tests to

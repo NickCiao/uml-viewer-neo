@@ -1,0 +1,66 @@
+{
+    "exit_code_by_key": {
+        "shop.cart.basket.x\u01c1Basket\u01c1__init____mutmut_1": 1,
+        "shop.cart.basket.x\u01c1Basket\u01c1add__mutmut_1": 0,
+        "shop.cart.basket.x\u01c1Basket\u01c1full__mutmut_1": 1,
+        "shop.cart.basket.x\u01c1Basket\u01c1full__mutmut_2": 1
+    },
+    "hash_by_function_name": {
+        "x\u01c1Basket\u01c1__init__": "ab1395c2dded",
+        "x\u01c1Basket\u01c1add": "92af3d3f04c7",
+        "x\u01c1Basket\u01c1full": "d1ae6834ba1b"
+    },
+    "type_check_error_by_key": {},
+    "durations_by_key": {
+        "shop.cart.basket.x\u01c1Basket\u01c1full__mutmut_2": 0.045187,
+        "shop.cart.basket.x\u01c1Basket\u01c1full__mutmut_1": 0.049726,
+        "shop.cart.basket.x\u01c1Basket\u01c1add__mutmut_1": 0.041114,
+        "shop.cart.basket.x\u01c1Basket\u01c1__init____mutmut_1": 0.063354
+    },
+    "estimated_durations_by_key": {
+        "shop.cart.basket.x\u01c1Basket\u01c1full__mutmut_1": 7.372399977612076e-05,
+        "shop.cart.basket.x\u01c1Basket\u01c1full__mutmut_2": 7.372399977612076e-05,
+        "shop.cart.basket.x\u01c1Basket\u01c1__init____mutmut_1": 0.00021282800025801407,
+        "shop.cart.basket.x\u01c1Basket\u01c1add__mutmut_1": 0.00021282800025801407
+    },
+    "source_span_by_key": {
+        "shop.cart.basket.x\u01c1Basket\u01c1__init____mutmut_1": [
+            3,
+            8,
+            3,
+            23
+        ],
+        "shop.cart.basket.x\u01c1Basket\u01c1add__mutmut_1": [
+            6,
+            8,
+            6,
+            39
+        ],
+        "shop.cart.basket.x\u01c1Basket\u01c1full__mutmut_1": [
+            9,
+            30,
+            9,
+            35
+        ],
+        "shop.cart.basket.x\u01c1Basket\u01c1full__mutmut_2": [
+            9,
+            34,
+            9,
+            35
+        ]
+    },
+    "removed_span_by_key": {
+        "shop.cart.basket.x\u01c1Basket\u01c1__init____mutmut_1": [
+            3,
+            21,
+            3,
+            23
+        ],
+        "shop.cart.basket.x\u01c1Basket\u01c1add__mutmut_1": [
+            6,
+            26,
+            6,
+            38
+        ]
+    }
+}
