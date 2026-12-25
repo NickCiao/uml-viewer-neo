@@ -868,3 +868,18 @@ func TestOneWritingOfAFileIsToldFromAnotherByItsTimeAndLength(t *testing.T) {
 		t.Fatal("a file that is gone is told as written since")
 	}
 }
+
+func TestAToolThatCouldNotBeStartedHasNothingGatheredOfIt(t *testing.T) {
+	// what is in its folder is of an earlier run, and the report of that one stays
+	root, called := t.TempDir(), 0
+	write(t, root, map[string]string{"tool.sh": "#!/bin/sh\necho found > left.txt\n", "left.txt": "of the run before\n"})
+	c := gathers("", &called)
+	c.Args = []string{"./tool.sh"} // there, and not a program: it has no leave to run
+	a, _ := begin(t, root, c)
+	err := a.Run(context.Background(), &bytes.Buffer{})
+	var exit *exec.ExitError
+	var lost *GatherError
+	if err == nil || errors.As(err, &exit) || errors.As(err, &lost) || called != 0 || a.Lost() {
+		t.Fatalf("err = %v, gathered %d times", err, called)
+	}
+}

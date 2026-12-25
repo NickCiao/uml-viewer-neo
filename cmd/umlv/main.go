@@ -912,7 +912,7 @@ var installHints = map[string]string{
 	"cargo":    "install Rust from https://rustup.rs",
 	"gremlins": "install it with `go install github.com/go-gremlins/gremlins/cmd/gremlins@latest`",
 	"mutmut":   "install it in the repo's Python environment with `pip install mutmut`",
-	"stryker":  "set it up in the repo with `npm init stryker@latest`, which installs it with the plugin for the repo's test runner",
+	"stryker":  "run `npm install` if the repo's package.json lists @stryker-mutator/core; otherwise set it up in the repo with `npm init stryker@latest`, which installs it with the plugin for the repo's test runner",
 }
 
 // explain adds an install hint when the error is a missing tool.

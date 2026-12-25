@@ -105,48 +105,100 @@ func TestReadMutantsRefusesAReportThatIsOfNoWholeRun(t *testing.T) {
 		{"no JSON", "{", "unexpected end of JSON input"},
 		{"no version", `{"files": {}}`, `it says schemaVersion "", and umlv reads versions 1 and 2`},
 		{"a version to come", `{"schemaVersion": "10.0"}`, `it says schemaVersion "10.0", and umlv reads versions 1 and 2`},
-		{"a dry run", string(reportOf(`{"dryRunOnly": true}`, "src/a.ts", "1 Pending")), "it is of a dry run, which judges no mutant"},
-		{"some lines of a file", string(reportOf(`{"mutate": ["src/**/*.ts", "src/a.ts:10-20"]}`, "src/a.ts", "12 Killed")),
-			"it is of a run that Stryker's mutate setting kept to a part of a file (src/a.ts:10-20), and a lamp is read from all of its mutants"},
+		{"some lines of a file, among whole files", string(reportOf(`{"mutate": ["lib/**/*.ts", "src/a.ts:10-20"]}`, "src/a.ts", "12 Killed")),
+			"it is of a run whose mutate setting names some lines of a file (src/a.ts:10-20), and a lamp is read from all of a file's mutants"},
 		{"some lines and columns", string(reportOf(`{"mutate": ["src/a.ts:10:4-20:8"]}`, "src/a.ts", "12 Killed")),
-			"it is of a run that Stryker's mutate setting kept to a part of a file (src/a.ts:10:4-20:8), and a lamp is read from all of its mutants"},
+			"it is of a run whose mutate setting names some lines of a file (src/a.ts:10:4-20:8), and a lamp is read from all of a file's mutants"},
+		// Stryker mutates the whole of a file that another pattern takes in, and the report does not say that it did
+		{"some lines of a file that a pattern takes whole", string(reportOf(`{"mutate": ["src/**/*.ts", "src/a.ts:10-20"]}`, "src/a.ts", "12 Killed")),
+			"it is of a run whose mutate setting names some lines of a file (src/a.ts:10-20), and a lamp is read from all of a file's mutants"},
 	} {
 		if _, err := ReadMutants([]byte(c.report)); err == nil || err.Error() != c.want {
 			t.Errorf("%s: err = %v", c.name, err)
 		}
 	}
 	// whole files, however few, are whole: a file that is left out has no mutants and its module no lamp
-	for _, config := range []string{`{"mutate": ["src/a.ts", "!src/b.ts"]}`, `{"mutate": ["lib/v1.2-3/*.js"]}`, `{"mutate": [7]}`, `{"incremental": true}`} {
+	for _, config := range []string{`{"mutate": ["src/a.ts", "!src/b.ts"]}`, `{"mutate": ["lib/v1.2-3/*.js"]}`, `{"mutate": [7]}`, `{"incremental": true}`, `{"dryRunOnly": true}`} {
 		if got, err := ReadMutants(reportOf(config, "src/a.ts", "12 Killed")); err != nil || len(got.Mutants) != 1 {
 			t.Errorf("%s: mutants = %+v, err = %v", config, got, err)
 		}
 	}
 }
 
-func TestTheMutationCommandRunsStrykerWhereItIsInstalled(t *testing.T) {
+func TestTheMutationCommandRunsStrykersOwnProgramWhereItIsInstalled(t *testing.T) {
 	root := t.TempDir()
-	put(t, root, map[string]string{"web/package.json": "{}"})
-	c := mutateCommand(filepath.Join(root, "web"))
-	if c.Missing != "stryker" || c.Note != "" {
-		t.Fatalf("with no Stryker: missing %q, note %q", c.Missing, c.Note)
+	if real, err := filepath.EvalSymlinks(root); err == nil {
+		root = real // on macOS a temp dir is reached by a link
 	}
+	web := filepath.Join(root, "web")
+	program := func(at string) string { return filepath.Join(filepath.FromSlash(at), "bin", "stryker.js") }
+	put(t, root, map[string]string{"web/package.json": "{}"})
 	// its JSON report, and its copies of the code cleared away however the run ends
-	want := []string{"npx", "stryker", "run", "--reporters", "json,progress", "--cleanTempDir", "always"}
-	if !reflect.DeepEqual(c.Args, want) || c.Report != ".umlv/raw/typescript.mutants.json" || c.Gather == nil {
+	args := func(program string) []string {
+		return []string{"node", program, "run", "--reporters", "json,progress", "--cleanTempDir", "always"}
+	}
+	c := mutateCommand(web)
+	if c.Missing != "stryker" || c.Note != "" || !reflect.DeepEqual(c.Args, args(program("node_modules/@stryker-mutator/core"))) {
+		t.Fatalf("with no Stryker: %+v", c)
+	}
+	if c.Report != ".umlv/raw/typescript.mutants.json" || c.Gather == nil {
 		t.Fatalf("command = %+v", c)
 	}
 	// a workspace keeps its packages in a folder above
-	put(t, root, map[string]string{strykerIn: "{}"})
-	const note = "Stryker writes its own copy of the report in reports/mutation/, which is best left out of version control"
-	if c := mutateCommand(filepath.Join(root, "web")); c.Missing != "" || c.Note != note {
-		t.Fatalf("with Stryker above: missing %q, note %q", c.Missing, c.Note)
+	put(t, root, map[string]string{strykerIn: `{"bin": {"stryker": "./bin/stryker.js"}}`})
+	if c := mutateCommand(web); c.Missing != "" || c.Note != "" || !reflect.DeepEqual(c.Args, args(program("../node_modules/@stryker-mutator/core"))) {
+		t.Fatalf("with Stryker above: %+v", c)
 	}
-	put(t, root, map[string]string{"web/" + strykerIn: "{}", "web/" + theirReport: "{}"})
-	if c := mutateCommand(filepath.Join(root, "web")); c.Missing != "" || c.Note != "" {
-		t.Fatalf("with Stryker and a report of its own there: missing %q, note %q", c.Missing, c.Note)
+	// the project's own comes first, and its program is the one its package.json names
+	for bin, want := range map[string]string{
+		`{}`:                                   "bin/stryker.js",
+		`{"bin": "./dist/cli.js"}`:             "dist/cli.js",
+		`{"bin": {"stryker": "bin/stryker"}}`:  "bin/stryker",
+		`{"bin": {"other": "bin/other.js"}}`:   "bin/stryker.js",
+		`{"bin": 7, "name": "@stryker/core"}`:  "bin/stryker.js",
+		`not JSON`:                             "bin/stryker.js",
+		`{"bin": {"stryker": "./bin/s.js"}}  `: "bin/s.js",
+	} {
+		put(t, root, map[string]string{"web/" + strykerIn: bin})
+		want = filepath.Join(filepath.FromSlash("node_modules/@stryker-mutator/core"), filepath.FromSlash(want))
+		if c := mutateCommand(web); c.Missing != "" || !reflect.DeepEqual(c.Args, args(want)) {
+			t.Errorf("with package.json %s: %+v", bin, c)
+		}
+	}
+	// node looks for a project's packages from where its folder really is: one reached by a link has those above it there
+	linked := filepath.Join(t.TempDir(), "linked")
+	if err := os.Symlink(filepath.Join(root, "web", "src"), linked); err == nil {
+		put(t, root, map[string]string{"web/src/a.ts": "", "web/" + strykerIn: "{}"})
+		if c := mutateCommand(linked); c.Missing != "" || !reflect.DeepEqual(c.Args, args(program("../node_modules/@stryker-mutator/core"))) {
+			t.Errorf("by a link: %+v", c)
+		}
 	}
 	if Lang.Mutate == nil || Lang.ReadMutants == nil || !strings.Contains(Lang.MutateHint, "Stryker") {
 		t.Fatal("TypeScript has no mutation tool")
+	}
+}
+
+func TestStrykerRunsWithTheProgramsOfTheReposPackagesOnItsPath(t *testing.T) {
+	// as npx has them: Stryker runs the repo's build and test commands, which name such programs
+	root := t.TempDir()
+	if real, err := filepath.EvalSymlinks(root); err == nil {
+		root = real
+	}
+	put(t, root, map[string]string{"web/app/package.json": "{}"})
+	t.Setenv("PATH", "/usr/local/bin"+string(os.PathListSeparator)+"/usr/bin")
+	env := mutateCommand(filepath.Join(root, "web", "app")).Env
+	if len(env) != 1 || !strings.HasPrefix(env[0], "PATH=") {
+		t.Fatalf("env = %v", env)
+	}
+	dirs := filepath.SplitList(strings.TrimPrefix(env[0], "PATH="))
+	nearest := []string{filepath.Join(root, "web", "app", "node_modules", ".bin"), filepath.Join(root, "web", "node_modules", ".bin"), filepath.Join(root, "node_modules", ".bin")}
+	if len(dirs) < 5 || !reflect.DeepEqual(dirs[:3], nearest) || !reflect.DeepEqual(dirs[len(dirs)-2:], []string{"/usr/local/bin", "/usr/bin"}) {
+		t.Fatalf("PATH = %v", dirs)
+	}
+	for _, dir := range dirs[3 : len(dirs)-2] {
+		if filepath.Base(dir) != ".bin" || !strings.HasPrefix(root, filepath.Dir(filepath.Dir(dir))) {
+			t.Errorf("%s is on PATH", dir)
+		}
 	}
 }
 
@@ -171,7 +223,8 @@ func TestStrykersReportIsTakenOnlyWhenTheRunWroteIt(t *testing.T) {
 	if err := after(report, true); err != nil || taken() != "" {
 		t.Fatalf("failed, and no report: %v", err)
 	}
-	const elsewhere = "Stryker wrote no reports/mutation/mutation.json, and umlv reads its report only there: its jsonReporter.fileName setting puts it elsewhere"
+	const elsewhere = "Stryker wrote no reports/mutation/mutation.json in this run, and umlv reads its report only there: its jsonReporter.fileName setting puts the report elsewhere, " +
+		"and it writes none of a dry run (dryRunOnly) or of a run that finds no tests (allowEmpty)"
 	if err := after(report, false); err == nil || err.Error() != elsewhere || taken() != "" {
 		t.Fatalf("ended well, and no report: %v", err)
 	}
@@ -213,13 +266,29 @@ func TestStrykersReportIsTakenOnlyWhenTheRunWroteIt(t *testing.T) {
 
 func TestTheTestsPassByACopyOfTheRepoThatStrykerLeft(t *testing.T) {
 	root := t.TempDir()
-	put(t, root, map[string]string{"package.json": `{"devDependencies": {"vitest": "3"}}`})
+	put(t, root, map[string]string{"package.json": `{"devDependencies": {"vitest": "3"}}`, "src/a.test.ts": "", "packages/a/src/b.test.ts": ""})
 	plain := coverageCommand(root).Args
 	if slices.ContainsFunc(plain, func(arg string) bool { return strings.Contains(arg, "exclude") }) {
 		t.Fatalf("with no sandbox: %v", plain)
 	}
-	put(t, root, map[string]string{".stryker-tmp/sandbox-1/src/a.test.ts": "test('a', () => {})\n"})
-	if got := coverageCommand(root).Args; !reflect.DeepEqual(got, append(slices.Clone(plain), "--exclude=.stryker-tmp/**")) {
-		t.Fatalf("with a sandbox left: %v", got)
+	passedBy := append(slices.Clone(plain), "--exclude=**/.stryker-tmp/**")
+	// one that is not the repo's own, or is no folder, is none to pass by
+	put(t, root, map[string]string{"node_modules/dep/.stryker-tmp/sandbox-1/a.test.ts": "", ".cache/.stryker-tmp/x": "", "docs/.stryker-tmp": ""})
+	if got := coverageCommand(root).Args; !reflect.DeepEqual(got, plain) {
+		t.Fatalf("with a sandbox in a package of another's: %v", got)
+	}
+	// where a run was stopped, or one of the repo's own failed, in the project or in a package below it
+	for _, left := range []string{".stryker-tmp/sandbox-1/src/a.test.ts", "packages/a/.stryker-tmp/sandbox-1/src/b.test.ts"} {
+		dir := t.TempDir()
+		put(t, dir, map[string]string{"package.json": `{"devDependencies": {"vitest": "3"}}`, left: "test('a', () => {})\n"})
+		if got := coverageCommand(dir).Args; !reflect.DeepEqual(got, passedBy) {
+			t.Errorf("with %s left: %v", left, got)
+		}
+	}
+	// jest is given nothing to pass it by with: its patterns on the command line would take the place of the repo's own
+	jest := t.TempDir()
+	put(t, jest, map[string]string{"package.json": `{"devDependencies": {"jest": "29"}}`, ".stryker-tmp/sandbox-1/a.test.js": ""})
+	if got := coverageCommand(jest).Args; slices.ContainsFunc(got, func(arg string) bool { return strings.Contains(arg, "stryker") }) {
+		t.Fatalf("jest: %v", got)
 	}
 }

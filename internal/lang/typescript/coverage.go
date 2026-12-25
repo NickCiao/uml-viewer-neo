@@ -88,9 +88,9 @@ func coverageCommand(root string) metrics.Command {
 	switch namedRunner(root) {
 	case "vitest":
 		c.Args = []string{"npx", "vitest", "run", "--coverage.enabled", "--coverage.reporter=json", "--coverage.reportsDirectory={reportdir}"}
-		if _, err := os.Stat(filepath.Join(root, sandboxes)); err == nil {
-			// a Stryker run that failed left its copy of the repo, tests and all, which vitest would run as more tests
-			c.Args = append(c.Args, "--exclude="+sandboxes+"/**")
+		if sandboxed(root) {
+			// a Stryker run left its copy of the repo, tests and all, which vitest would run as more tests
+			c.Args = append(c.Args, "--exclude=**/"+sandboxes+"/**")
 		}
 	case "jest":
 		c.Args = []string{"npx", "jest", "--coverage", "--coverageReporters=json", "--coverageDirectory={reportdir}"}
@@ -104,6 +104,28 @@ func coverageCommand(root string) metrics.Command {
 		}
 	}
 	return c
+}
+
+// sandboxed is whether Stryker left copies of the repo in the project at
+// root, or in a package below it: a run that was stopped, or one of the
+// repo's own that failed, leaves its folder of them where it ran.
+func sandboxed(root string) bool {
+	if real, err := filepath.EvalSymlinks(root); err == nil {
+		root = real // a walk does not follow a link it starts at
+	}
+	found := false
+	filepath.WalkDir(root, func(file string, entry fs.DirEntry, err error) error {
+		switch {
+		case err != nil || !entry.IsDir() || file == root:
+		case entry.Name() == sandboxes:
+			found = true
+			return filepath.SkipAll
+		case notTheProjects[entry.Name()] || strings.HasPrefix(entry.Name(), "."):
+			return filepath.SkipDir
+		}
+		return nil
+	})
+	return found
 }
 
 // namedRunner is "vitest" or "jest" when package.json depends on it; vitest

@@ -5,49 +5,53 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
 	"uml-viewer-neo/internal/facts"
 )
 
-// stryker has the repo in dir look as one with Stryker installed, and puts
-// a program called npx first on PATH, in place of the real one, which does
-// what the script says in the folder umlv runs it in. No test needs
-// Stryker installed.
+// stryker puts a stand-in for Stryker among the packages of the repo in
+// dir: its program, which node runs as umlv has it run, does what the
+// script says in the folder umlv runs it in. No test needs Stryker
+// installed.
 func stryker(t *testing.T, dir, script string) {
 	t.Helper()
-	files(t, dir, map[string]string{"node_modules/@stryker-mutator/core/package.json": "{}"})
-	npx(t, script)
+	const program = `const { spawnSync } = require('node:child_process')
+const args = process.argv.slice(2).join(' ')
+if (args !== 'run --reporters json,progress --cleanTempDir always') {
+  console.error('not as Stryker is run: ' + args)
+  process.exit(2)
+}
+const ran = spawnSync('sh', ['-c', %s], { stdio: 'inherit' })
+process.exit(ran.status === null ? 1 : ran.status)
+`
+	files(t, dir, map[string]string{
+		strykerProgram: fmt.Sprintf(program, strconv.Quote(script)),
+		"node_modules/@stryker-mutator/core/package.json": `{"name": "@stryker-mutator/core", "bin": {"stryker": "./bin/stryker.js"}}`,
+	})
 }
 
-// npx puts a program of that name first on PATH. It is to be run as umlv
-// runs Stryker.
-func npx(t *testing.T, script string) {
-	t.Helper()
-	bin := t.TempDir()
-	asRun := "[ \"$*\" = 'stryker run --reporters json,progress --cleanTempDir always' ] || { echo \"not as Stryker is run: $*\" >&2; exit 2; }\n"
-	if err := os.WriteFile(filepath.Join(bin, "npx"), []byte("#!/bin/sh\n"+asRun+script+"\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-}
+const strykerProgram = "node_modules/@stryker-mutator/core/bin/stryker.js"
 
 // strykerWrites is a script that writes, where Stryker writes its report,
-// the one Stryker 10.2 wrote of the TypeScript sample.
+// the one Stryker 10.2 wrote of the TypeScript sample. Each run's is a
+// space longer than the one before, so that one is told from another on a
+// disk that keeps the time of a writing to the second.
 func strykerWrites(t *testing.T) string {
 	t.Helper()
 	report, err := filepath.Abs("../../internal/lang/typescript/testdata/mutation.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return fmt.Sprintf("mkdir -p reports/mutation && cp '%s' reports/mutation/mutation.json", report)
+	return fmt.Sprintf(`mkdir -p reports/mutation && runs="$(cat reports/runs 2>/dev/null || true) " && printf '%%s' "$runs" > reports/runs &&
+		cp '%s' reports/mutation/mutation.json && cat reports/runs >> reports/mutation/mutation.json`, report)
 }
 
 const (
-	runsStryker  = "umlv: running npx stryker run --reporters json,progress --cleanTempDir always\n"
-	strykerNote  = "umlv: Stryker writes its own copy of the report in reports/mutation/, which is best left out of version control\n"
-	strykerNeeds = "TypeScript's and JavaScript's mutants are made by Stryker (7 or later), which needs the repo's tests to pass.\n"
+	runsStryker  = "umlv: running node " + strykerProgram + " run --reporters json,progress --cleanTempDir always\n"
+	strykerNeeds = "TypeScript's and JavaScript's mutants are made by Stryker (7 or later), which needs the repo's tests to pass, and its JSON report left where it writes it (no jsonReporter.fileName).\n"
 	tsLamps      = "mutants: 3 red, 1 amber, 1 green, 0 unlit"
 	tsReport     = ".umlv/raw/typescript.mutants.json"
 	theirReport  = "reports/mutation/mutation.json"
@@ -55,10 +59,11 @@ const (
 
 func TestMutateRunsStrykerOnATypeScriptRepoAndLightsTheSecondLamps(t *testing.T) {
 	dir := copySample(t, "typescript")
-	stryker(t, dir, "[ -f package.json ] || { echo 'not run in the source' >&2; exit 3; }\n"+strykerWrites(t))
+	// it runs in the source's folder, with the programs of the repo's packages on PATH, as npx has them
+	stryker(t, dir, "[ -f package.json ] || { echo 'not run in the source' >&2; exit 3; }\n"+
+		`case "$PATH" in "$PWD/node_modules/.bin:"*) ;; *) echo "the packages' programs are not first on PATH: $PATH" >&2; exit 4 ;; esac`+"\n"+strykerWrites(t))
 	out, errOut, p := scan(t, dir, "--mutate")
-	// the person is told once where Stryker keeps a report of its own
-	if !strings.Contains(errOut, runsStryker+strykerNote) || !strings.Contains(out, tsLamps) {
+	if errOut != runsStryker || !strings.Contains(out, tsLamps) {
 		t.Fatalf("summary %q, stderr %q", out, errOut)
 	}
 	want := map[string]*facts.Mutation{
@@ -93,11 +98,11 @@ func TestMutateRunsStrykerOnATypeScriptRepoAndLightsTheSecondLamps(t *testing.T)
 		}
 	}
 
-	// a run after says no more of where Stryker writes, and a plain scan reads the report without Stryker
-	if _, errOut, _ = scan(t, dir, "--mutate"); !strings.Contains(errOut, runsStryker) || strings.Contains(errOut, strykerNote) {
-		t.Fatalf("a second run: stderr %q", errOut)
+	// a run after has its own report read, and a plain scan reads that without Stryker
+	if out, errOut, _ = scan(t, dir, "--mutate"); errOut != runsStryker || !strings.Contains(out, tsLamps) {
+		t.Fatalf("a second run: summary %q, stderr %q", out, errOut)
 	}
-	npx(t, "echo 'run by a plain scan' >&2; exit 9")
+	stryker(t, dir, "echo 'run by a plain scan' >&2; exit 9")
 	if out, errOut, _ = scan(t, dir); !strings.Contains(out, tsLamps) || strings.Contains(errOut, "tryker") {
 		t.Fatalf("a plain scan: summary %q, stderr %q", out, errOut)
 	}
@@ -125,21 +130,42 @@ func TestAStrykerThatWritesNoReportHasNoneReadOfTheRunBefore(t *testing.T) {
 		{"the tests fail", "exit 1", "umlv: the mutation tool exited with code 1; using whatever report it wrote\n" + gone +
 			"umlv: no mutation report at %s. " + strykerNeeds},
 		// why there is none has been said, and it is not that the tests fail
-		{"its report is told another place", "true",
-			"umlv: Stryker wrote no reports/mutation/mutation.json, and umlv reads its report only there: its jsonReporter.fileName setting puts it elsewhere\n" + gone + "%.0s"},
+		{"it ends well and writes none where umlv reads it", "true",
+			"umlv: Stryker wrote no reports/mutation/mutation.json in this run, and umlv reads its report only there: its jsonReporter.fileName setting puts the report elsewhere, " +
+				"and it writes none of a dry run (dryRunOnly) or of a run that finds no tests (allowEmpty)\n" + gone + "%.0s"},
 	} {
 		dir := copySample(t, "typescript")
 		stryker(t, dir, strykerWrites(t))
 		scan(t, dir, "--mutate")
 		before, _ := os.ReadFile(filepath.Join(dir, theirReport))
-		npx(t, c.script)
+		stryker(t, dir, c.script)
 		out, errOut, p := scan(t, dir, "--mutate")
 		want := runsStryker + fmt.Sprintf(c.said, filepath.Join(dir, filepath.FromSlash(tsReport)))
-		if !strings.HasSuffix(errOut, want) || strings.Contains(out, "mutants") || p.Mutation != nil || there(dir, tsReport) {
+		if errOut != want || strings.Contains(out, "mutants") || p.Mutation != nil || there(dir, tsReport) {
 			t.Errorf("%s: summary %q, stderr %q, mutation %+v", c.name, out, errOut, p.Mutation)
 		}
 		if after, _ := os.ReadFile(filepath.Join(dir, theirReport)); len(before) == 0 || string(after) != string(before) {
 			t.Errorf("%s: Stryker's own report was touched", c.name)
+		}
+	}
+}
+
+func TestStrykerAmongAWorkspacesPackagesMutatesAProjectBelowIt(t *testing.T) {
+	shop := copyTree(t, "../../internal/lang/typescript/testdata/shop", "my repo/packages/shop")
+	dir := filepath.Dir(filepath.Dir(shop))
+	// the workspace keeps its packages in its own folder, and the project has none
+	stryker(t, dir, "[ -f package.json ] && [ -d src/cart ] || { echo 'not run in the source' >&2; exit 3; }\n"+strykerWrites(t))
+	out, errOut, p := scan(t, dir, "--mutate")
+	runs := "umlv: running node " + filepath.Join("..", "..", filepath.FromSlash(strykerProgram)) + " run --reporters json,progress --cleanTempDir always in packages/shop\n"
+	if errOut != runs || !strings.Contains(out, tsLamps) {
+		t.Fatalf("summary %q, stderr %q", out, errOut)
+	}
+	if !there(dir, ".umlv/raw/packages/shop/typescript.mutants.json") || !there(shop, theirReport) || there(shop, ".umlv") {
+		t.Fatal("the report is not kept in the repo's own folder, or Stryker's is not where it ran")
+	}
+	for _, m := range p.Modules {
+		if m.ID == "packages/shop/src/cart/basket.ts" && !reflect.DeepEqual(m.Mutation, lamp(facts.Amber, 6, 2, 0)) {
+			t.Errorf("%s: second lamp = %+v", m.ID, m.Mutation)
 		}
 	}
 }
@@ -149,7 +175,7 @@ func TestAStrykerReportOfSomeLinesOfAFileIsRefused(t *testing.T) {
 	const part = `mkdir -p reports/mutation && echo '{"schemaVersion": "1.0", "config": {"mutate": ["src/pricing.ts:1-4"]}, "files": {"src/pricing.ts": {"mutants": [{"status": "Killed", "location": {"start": {"line": 3}}}]}}}' > reports/mutation/mutation.json`
 	stryker(t, dir, part)
 	out, errOut, p := scan(t, dir, "--mutate")
-	const refused = "umlv: could not read the mutation report: it is of a run that Stryker's mutate setting kept to a part of a file (src/pricing.ts:1-4), and a lamp is read from all of its mutants\n"
+	const refused = "umlv: could not read the mutation report: it is of a run whose mutate setting names some lines of a file (src/pricing.ts:1-4), and a lamp is read from all of a file's mutants\n"
 	if !strings.HasSuffix(errOut, refused) || strings.Contains(out, "mutants") || p.Mutation != nil {
 		t.Fatalf("summary %q, stderr %q, mutation %+v", out, errOut, p.Mutation)
 	}
@@ -162,10 +188,9 @@ func TestMutateWithoutStrykerSaysHowToSetItUp(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(dir, "node_modules")); err != nil {
 		t.Fatal(err)
 	}
-	// npx is there, and would offer to fetch a package called stryker: it is not asked
-	npx(t, "echo 'npx was run' >&2; exit 9")
 	out, errOut, p := scan(t, dir, "--mutate")
-	const missing = "umlv: stryker is not installed or not on PATH; set it up in the repo with `npm init stryker@latest`, which installs it with the plugin for the repo's test runner\n"
+	const missing = "umlv: stryker is not installed or not on PATH; run `npm install` if the repo's package.json lists @stryker-mutator/core; " +
+		"otherwise set it up in the repo with `npm init stryker@latest`, which installs it with the plugin for the repo's test runner\n"
 	if errOut != runsStryker+missing || strings.Contains(out, "mutants") || p.Mutation != nil {
 		t.Fatalf("summary %q, stderr %q, mutation %+v", out, errOut, p.Mutation)
 	}
