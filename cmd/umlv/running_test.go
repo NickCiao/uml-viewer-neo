@@ -165,7 +165,7 @@ func TestWhatTheTestsSayAsTheyEndIsHeardThoughUmlvSaysNoMore(t *testing.T) {
 	out := &stopsAt{word: "begun", stop: func() { cancel(metrics.PassOn{Signal: syscall.SIGTERM}) }}
 	script := `trap 'echo clearing up; kill $worker; exit 3' TERM; sleep 5 & worker=$!; echo "beg""un"; wait`
 	c := metrics.Command{Args: []string{"sh", "-c", script, "{report}"}, Report: ".umlv/raw/cover.out"}
-	if _, ran := runTests(ctx, dir, dir, lang.Source{Lang: golang.Lang}, true, c, quiet{ctx, out}); ran {
+	if _, ran := covering.run(ctx, dir, dir, lang.Source{Lang: golang.Lang}, true, c, quiet{ctx, out}); ran {
 		t.Error("tests that were stopped ran to their end")
 	}
 	if said := out.said.String(); !strings.HasPrefix(said, "umlv: running ") || !strings.Contains(said, "clearing up\n") {
@@ -204,7 +204,7 @@ func TestTestsThatHadNotBegunWhenUmlvWasStoppedAreNotRunAndKeepTheirReport(t *te
 			c.Args = c.Args[:3]
 		}
 		var errOut bytes.Buffer
-		if reported(ctx, dir, dir, p, true, c, &errOut) || errOut.Len() != 0 {
+		if covering.reported(ctx, dir, dir, p, true, c, &errOut) || errOut.Len() != 0 {
 			t.Errorf("%s: tests were run after the stop, or spoken of: %q", script, errOut.String())
 		}
 		if got, _ := os.ReadFile(filepath.Join(dir, "build/cover.out")); string(got) != "the report before\n" || !cleared(dir) {
@@ -272,7 +272,7 @@ func TestTestsThatEndByThemselvesAsUmlvIsStoppedHaveTheirReportDropped(t *testin
 		out := &stopsAt{word: "interrupted", stop: cancel}
 		script := `echo half > "$0"; echo inter""rupted; ` + exit
 		c := metrics.Command{Args: []string{"sh", "-c", script, "{report}"}, Report: ".umlv/raw/cover.out"}
-		if reported(ctx, dir, dir, p, true, c, out) {
+		if covering.reported(ctx, dir, dir, p, true, c, out) {
 			t.Errorf("tests that ended with %q as umlv was stopped: their report was taken", exit)
 		}
 		if !strings.Contains(out.said.String(), "interrupted\n") || strings.Contains(out.said.String(), "tests exited") {

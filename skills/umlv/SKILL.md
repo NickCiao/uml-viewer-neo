@@ -13,15 +13,22 @@ description: Use when exploring an unfamiliar Go, TypeScript, Python or Rust rep
 ```bash
 umlv --no-open <repo>             # structure only: seconds
 umlv --metrics --no-open <repo>   # also runs the repo's tests with coverage: can take minutes
+umlv --mutate --no-open <repo>    # also runs the repo's mutation tool: can take far longer
 ```
 
 - Always pass `--no-open`; without it a browser opens on the human's screen.
 - `--metrics` runs the repo's own test suite. Do it only when running tests is acceptable here.
   A plain run reuses the last coverage report, so grades survive between runs, except for files
   that have changed since those tests ran (`stale` below).
-- Stdout is one summary line: how many modules, and how many of each grade. When imports break the
+- `--mutate` runs the repo's mutation tool (Go only so far: gremlins, which must be installed),
+  and gives each module a second grade: the share of its mutants the tests killed (`mutation`
+  below). It runs the tests once for every mutant, so ask before running it. A plain run reuses
+  the last mutation report. `--metrics` and `--mutate` can be passed together or apart: each
+  refreshes only its own report.
+- Stdout is one summary line: how many modules, and how many of each grade. Once a mutation report
+  exists it also counts the second grades, after `; mutants:`. When imports break the
   policy's dependency rule, a line on stderr says how many. So does one when files could not be
-  read as code (`unread` below), or have changed since the tests ran.
+  read as code (`unread` below), or have changed since the tests or the mutation tool ran.
 - It writes only inside `<repo>/.umlv/` and does not git-ignore it. Keep it out of commits. The one
   exception: with `--metrics`, a policy that sets its own `report` path has the coverage report (and
   what else the test tool writes beside it) put there.
@@ -47,14 +54,16 @@ umlv --metrics --no-open <repo>   # also runs the repo's tests with coverage: ca
 | `modules[].source` | Repo-relative file, or directory for a Go package |
 | `modules[].grade` | `green`, `amber`, `red`, or `unlit` (not measured, or a file of it has changed since the tests ran or could not be read as code) |
 | `modules[].stats` | `mu`, `sigma`, `max` of the module's function CRAP scores; absent when unlit, or when the module has no functions (then green) |
-| `modules[].functions[]` | `name`, `file`, `line`, `exported` (other modules can call it), `cc`, and when measured `coverage` (0 to 1) and `crap`. A `name` is the module's only one by that name: two that would share one have where they start added, as in `init (a.go:3)` |
+| `modules[].functions[]` | `name`, `file`, `line`, `exported` (other modules can call it), `cc`, and when measured `coverage` (0 to 1) and `crap`. With a mutation report, also `mutants` when any mutant was judged in the function: `killed`, `survived` (tests ran it and still passed) and `uncovered` (no test runs it). A `name` is the module's only one by that name: two that would share one have where they start added, as in `init (a.go:3)` |
 | `modules[].unread[]` | Optional: the module's source files that could not be read as code, usually for a syntax error. `file` (repo-relative), and when the scanner says, `line` (where it stopped) and `why` (what it said). None of such a file's functions is in `functions`. The module is `unlit` with no `stats`, though the functions that were read keep their scores; so are its Go types, and no folder it is in is in `folders` |
 | `modules[].uses` | IDs of the modules it imports, and `lib:<name>` for libraries listed in the policy |
 | `modules[].kinds` | Optional: for the IDs in `uses` that are more than an import, `"inherits"` (a class or interface here extends one from there) or `"implements"` (in Python: the base's own class statement names `typing.Protocol`, `abc.ABC` or `ABCMeta`; in Go: a type here has every method of an interface declared there, and `"inherits"` is an interface embedding one; in Rust: `impl Trait for Type`, and `"inherits"` is `trait A: B`) |
 | `modules[].types[]` | Go only: the types the package declares. `name`, `file`, `line`, `interface` (true or absent), `grade` and `stats` over its methods (the functions named `<name>.<method>`), and `uses`: the project types it names, each `{module, type}` plus `kind` (`"implements"` or `"inherits"`) when it is more than a use. Read from syntax, not type-checked |
 | `modules[].funcs` | Go only, beside `types`: `grade`, `stats` and `uses` for the package's functions that are no type's methods |
 | `levels`, `modules[].level`, `modules[].breaks` | Only when the policy sets `levels` (the dependency rule): how many levels there are, the module's level counted from the outside in (absent when unranked), and the IDs in `uses` that sit in a level further out, which the rule forbids. The policy names levels by folder as in `tree` (`"internal/lang"`) or by repo path, never by `id` |
-| `folders` | Keyed by folder path (`"cart"`, `"internal/lang"`): `grade`, `stats` and `functions`, pooled over every measured function under the folder; absent when nothing under it was measured, or when a file under it is in `stale` or in a module's `unread` |
+| `folders` | Keyed by folder path (`"cart"`, `"internal/lang"`): `grade`, `stats` and `functions`, pooled over every measured function under the folder; absent when nothing under it was measured, or when a file under it is in `stale` or in a module's `unread`. With a mutation report a folder also has `mutation`, pooled over the mutants under it, and can then be present with `grade: "unlit"` and no `stats`: check `stats` before reading it |
+| `mutation` | Only when a mutation report was read: `at` (when the mutation tool ran), `bands` (each second grade's cut-off, in words), and `stale` and `staleKnown`, which are to the mutation run what the top-level ones are to the tests |
+| `modules[].mutation` | Only with a mutation report: the module's second grade. `grade` (`green` from 80% killed, `amber` from 60%, else `red`), and `killed`, `survived`, `uncovered` summed over its functions; the share killed is `killed / (killed + survived + uncovered)`. Absent means not measured: no mutant was judged in its functions, its language has no mutation tool yet, a file of it is in `mutation.stale`, or it has a file in `unread`. A module with no functions is `green` with three zeros. `modules[].types[].mutation`, `modules[].funcs.mutation` and `folders[<path>].mutation` have the same shape |
 | `coverageAt` | When the coverage report was written, the oldest when several languages each have one; absent means never measured |
 | `stale` | Optional: repo-relative source files that have changed since the tests behind the report ran. Their functions have no `coverage` or `crap`. A module with such a function is `unlit` and has no `stats`, though its other functions keep their scores; so is a Go type with such a method, and a folder with such a function anywhere under it is not in `folders`. A file with functions that is new or renamed since those tests counts as changed. Absent when no file has, and also when `umlv` cannot tell: see `staleKnown` |
 | `staleKnown` | `true` when `stale` is every such file, an absent `stale` meaning none: every report read came from a test run of `umlv --metrics`. Absent when a report came from elsewhere (your own test run, CI), or there is none: then files edited after `coverageAt` are scored by the old report and `stale` does not name them |
@@ -83,6 +92,11 @@ jq -r --arg m example.com/shop/ports --arg t Repo '.modules[] | .id as $id | (.t
   | select(any(.uses[]?; .module == $m and .type == $t and .kind == "implements")) | "\($id).\(.name)"' "$D"
 # Never measured, or not graded because a file changed since the tests ran or could not be read
 jq -r '.modules[] | select(.grade == "unlit") | .id' "$D"
+# Modules by share of mutants killed, weakest tests first (needs a mutation report)
+jq -r '.modules[] | select(.mutation) | .mutation as $k | ($k.killed + $k.survived + $k.uncovered) as $n | select($n > 0)
+  | "\($k.killed * 100 / $n | floor)%\t\($k.killed)/\($n)\t\($k.grade)\t\(.id)"' "$D" | sort -n
+# Functions with mutants the tests ran and did not catch: where a test needs a sharper check
+jq -r '.modules[] | .id as $m | .functions[] | select((.mutants.survived // 0) > 0) | "\(.mutants.survived)\t\($m) \(.name) \(.file):\(.line)"' "$D" | sort -rn
 # The files that changed since the tests ran, and whether umlv knows them all
 jq -r '(.stale // [])[]' "$D"
 jq -r '.staleKnown // false' "$D"
@@ -105,6 +119,16 @@ jq -r '.modules[] | .id as $from | (.breaks // [])[] | "\($from) -> \(.)"' "$D"
   the folders it is in are `unlit` until `--metrics` runs again. `umlv` knows what changed only
   for tests it ran itself with `--metrics`, and says so with `staleKnown`. Without `staleKnown`,
   treat the grades of files edited after `coverageAt` as out of date.
+- The second grade (`mutation`) asks another question than the first: not "is this code run by
+  tests" but "would the tests notice it going wrong". `survived` mutants mean a test runs the
+  code and checks too little: strengthen its assertions. `uncovered` mutants mean no test runs
+  the code: write one. A function can be 100% covered with a low CRAP and still have every mutant
+  survive.
+- A module with no `mutation` is not measured, not bad. The whole page has none until someone runs
+  `--mutate`; then `mutation.at` says how fresh it is and `mutation.stale` which files changed
+  since. Which mutants survived, and what each changed, is in the tool's own report:
+  `.umlv/raw/go.mutants.json` (gremlins' JSON; `files[].mutations[]` with `status`, `line`,
+  `original`, `mutated`).
 - A file that does not parse has none of its functions in the scan. Its module names it under
   `unread`, and the module and the folders it is in are `unlit` until the file is mended: a line
   on stderr says which files, and `line` and `why` say where to look. JavaScript with Flow's type
@@ -162,6 +186,8 @@ the group another name, or put the top module in a group).
 | Parsing `index.html` | Read `data.json` |
 | Reporting unlit modules as risky | Report them as not measured |
 | Running `--metrics` where tests are slow or touch real services | Ask first, or use the last report |
+| Running `--mutate` unasked | Ask first: it runs the tests once for every mutant |
+| Reading `folders[...].stats` without checking it is there | With a mutation report a folder can have `mutation` and no `stats` |
 | Forgetting `--no-open` | Always pass it |
 | Building a link from the file path or `#s=` alone | Use the fragment recipe |
 | Editing `.umlv/policy.toml` silently | It belongs to the human; say what you changed |

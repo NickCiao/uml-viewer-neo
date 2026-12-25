@@ -32,6 +32,13 @@ type Language struct {
 	Read func(report []byte, root string, scan facts.Scan) (metrics.Coverage, error)
 	// CoverageHint says what to install when no report appears.
 	CoverageHint string
+	// Mutate is the command that runs the language's mutation tool and
+	// writes a report, and ReadMutants turns that report into mutants.
+	// MutateHint says what to install when no report appears. A language
+	// without them has no second lamps yet.
+	Mutate      func(root string) metrics.Command
+	ReadMutants func(report []byte, root string, scan facts.Scan) (metrics.Mutations, error)
+	MutateHint  string
 	// FileIDs says the scanner names modules by their file, relative to the
 	// folder it scanned, so a source in a sub-folder has to place them in
 	// the repo. Go names packages by import path, which needs no placing.
@@ -285,6 +292,20 @@ func (s Source) Placed(cov metrics.Coverage) metrics.Coverage {
 	for i, u := range cov.Units {
 		u.File = path.Join(s.Root, u.File)
 		out.Units[i] = u
+	}
+	return out
+}
+
+// PlacedMutants puts a mutation report read in the source's folder into the
+// repo.
+func (s Source) PlacedMutants(report metrics.Mutations) metrics.Mutations {
+	if s.Root == "" {
+		return report
+	}
+	out := metrics.Mutations{Mutants: make([]metrics.Mutant, len(report.Mutants)), Unjudged: report.Unjudged}
+	for i, m := range report.Mutants {
+		m.File = path.Join(s.Root, m.File)
+		out.Mutants[i] = m
 	}
 	return out
 }

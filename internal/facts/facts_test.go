@@ -54,3 +54,16 @@ func TestMissingToolErrorNamesTheTool(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestMutantsAddUp(t *testing.T) {
+	a, b := Mutants{Killed: 3, Survived: 1, Uncovered: 2}, Mutants{Killed: 10, Survived: 20, Uncovered: 30}
+	if got := a.Total(); got != 6 {
+		t.Fatalf("total = %d", got)
+	}
+	if got := a.Plus(b); got != (Mutants{Killed: 13, Survived: 21, Uncovered: 32}) {
+		t.Fatalf("plus = %+v", got)
+	}
+	if (Mutants{}).Total() != 0 {
+		t.Fatal("no mutants, none judged")
+	}
+}

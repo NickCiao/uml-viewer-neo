@@ -7,7 +7,18 @@
 
 // Box geometry in pixels, shared with render.js. Text is monospaced, so a
 // box's width follows from its character count.
-export const GEOMETRY = { padX: 12, padY: 10, line: 18, lamp: 10, gap: 8, nameW: 7.8, detailW: 7.2, libH: 28, libPad: 16 };
+export const GEOMETRY = { padX: 12, padY: 10, line: 18, lamp: 10, lampGap: 4, gap: 8, nameW: 7.8, detailW: 7.2, libH: 28, libPad: 16 };
+
+// How many lamps a box of the page has: a second one, for its mutants, once
+// a mutation report was read. A page that has none read draws no lamp for
+// it, since one that is dark everywhere would look broken.
+export const lampsOf = (page) => (page.mutation ? 2 : 1);
+
+// The room a box's lamps take, up to where its name starts.
+export const lampsWidth = (lamps) => lamps * GEOMETRY.lamp + (lamps - 1) * GEOMETRY.lampGap + GEOMETRY.gap;
+
+// How a second lamp shows: by its grade, and unlit when there is none.
+export const mutantGrade = (b) => (b.mutation ? b.mutation.grade : 'unlit');
 
 const score = (m) => m.stats.mu + m.stats.sigma;
 
@@ -72,10 +83,10 @@ export function folderExists(page, folder) {
   return folder.length === 0 || page.modules.some((m) => m.tree.length > folder.length && under(m.tree, folder));
 }
 
-function size(label, detail) {
+function size(label, detail, lamps) {
   const g = GEOMETRY;
   const text = Math.max(label.length * g.nameW, detail.length * g.detailW);
-  return { width: Math.ceil(g.padX + g.lamp + g.gap + text + g.padX), height: (detail ? 2 : 1) * g.line + 2 * g.padY };
+  return { width: Math.ceil(g.padX + lampsWidth(lamps) + text + g.padX), height: (detail ? 2 : 1) * g.line + 2 * g.padY };
 }
 
 // A box's partners on one side: those on screen, those outside this folder,
@@ -95,12 +106,16 @@ function note(side, key, kind, bad) {
   if (kind) side.kinds.set(key, (side.kinds.get(key) || new Set()).add(kind));
 }
 
-// How many boxes show each grade.
-function tally(boxes) {
+// How many boxes show each grade, on the lamp that gradeOf reads.
+function tally(boxes, gradeOf = (b) => b.grade) {
   const counts = { red: 0, amber: 0, green: 0, unlit: 0 };
-  for (const b of boxes) counts[b.grade] += 1;
+  for (const b of boxes) counts[gradeOf(b)] += 1;
   return counts;
 }
+
+// The counts of a view's boxes by each of their lamps: `mutants` is those
+// of the second, and null on a page that has none.
+const lampCounts = (page, boxes) => ({ counts: tally(boxes), mutants: page.mutation ? tally(boxes, mutantGrade) : null });
 
 // A module's types, and its other functions when it has any: what its view
 // below shows as boxes.
@@ -113,6 +128,7 @@ const hasKinds = (m) => Object.keys(m.kinds || {}).length > 0;
 // inside a folder box. `isa` is whether anything on the page inherits or
 // implements, so the legend can say what the mark means.
 const pageWide = (page) => ({
+  lamps: lampsOf(page),
   levels: page.levels || 0,
   breaks: page.modules.reduce((n, m) => n + (m.breaks || []).length, 0),
   isa: page.modules.some((m) => hasKinds(m) || partsOf(m).some(inherits)),
@@ -185,14 +201,15 @@ function typeDetail(p) {
   return p.interface ? '«interface»' : '';
 }
 
-function typeBox({ part: p, uses, usedBy }) {
+const typeBox = (lamps) => ({ part: p, uses, usedBy }) => {
   const label = shorten(p.name);
   const detail = typeDetail(p);
   return {
     key: p.key, name: p.name, kind: 'type', label, detail, moduleId: null, grade: p.grade, stats: p.stats || null,
-    pool: null, worst: null, hidden: 0, part: p, uses: side(uses), usedBy: side(usedBy), ...size(label, detail),
+    mutation: p.mutation || null,
+    pool: null, worst: null, hidden: 0, part: p, uses: side(uses), usedBy: side(usedBy), ...size(label, detail, lamps),
   };
-}
+};
 
 // The view below a module: a box for each type it declares and one for its
 // other functions, with an arrow from each to the types of the module it
@@ -212,10 +229,10 @@ export function typesAt(page, tree) {
     }
   }
   usedFromOutside(page, mod, boxes);
-  const list = [...boxes.values()].sort((a, b) => a.part.key.localeCompare(b.part.key)).map(typeBox);
+  const list = [...boxes.values()].sort((a, b) => a.part.key.localeCompare(b.part.key)).map(typeBox(lampsOf(page)));
   // The view goes by the name on the module's box: its folder's, whatever the package inside is called.
   return { folder: [...tree], types: true, module: mod, name: tree[tree.length - 1] || mod.name, alsoFolder: folderExists(page, tree),
-    boxes: list, libraries: [], arrows, counts: tally(list), ...pageWide(page) };
+    boxes: list, libraries: [], arrows, ...lampCounts(page, list), ...pageWide(page) };
 }
 
 // The box a module belongs to in the view of a folder, or null when it is
@@ -326,18 +343,21 @@ function folderDetail(b, grade) {
 }
 
 // What differs between a folder's box and a module's. A folder opens into
-// its modules; a module that declares types opens too, into them.
+// its modules; a module that declares types opens too, into them. A folder
+// can have either of its lamps lit without the other: `pool` is what its
+// first is read from, and null when that one is unlit.
 function folderFacts(page, b) {
-  const pool = own(page.folders, b.key) || null;
+  const score = own(page.folders, b.key) || null;
+  const pool = score && score.stats ? score : null;
   const grade = pool ? pool.grade : 'unlit';
   return { kind: b.module ? 'both' : 'folder', label: `${shorten(b.name)}/ ›`, detail: folderDetail(b, grade), grade,
-    stats: null, pool, worst: worstModule(b.members, b.key), types: 0 };
+    stats: null, mutation: (score && score.mutation) || null, pool, worst: worstModule(b.members, b.key), types: 0 };
 }
 
 function moduleFacts(b) {
   const types = (b.module.types || []).length;
   return { kind: 'module', label: shorten(b.name) + (types ? ' ›' : ''), detail: '', grade: b.module.grade,
-    stats: b.module.stats || null, pool: null, worst: null, types };
+    stats: b.module.stats || null, mutation: b.module.mutation || null, pool: null, worst: null, types };
 }
 
 function boxOf(page, b) {
@@ -345,12 +365,12 @@ function boxOf(page, b) {
   return {
     key: b.key, name: b.name, kind: f.kind,
     label: f.label, detail: f.detail, moduleId: b.module ? b.module.id : null, grade: f.grade,
-    stats: f.stats,
+    stats: f.stats, mutation: f.mutation,
     pool: f.pool, worst: f.worst,
     modules: b.members.length, measured: measuredIn(b.members), hidden: b.hidden, types: f.types,
     uses: side(b.uses),
     usedBy: side(b.usedBy),
-    ...size(f.label, f.detail),
+    ...size(f.label, f.detail, lampsOf(page)),
   };
 }
 
@@ -373,7 +393,7 @@ export function viewAt(page, folder) {
   const libraries = [...v.shownLibs.values()].sort((a, b) => a.id.localeCompare(b.id)).map(libraryBox);
   const arrows = [...v.arrows.values()];
   for (const a of arrows) a.imports.sort(byName);
-  return { folder: [...folder], boxes: list, libraries, arrows, counts: tally(list), ...pageWide(page) };
+  return { folder: [...folder], boxes: list, libraries, arrows, ...lampCounts(page, list), ...pageWide(page) };
 }
 
 // What the page shows, as the address bar keeps it, and back again.

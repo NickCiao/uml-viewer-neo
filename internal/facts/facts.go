@@ -160,6 +160,38 @@ type ModuleScore struct {
 // Scores is keyed by module ID. A module missing from it is unlit.
 type Scores map[string]ModuleScore
 
+// Mutants counts the mutants a mutation tool made of some code, by how each
+// ended: killed by a test, survived every test that ran it, or made in code
+// that no test runs, where nothing could kill it. A mutant the tool could
+// not judge, as when its tests timed out, is in none of the three.
+type Mutants struct {
+	Killed    int `json:"killed"`
+	Survived  int `json:"survived"`
+	Uncovered int `json:"uncovered"`
+}
+
+// Total is how many mutants were judged.
+func (m Mutants) Total() int { return m.Killed + m.Survived + m.Uncovered }
+
+// Plus is the mutants of m and of o together.
+func (m Mutants) Plus(o Mutants) Mutants {
+	return Mutants{m.Killed + o.Killed, m.Survived + o.Survived, m.Uncovered + o.Uncovered}
+}
+
+// Mutation is the second lamp of a module, a type or a folder: its grade on
+// the share of its mutants that were killed, and the mutants it was read
+// from. A green one with no mutants has no functions to make any of.
+type Mutation struct {
+	Grade Grade `json:"grade"`
+	Mutants
+}
+
+// Mutated is what the mutation reports say of a scan: the judged mutants of
+// each function, by module ID and then by the function's name. A module of
+// a source with no report is missing from it, and a function with no judged
+// mutant is missing from its module's.
+type Mutated map[string]map[string]Mutants
+
 // Page is the document embedded in index.html and written to data.json.
 // model.js is its only reader in the page. Levels is how many levels the
 // policy's dependency rule has, 0 when it has none. Proposals are the
@@ -169,7 +201,8 @@ type Scores map[string]ModuleScore
 // their functions are left unmeasured until the tests run again, and
 // nothing that has one of them is graded. StaleKnown is whether umlv can
 // tell them at all: it can for a report it saw written, having run the
-// tests itself, and then a page with no Stale has nothing changed.
+// tests itself, and then a page with no Stale has nothing changed. Mutation
+// is absent until a mutation report is read, and with it every second lamp.
 type Page struct {
 	Repo         string            `json:"repo"`
 	ScannedAt    string            `json:"scannedAt"`
@@ -178,12 +211,27 @@ type Page struct {
 	StaleKnown   bool              `json:"staleKnown,omitempty"`
 	EditorPrefix string            `json:"editorPrefix"`
 	Bands        map[string]string `json:"bands,omitempty"`
+	Mutation     *PageMutation     `json:"mutation,omitempty"`
 	Levels       int               `json:"levels,omitempty"`
 	Modules      []PageModule      `json:"modules"`
 	Folders      Folders           `json:"folders"`
 	Libraries    []Library         `json:"libraries"`
 	Proposals    []Proposal        `json:"proposals,omitempty"`
 	Notes        []string          `json:"notes,omitempty"`
+}
+
+// PageMutation is what the page says of the mutation reports behind its
+// second lamps. At is when the oldest of them was written. Stale and
+// StaleKnown are as the Page's own, of the files that hold something else
+// than they did when the mutation tool ran: a mutant is told by its line,
+// so their functions have none until the tool runs again, and nothing that
+// has one of them has a second lamp lit. Bands describes each grade's
+// cut-off on the share of mutants killed, for the card.
+type PageMutation struct {
+	At         string            `json:"at"`
+	Stale      []string          `json:"stale,omitempty"`
+	StaleKnown bool              `json:"staleKnown,omitempty"`
+	Bands      map[string]string `json:"bands"`
 }
 
 // PageModule is a module as the page sees it. Tree is its folder path, ending
@@ -196,7 +244,10 @@ type Page struct {
 // absent for a module whose scanner reads no types, or that declares none.
 // Unread are its files that could not be read as code. Their functions are
 // not in Functions, so a module that has one is not graded, and nor are its
-// types: the functions left would pass for all of them.
+// types: the functions left would pass for all of them. Mutation is its
+// second lamp, absent when that is unlit: its source has no mutation
+// report, a file of it has changed since the mutation tool ran or could not
+// be read as code, or none of its functions has a judged mutant.
 type PageModule struct {
 	ID        string            `json:"id"`
 	Lang      string            `json:"lang,omitempty"`
@@ -205,6 +256,7 @@ type PageModule struct {
 	Source    string            `json:"source"`
 	Grade     Grade             `json:"grade"`
 	Stats     *Stats            `json:"stats,omitempty"`
+	Mutation  *Mutation         `json:"mutation,omitempty"`
 	Level     int               `json:"level,omitempty"`
 	Functions []PageFunction    `json:"functions"`
 	Uses      []string          `json:"uses"`
@@ -218,8 +270,9 @@ type PageModule struct {
 // PageType is a type as the page sees it. Its methods are the module's
 // functions named "<Name>.<method>", and its grade is theirs: unlit when the
 // module was not measured or none of them was, green with no stats when it
-// has none. Uses holds the types of modules on the page that it names,
-// implements or embeds.
+// has none. Mutation is its second lamp, read from the mutants of those
+// methods as a module's is from its functions'. Uses holds the types of
+// modules on the page that it names, implements or embeds.
 type PageType struct {
 	Name      string    `json:"name"`
 	Interface bool      `json:"interface,omitempty"`
@@ -227,19 +280,21 @@ type PageType struct {
 	Line      int       `json:"line"`
 	Grade     Grade     `json:"grade"`
 	Stats     *Stats    `json:"stats,omitempty"`
+	Mutation  *Mutation `json:"mutation,omitempty"`
 	Uses      []TypeRef `json:"uses,omitempty"`
 }
 
 // PageFuncs is the functions of a module that are no type's methods, taken
-// together: their grade, and the types they name.
+// together: their grade, their second lamp, and the types they name.
 type PageFuncs struct {
-	Grade Grade     `json:"grade"`
-	Stats *Stats    `json:"stats,omitempty"`
-	Uses  []TypeRef `json:"uses,omitempty"`
+	Grade    Grade     `json:"grade"`
+	Stats    *Stats    `json:"stats,omitempty"`
+	Mutation *Mutation `json:"mutation,omitempty"`
+	Uses     []TypeRef `json:"uses,omitempty"`
 }
 
 // PageFunction is a function as the page sees it; Coverage and CRAP are
-// absent when it was not measured.
+// absent when it was not measured, and Mutants when it has no judged mutant.
 type PageFunction struct {
 	Name     string   `json:"name"`
 	File     string   `json:"file"`
@@ -248,19 +303,25 @@ type PageFunction struct {
 	CC       int      `json:"cc"`
 	Coverage *float64 `json:"coverage,omitempty"`
 	CRAP     *float64 `json:"crap,omitempty"`
+	Mutants  *Mutants `json:"mutants,omitempty"`
 }
 
 // FolderScore is a folder's grade, pooled over every measured function under
-// it, its own module's included. Functions counts that pool.
+// it, its own module's included. Functions counts that pool. Mutation is its
+// second lamp, pooled over the judged mutants of every function under it. A
+// folder can have either without the other: with no first lamp its Grade is
+// unlit and it has no Stats.
 type FolderScore struct {
-	Grade     Grade  `json:"grade"`
-	Stats     *Stats `json:"stats"`
-	Functions int    `json:"functions"`
+	Grade     Grade     `json:"grade"`
+	Stats     *Stats    `json:"stats"`
+	Functions int       `json:"functions"`
+	Mutation  *Mutation `json:"mutation,omitempty"`
 }
 
 // Folders is keyed by folder path ("orders", "orders/cart"). A folder
-// missing from it is unlit: nothing under it was measured, or a file
-// under it has changed since the tests ran or could not be read as code.
+// missing from it has both lamps unlit. A lamp is unlit when nothing under
+// the folder was measured for it, or a file under it has changed since the
+// run behind that lamp or could not be read as code.
 type Folders map[string]FolderScore
 
 // Regrouping is a proposal of the policy, resolved against a scan: the

@@ -236,7 +236,7 @@ func TestFoldersPoolEveryMeasuredFunctionUnderThem(t *testing.T) {
 		{Tree: []string{"a", "b", "z"}, Functions: []facts.PageFunction{{Name: "unmeasured"}}},
 		{Tree: []string{"top"}, Functions: fns(5)},
 	}
-	got := Folders(modules, nil)
+	got := Folders(modules, nil, nil)
 	a, ok := got["a"]
 	if !ok || a.Grade != facts.Green || a.Functions != 21 || a.Stats.Max != 20 || !near(a.Stats.Mu, 40.0/21) {
 		t.Fatalf("a = %+v %+v", a, a.Stats)
@@ -270,7 +270,7 @@ func TestAFolderThatHoldsAFileChangedSinceTheTestsHasNoGrade(t *testing.T) {
 			files[file] = true
 		}
 		var out []string
-		for folder := range Folders(modules, files) {
+		for folder := range Folders(modules, files, nil) {
 			out = append(out, folder)
 		}
 		sort.Strings(out)

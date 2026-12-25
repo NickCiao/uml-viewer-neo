@@ -20,6 +20,38 @@ import (
 // on those lines now. When umlv is to run the tests it keeps what each
 // file held when it was scanned, beside the reports in .umlv/raw, and a
 // file that holds something else when the report is read is left unscored.
+// A mutation report tells its mutants by line as well, and the same is
+// kept of a run of the mutation tool.
+
+// job is one of the two things umlv runs a source's own tools for: its
+// tests with coverage, which the first lamps are read from, and its
+// mutation tool, for the second. Each writes a report, and umlv keeps a
+// memory of each run it makes. The rest is how a job is spoken of.
+type job struct {
+	// kept names the memory of a run: <language>.<kept>.json.
+	kept string
+	// report is what the job's report is called, and flag what asks for it.
+	report, flag string
+	// who runs, as a sentence starts with it, the same with its article,
+	// and the word that stands for it.
+	who, the, they string
+	// lost is what a file that has changed since is without, said of "its"
+	// or "their" functions.
+	lost string
+	// hint says what the language's tool needs, when no report appears.
+	hint func(l lang.Language) string
+}
+
+var (
+	covering = job{
+		kept: "tested", report: "coverage report", flag: "--metrics", who: "tests", the: "the tests", they: "they",
+		lost: "%s functions are not measured", hint: func(l lang.Language) string { return l.CoverageHint },
+	}
+	mutating = job{
+		kept: "mutated", report: "mutation report", flag: "--mutate", who: "the mutation tool", the: "the mutation tool", they: "it",
+		lost: "the mutants of %s functions are not counted", hint: func(l lang.Language) string { return l.MutateHint },
+	}
+)
 
 // held is what each file of a source held, as a hash of its bytes, by the
 // file's path in the repo. Only files with functions are in it: no other
@@ -42,14 +74,14 @@ func holds(root string, scan facts.Scan, wanted func(file string) bool) held {
 	return h
 }
 
-// before is what the files of a scan just made hold, when the tests are to
-// run: taken then, ahead of every source's tests, a file saved while any
-// of them run is one that has changed.
-func before(root string, scan facts.Scan, tests bool) held {
-	if !tests {
+// before is what the files of a scan just made hold, when the tests or the
+// mutation tool are to run: taken then, ahead of every source's run, a file
+// saved while any of them runs is one that has changed.
+func before(root string, scan facts.Scan, runs bool) held {
+	if !runs {
 		return nil
 	}
-	return holds(root, scan, func(string) bool { return true })
+	return holds(root, scan, all)
 }
 
 // memory is what umlv keeps of a test run it made: the report the run
@@ -82,15 +114,16 @@ func (m memory) of(report string) held {
 // sum is a hash of data, as text.
 func sum(data []byte) string { return fmt.Sprintf("%x", sha256.Sum256(data)) }
 
-// memoryFile is where the memory of a source's last test run is kept.
-func memoryFile(root string, src lang.Source) string {
-	return filepath.Join(root, ".umlv", "raw", filepath.FromSlash(src.Root), src.Lang.Name+".tested.json")
+// memoryFile is where the memory of a source's last run of the job is kept.
+func (k job) memoryFile(root string, src lang.Source) string {
+	return filepath.Join(root, ".umlv", "raw", filepath.FromSlash(src.Root), src.Lang.Name+"."+k.kept+".json")
 }
 
-// recall reads what is kept of a source's last test run, if anything is.
-func recall(root string, src lang.Source) (memory, bool) {
+// recall reads what is kept of a source's last run of the job, if anything
+// is.
+func (k job) recall(root string, src lang.Source) (memory, bool) {
 	var m memory
-	data, err := os.ReadFile(memoryFile(root, src))
+	data, err := os.ReadFile(k.memoryFile(root, src))
 	return m, err == nil && json.Unmarshal(data, &m) == nil
 }
 
@@ -99,14 +132,14 @@ func recall(root string, src lang.Source) (memory, bool) {
 // of the report's bytes. inPlace is that of the report in its place now,
 // which this run's is about to take: what was kept of that one is kept
 // with it, whichever run wrote it, and nothing of any other.
-func remember(root string, src lang.Source, report string, before held, inPlace string, stderr io.Writer) {
+func (k job) remember(root string, src lang.Source, report string, before held, inPlace string, stderr io.Writer) {
 	m := memory{Report: report, Files: before}
-	if kept, _ := recall(root, src); inPlace != report && kept.of(inPlace) != nil {
+	if kept, _ := k.recall(root, src); inPlace != report && kept.of(inPlace) != nil {
 		m.Was = &memory{Report: inPlace, Files: kept.of(inPlace)}
 	}
 	data, _ := json.Marshal(m)
-	if err := put(memoryFile(root, src), data); err != nil {
-		fmt.Fprintf(stderr, "umlv: could not keep what the files held when the tests ran, so later runs will not tell a file that has changed since: %v\n", err)
+	if err := put(k.memoryFile(root, src), data); err != nil {
+		fmt.Fprintf(stderr, "umlv: could not keep what the files held when %s ran, so later runs will not tell a file that has changed since: %v\n", k.the, err)
 	}
 }
 
@@ -127,36 +160,72 @@ func sumOf(file string) string {
 	return sum(data)
 }
 
-// placed ends a test run of the part's that ran to its end: what umlv keeps
-// of the run is written first, and then its report is put in place, which
-// is where the command reads it. Whoever reads the two in between finds
-// the report before it, which is kept as well. It reports whether the
-// report is where it is read.
-func placed(root, place string, p part, run attempt, stderr io.Writer) bool {
+// placed ends a run of the part's that ran to its end: what umlv keeps of
+// the run is written first, and then its report is put in place, which is
+// where the command reads it. Whoever reads the two in between finds the
+// report before it, which is kept as well. It reports whether the report
+// is where it is read.
+func (k job) placed(root, place string, p part, run attempt, stderr io.Writer) bool {
 	if fresh := sumOf(run.Fresh()); fresh != "" {
-		remember(root, p.src, fresh, p.before, sumOf(place), stderr)
+		k.remember(root, p.src, fresh, p.before, sumOf(place), stderr)
 	}
 	left, err := run.Place()
 	if err != nil {
-		fmt.Fprintf(stderr, "umlv: could not put the coverage report in its place: %v\n", err)
+		fmt.Fprintf(stderr, "umlv: could not put the %s in its place: %v\n", k.report, err)
 		return false
 	}
 	if left != nil {
-		fmt.Fprintf(stderr, "umlv: the coverage report is in its place, but not all that the tests wrote beside it: %v\n", left)
+		fmt.Fprintf(stderr, "umlv: the %s is in its place, but not all that %s wrote beside it: %v\n", k.report, k.the, left)
 	}
 	return true
 }
 
-// ran is what the source's files held when the tests that wrote the report
+// ran is what the source's files held when the run that wrote the report
 // began; report is the hash of the report's bytes. before is that for a
 // run umlv has just made; with none, it is what was kept of the run that
 // wrote this report, or nil for a report umlv knows nothing of.
-func ran(root string, src lang.Source, report string, before held) held {
+func (k job) ran(root string, src lang.Source, report string, before held) held {
 	if before != nil {
 		return before
 	}
-	m, _ := recall(root, src)
+	m, _ := k.recall(root, src)
 	return m.of(report)
+}
+
+// all is every file, for holds to read.
+func all(string) bool { return true }
+
+// mutantsSince takes out of the report the mutants in each of the scan's
+// files that holds something else than it did when the mutation tool
+// began, and notes the file in changed: a mutant is told by its line, and
+// the file may have other code on it now. Every file with functions is
+// asked, one that has them only now as well: the tool never saw it as it
+// is. With then unknown, nothing is taken out.
+func mutantsSince(then held, root string, scan facts.Scan, report *metrics.Mutations, changed map[string]bool) {
+	if then == nil {
+		return
+	}
+	for file, sum := range holds(root, scan, all) {
+		if then[file] != sum {
+			changed[file] = true
+		}
+	}
+	report.Mutants = slices.DeleteFunc(report.Mutants, func(m metrics.Mutant) bool { return changed[m.File] })
+}
+
+// onPage is the changed files that hold a function of a module on the
+// page, in the order of their names.
+func onPage(scan facts.Scan, changed map[string]bool) []string {
+	var files []string
+	for _, m := range scan.Modules {
+		for _, f := range m.Functions {
+			if changed[f.File] {
+				files = append(files, f.File)
+			}
+		}
+	}
+	slices.Sort(files)
+	return slices.Compact(files)
 }
 
 // changedSince takes out of cov each of the scan's files that holds
@@ -211,9 +280,9 @@ func aFew(files []string) string {
 }
 
 // sayStale warns of the files whose functions are not measured because
-// they have changed since the tests began, and says what measures them
-// again. After a test run of this very scan, they changed during it.
-func sayStale(stale []string, tested bool, stderr io.Writer) {
+// they have changed since the job's run began, and says what measures them
+// again. After a run of this very scan, they changed during it.
+func (k job) sayStale(stale []string, ranNow bool, stderr io.Writer) {
 	if len(stale) == 0 {
 		return
 	}
@@ -221,9 +290,9 @@ func sayStale(stale []string, tested bool, stderr io.Writer) {
 	if len(stale) == 1 {
 		what, have, their = "file", "has ", "its"
 	}
-	when, again := have+"changed since the tests last ran", "Run umlv --metrics to measure them again."
-	if tested {
-		when, again = "changed while the tests ran", "Run umlv --metrics again to measure them."
+	when, again := have+"changed since "+k.the+" last ran", "Run umlv "+k.flag+" to measure them again."
+	if ranNow {
+		when, again = "changed while "+k.the+" ran", "Run umlv "+k.flag+" again to measure them."
 	}
-	fmt.Fprintf(stderr, "umlv: %d %s %s, so %s functions are not measured: %s. %s\n", len(stale), what, when, their, aFew(stale), again)
+	fmt.Fprintf(stderr, "umlv: %d %s %s, so %s: %s. %s\n", len(stale), what, when, fmt.Sprintf(k.lost, their), aFew(stale), again)
 }

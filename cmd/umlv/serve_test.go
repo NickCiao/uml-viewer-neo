@@ -626,7 +626,7 @@ func TestTestsThatDieOfTheStopAreNotSpokenOf(t *testing.T) {
 		{"ended as if all were well, as umlv was stopped", stopped, nil, false, ""},
 	} {
 		var said bytes.Buffer
-		if ran := ended(c.ctx, c.err, &said); ran != c.ran || said.String() != c.says {
+		if ran := covering.ended(c.ctx, c.err, &said); ran != c.ran || said.String() != c.says {
 			t.Errorf("tests that %s: ran %v, said %q; want %v and %q", c.what, ran, said.String(), c.ran, c.says)
 		}
 	}
@@ -637,7 +637,7 @@ func TestTestsThatDieOfTheStopAreNotSpokenOf(t *testing.T) {
 	var said bytes.Buffer
 	dies := metrics.Command{Args: []string{"sh", "-c", "kill -INT $$"}, Report: "r.out"}
 	dir := t.TempDir()
-	if _, ran := runTests(ctx, dir, dir, lang.Source{Lang: golang.Lang}, true, dies, &said); ran || strings.Contains(said.String(), "tests exited") {
+	if _, ran := covering.run(ctx, dir, dir, lang.Source{Lang: golang.Lang}, true, dies, &said); ran || strings.Contains(said.String(), "tests exited") {
 		t.Errorf("tests that died of a signal 10 ms before umlv was stopped: said %q; want only that they were run", said.String())
 	}
 }
@@ -770,7 +770,7 @@ func TestTestsThatEndWellJustBeforeUmlvHearsOfTheStopDidNotRunToTheirEnd(t *test
 	defer cancel()
 	time.AfterFunc(20*time.Millisecond, cancel)
 	var said bytes.Buffer
-	if ended(ctx, nil, &said) || said.Len() != 0 {
+	if covering.ended(ctx, nil, &said) || said.Len() != 0 {
 		t.Errorf("tests that ended well a moment before the stop was heard ran to their end, or were spoken of: %q", said.String())
 	}
 }

@@ -1367,7 +1367,7 @@ func TestTheWarningOfChangedFilesNamesAFewAndCountsTheRest(t *testing.T) {
 		{[]string{"a.go", "b.go"}, true, "umlv: 2 files changed while the tests ran, so their functions are not measured: a.go, b.go. Run umlv --metrics again to measure them.\n"},
 	} {
 		var said strings.Builder
-		if sayStale(c.stale, c.tested, &said); said.String() != c.want {
+		if covering.sayStale(c.stale, c.tested, &said); said.String() != c.want {
 			t.Errorf("of %v umlv said %q, want %q", c.stale, said.String(), c.want)
 		}
 	}

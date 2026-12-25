@@ -18,12 +18,17 @@ import (
 // they have changed since the tests ran: nothing that has one is graded.
 // StaleKnown is whether those are all of them. Nor is anything graded that
 // has a file its scanner could not read as code, which each module of the
-// scan says for itself.
+// scan says for itself. Mutation is set when a mutation report was read,
+// and Mutants is then what the reports say of the scan's functions: the
+// second lamps are read from them, and are unlit for the same reasons, the
+// files changed since the mutation tool ran being Mutation's own Stale.
 type Options struct {
 	Repo, ScannedAt, CoverageAt, EditorPrefix string
 	Stale, Libraries                          []string
 	StaleKnown                                bool
 	Bands                                     map[string]string
+	Mutation                                  *facts.PageMutation
+	Mutants                                   facts.Mutated
 	Levels                                    int
 	Ranks                                     map[string]int
 	Proposals                                 []facts.Regrouping
@@ -40,30 +45,37 @@ func Build(scan facts.Scan, scores facts.Scores, o Options) facts.Page {
 			declared[facts.TypeRef{Module: m.ID, Type: t.Name}] = true
 		}
 	}
-	used, changed := map[string]bool{}, map[string]bool{}
+	used, changed := map[string]bool{}, since{tests: map[string]bool{}, mutants: map[string]bool{}}
 	for _, file := range o.Stale {
-		changed[file] = true
+		changed.tests[file] = true
+	}
+	if o.Mutation != nil {
+		for _, file := range o.Mutation.Stale {
+			changed.mutants[file] = true
+		}
 	}
 	p := facts.Page{
 		Repo: o.Repo, ScannedAt: o.ScannedAt, CoverageAt: o.CoverageAt, Stale: o.Stale, StaleKnown: o.StaleKnown,
-		EditorPrefix: o.EditorPrefix, Bands: o.Bands, Levels: o.Levels, Notes: scan.Notes,
+		EditorPrefix: o.EditorPrefix, Bands: o.Bands, Mutation: o.Mutation, Levels: o.Levels, Notes: scan.Notes,
 		Modules: []facts.PageModule{}, Libraries: []facts.Library{},
 	}
 	for _, m := range scan.Modules {
 		score, measured := gradable(m, scores)
+		made, mutated := mutable(m, o)
 		pm := facts.PageModule{
 			ID: m.ID, Lang: m.Lang, Tree: tree(m), Name: m.Name, Source: m.Source(), Grade: facts.Unlit, Level: o.Ranks[m.ID],
-			Functions: functions(m, score), Uses: uses(m, ids, o.Libraries, used), Unread: m.Unread,
+			Functions: functions(m, score, made), Uses: uses(m, ids, o.Libraries, used), Unread: m.Unread,
 		}
 		pm.Breaks, pm.Kinds = breaks(pm, o.Ranks), kinds(m, ids)
-		if measured && !changedIn(pm.Functions, changed) {
+		if measured && !changedIn(pm.Functions, changed.tests) {
 			pm.Grade, pm.Stats = score.Grade, score.Stats
 		}
-		pm.Types, pm.Funcs = types(m, pm.Functions, measured, declared, changed)
+		pm.Mutation = killed(pm.Functions, mutated, changed.mutants)
+		pm.Types, pm.Funcs = types(m, pm.Functions, lit{measured, mutated}, declared, changed)
 		p.Modules = append(p.Modules, pm)
 	}
 	sort.Slice(p.Modules, func(i, j int) bool { return p.Modules[i].ID < p.Modules[j].ID })
-	p.Folders = metrics.Folders(p.Modules, changed)
+	p.Folders = metrics.Folders(p.Modules, changed.tests, changed.mutants)
 	for _, r := range o.Proposals {
 		p.Proposals = append(p.Proposals, proposal(p.Modules, r, changed))
 	}
@@ -73,6 +85,26 @@ func Build(scan facts.Scan, scores facts.Scores, o Options) facts.Page {
 		}
 	}
 	return p
+}
+
+// since is the files that have changed since each of the two runs a page's
+// lamps are read from: of the tests, and of the mutation tool.
+type since struct{ tests, mutants map[string]bool }
+
+// lit is whether a module may have each of its two lamps lit at all: it was
+// measured by the tests, and by the mutation tool.
+type lit struct{ measured, mutated bool }
+
+// mutable is the judged mutants of a module's functions, and whether the
+// module may have its second lamp lit on them: a mutation report of its
+// source was read, and every file of it was read as code, as for the first
+// lamp.
+func mutable(m facts.Module, o Options) (map[string]facts.Mutants, bool) {
+	if o.Mutation == nil {
+		return nil, false // no report was read: there are no mutants to speak of
+	}
+	made, mutated := o.Mutants[m.ID]
+	return made, mutated && len(m.Unread) == 0
 }
 
 // gradable is a module's score, and whether the module may be graded on it:
@@ -86,14 +118,18 @@ func gradable(m facts.Module, scores facts.Scores) (facts.ModuleScore, bool) {
 }
 
 // functions is a module's functions as the page shows them, each with its
-// coverage and CRAP when the score has it measured.
-func functions(m facts.Module, score facts.ModuleScore) []facts.PageFunction {
+// coverage and CRAP when the score has it measured, and with its mutants
+// when any of them was judged.
+func functions(m facts.Module, score facts.ModuleScore, made map[string]facts.Mutants) []facts.PageFunction {
 	out := []facts.PageFunction{}
 	for _, f := range m.Functions {
 		pf := facts.PageFunction{Name: f.Name, File: f.File, Line: f.Start, Exported: f.Exported, CC: f.CC}
 		if fs, ok := score.Functions[f.Name]; ok {
 			cov, crap := fs.Coverage, fs.CRAP
 			pf.Coverage, pf.CRAP = &cov, &crap
+		}
+		if mutants, ok := made[f.Name]; ok {
+			pf.Mutants = &mutants
 		}
 		out = append(out, pf)
 	}
@@ -103,7 +139,7 @@ func functions(m facts.Module, score facts.ModuleScore) []facts.PageFunction {
 // proposal is the page's modules as r groups them: the tree of each one it
 // moves, the ones it leaves out, and its folders graded as the page's own
 // are, each from the measured functions under it.
-func proposal(modules []facts.PageModule, r facts.Regrouping, changed map[string]bool) facts.Proposal {
+func proposal(modules []facts.PageModule, r facts.Regrouping, changed since) facts.Proposal {
 	out := facts.Proposal{ID: r.ID, Name: r.Name, Trees: map[string][]string{}}
 	var kept []facts.PageModule
 	for _, m := range modules {
@@ -117,7 +153,7 @@ func proposal(modules []facts.PageModule, r facts.Regrouping, changed map[string
 		}
 		kept = append(kept, m)
 	}
-	out.Folders = metrics.Folders(kept, changed)
+	out.Folders = metrics.Folders(kept, changed.tests, changed.mutants)
 	return out
 }
 
@@ -169,7 +205,7 @@ func kinds(m facts.Module, ids map[string]bool) map[string]string {
 // types gives a module's types as the page sees them, each graded on its
 // methods, and the module's other functions graded together. A module that
 // declares no types has neither: there is nothing below it to open.
-func types(m facts.Module, fns []facts.PageFunction, measured bool, declared map[facts.TypeRef]bool, changed map[string]bool) ([]facts.PageType, *facts.PageFuncs) {
+func types(m facts.Module, fns []facts.PageFunction, may lit, declared map[facts.TypeRef]bool, changed since) ([]facts.PageType, *facts.PageFuncs) {
 	if len(m.Types) == 0 {
 		return nil, nil
 	}
@@ -185,14 +221,16 @@ func types(m facts.Module, fns []facts.PageFunction, measured bool, declared map
 	out := make([]facts.PageType, 0, len(m.Types))
 	for _, t := range m.Types {
 		pt := facts.PageType{Name: t.Name, Interface: t.Interface, File: t.File, Line: t.Line, Uses: onPage(t.Uses, declared)}
-		pt.Grade, pt.Stats = pooled(methods[t.Name], measured, changed)
+		pt.Grade, pt.Stats = pooled(methods[t.Name], may.measured, changed.tests)
+		pt.Mutation = killed(methods[t.Name], may.mutated, changed.mutants)
 		out = append(out, pt)
 	}
 	funcs := &facts.PageFuncs{Uses: onPage(m.FuncUses, declared)}
 	if len(others) == 0 && len(funcs.Uses) == 0 {
 		return out, nil
 	}
-	funcs.Grade, funcs.Stats = pooled(others, measured, changed)
+	funcs.Grade, funcs.Stats = pooled(others, may.measured, changed.tests)
+	funcs.Mutation = killed(others, may.mutated, changed.mutants)
 	return out, funcs
 }
 
@@ -228,6 +266,22 @@ func pooled(fns []facts.PageFunction, measured bool, changed map[string]bool) (f
 	}
 	stats := metrics.StatsOf(craps)
 	return metrics.GradeOf(stats), stats
+}
+
+// killed is the second lamp of some of a module's functions taken together,
+// as pooled is their first: unlit when the module may not have it lit, one
+// of them has changed since the mutation tool ran, or none of them has a
+// judged mutant, and green with no mutants when there are no functions to
+// make any of. A function no mutant was judged in says nothing: the tool
+// may have found nothing to change in it, or have been told to leave it.
+func killed(fns []facts.PageFunction, mutated bool, changed map[string]bool) *facts.Mutation {
+	switch {
+	case !mutated || changedIn(fns, changed):
+		return nil
+	case len(fns) == 0:
+		return &facts.Mutation{Grade: facts.Green}
+	}
+	return metrics.KilledOf(metrics.MutantsOf(fns))
 }
 
 // onPage keeps the uses of types that are on the page: omit can take a

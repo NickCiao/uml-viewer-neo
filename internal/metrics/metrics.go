@@ -35,11 +35,11 @@ type Coverage struct {
 	Units []Unit
 }
 
-// Command runs a repo's tests with coverage. In Args, {report} becomes the
-// absolute path the run is to write its report to, and {reportdir} the
-// folder that is in. Report is where the report is read, relative to the
-// folder the command runs in unless it is absolute. Note, when set, is
-// something the person should be told when the command runs.
+// Command runs a repo's tests with coverage, or its mutation tool. In Args,
+// {report} becomes the absolute path the run is to write its report to, and
+// {reportdir} the folder that is in. Report is where the report is read,
+// relative to the folder the command runs in unless it is absolute. Note,
+// when set, is something the person should be told when the command runs.
 type Command struct {
 	Args, Env []string
 	Report    string
@@ -247,26 +247,39 @@ func holding(modules []facts.PageModule, changed map[string]bool) map[string]boo
 // the functions left would pass for all of them, and the lamp could turn
 // green for a file being saved. Nor has a folder that holds a module with a
 // file that could not be read as code, for the same reason.
-func Folders(modules []facts.PageModule, changed map[string]bool) facts.Folders {
-	pools, folders := map[string][]float64{}, map[string]bool{}
+//
+// A folder's second lamp is read the same way, from the judged mutants of
+// every function under it, and is unlit for the same reasons: its files
+// that have changed since the mutation tool ran are those in
+// mutantsChanged. Either lamp can be lit without the other.
+func Folders(modules []facts.PageModule, changed, mutantsChanged map[string]bool) facts.Folders {
+	pools, mutants, folders := map[string][]float64{}, map[string]facts.Mutants{}, map[string]bool{}
 	for _, m := range modules {
-		craps := scored(m)
+		craps, made := scored(m), MutantsOf(m.Functions)
 		// Depth len(m.Tree) is the module's own path, which is a folder too
 		// when other modules sit under it (a Go package with sub-packages).
 		for depth := 1; depth <= len(m.Tree); depth++ {
 			key := strings.Join(m.Tree[:depth], "/")
 			pools[key] = append(pools[key], craps...)
+			mutants[key] = mutants[key].Plus(made)
 			folders[key] = folders[key] || depth < len(m.Tree)
 		}
 	}
 	for key := range holding(modules, changed) {
 		delete(pools, key)
 	}
+	for key := range holding(modules, mutantsChanged) {
+		delete(mutants, key)
+	}
 	out := facts.Folders{}
-	for key, craps := range pools {
-		if folders[key] && len(craps) > 0 {
-			stats := StatsOf(craps)
-			out[key] = facts.FolderScore{Grade: GradeOf(stats), Stats: stats, Functions: len(craps)}
+	for key, isFolder := range folders {
+		score := facts.FolderScore{Grade: facts.Unlit, Mutation: KilledOf(mutants[key])}
+		if craps := pools[key]; len(craps) > 0 {
+			score.Stats, score.Functions = StatsOf(craps), len(craps)
+			score.Grade = GradeOf(score.Stats)
+		}
+		if isFolder && (score.Stats != nil || score.Mutation != nil) {
+			out[key] = score
 		}
 	}
 	return out

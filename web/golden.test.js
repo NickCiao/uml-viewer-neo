@@ -12,6 +12,8 @@ import { renderDiagram, renderHeader, renderCard } from './render.js';
 import { zoo } from './testdata/zoo.js';
 
 const shop = JSON.parse(readFileSync(new URL('./testdata/shop.page.json', import.meta.url)));
+// The same shop with a mutation report read: every box has a second lamp.
+const mutants = JSON.parse(readFileSync(new URL('./testdata/shop.mutants.page.json', import.meta.url)));
 const FILE = new URL('./testdata/rendered.golden.txt', import.meta.url);
 
 // Positions as plain as a layout can be: one box below the other, each arrow a straight line.
@@ -57,6 +59,13 @@ function everything() {
   // the basket nor the folder it is in has a grade
   const broken = { ...shop, folders: {}, modules: shop.modules.map((m) => (m.id === 'src/cart/basket.ts'
     ? { ...m, grade: 'unlit', stats: undefined, unread: [{ file: 'src/cart/more.ts', line: 7, why: "'}' expected." }] } : m)) };
+  // the shop with checkout changed since the mutation tool ran: its mutants are not counted, and its grade stands
+  const lateMutants = { ...mutants, mutation: { ...mutants.mutation, stale: ['src/checkout.ts'] }, modules: mutants.modules.map((m) => (m.id === 'src/checkout.ts'
+    ? { ...m, mutation: undefined, functions: m.functions.map((f) => ({ ...f, mutants: undefined })) } : m)) };
+  // and with the mutation tool run and no tests: the second lamps are lit and the first are not
+  const onlyMutants = { ...mutants, coverageAt: undefined, folders: { cart: { grade: 'unlit', functions: 0, mutation: mutants.folders.cart.mutation } },
+    modules: mutants.modules.map((m) => ({ ...m, grade: 'unlit', stats: undefined, functions: m.functions.map((f) => ({ ...f, coverage: undefined, crap: undefined })) })) };
+  const salesMutants = proposed(mutants, 'sales-as-one');
   return [
     ...drawings('shop', shop, viewAt(shop, [])),
     ...drawings('shop, cart/', shop, viewAt(shop, ['cart'])),
@@ -68,6 +77,11 @@ function everything() {
     ...drawings('shop, part of basket changed, from the top', part, viewAt(part, [])).filter(([name]) => /card of cart$/.test(name)),
     ...drawings('shop, a file of basket unread', broken, viewAt(broken, ['cart'])).filter(([name]) => /header$|card of cart\/basket$/.test(name)),
     ...drawings('shop, a file of basket unread, from the top', broken, viewAt(broken, [])).filter(([name]) => /card of cart$/.test(name)),
+    ...drawings('shop with mutants', mutants, viewAt(mutants, [])),
+    ...drawings('shop with mutants, cart/', mutants, viewAt(mutants, ['cart'])),
+    ...drawings('shop with mutants, as proposed', salesMutants, viewAt(salesMutants, [])).filter(([name]) => /header$|diagram$|card of sales$/.test(name)),
+    ...drawings('shop with mutants, checkout changed', lateMutants, viewAt(lateMutants, [])).filter(([name]) => /header$|diagram$|card of checkout$/.test(name)),
+    ...drawings('shop with only mutants', onlyMutants, viewAt(onlyMutants, [])).filter(([name]) => /header$|diagram$|card of (checkout|cart)$/.test(name)),
     ...drawings('zoo', zoo, viewAt(zoo, [])),
     ...drawings('zoo, sql/', zoo, viewAt(zoo, ['sql'])),
     ...drawings('zoo, types of ports', zoo, typesAt(zoo, ['ports'])),

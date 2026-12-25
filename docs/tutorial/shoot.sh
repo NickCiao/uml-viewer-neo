@@ -38,3 +38,13 @@ shot measured "$PAGE" 600
 shot orders "$PAGE#f=orders" 340
 shot card "$PAGE#s=report" 600
 shot orders-card "$PAGE#s=orders" 600
+
+# Last, with the mutation tool run as well: every picture above has one lamp
+# a box, and this one two. It needs gremlins, which is not part of Go; with
+# none on PATH the picture is left as it is.
+if command -v gremlins >/dev/null; then
+  go run ./cmd/umlv --mutate --no-open "$TMP/bakery" >/dev/null
+  shot mutants "$PAGE#f=orders&s=orders/checkout" 600
+else
+  echo "shoot.sh: no gremlins on PATH, so mutants.png was not shot again" >&2
+fi

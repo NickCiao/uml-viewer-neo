@@ -1,0 +1,928 @@
+{
+ "schema_version": 1,
+ "go_module": "bakery",
+ "files": [
+  {
+   "file_name": "cmd/bakery/main.go",
+   "mutations": [
+    {
+     "id": "cmd/bakery/main.go:main:CONDITIONALS_NEGATION#1",
+     "package": "bakery/cmd/bakery",
+     "function": "main",
+     "type": "CONDITIONALS_NEGATION",
+     "status": "NOT COVERED",
+     "line": 27,
+     "column": 9,
+     "end_line": 27,
+     "end_column": 11
+    }
+   ]
+  },
+  {
+   "file_name": "money/money.go",
+   "mutations": [
+    {
+     "id": "money/money.go:Cents.String:INVERT_NEGATIVES#1",
+     "package": "bakery/money",
+     "function": "Cents.String",
+     "type": "INVERT_NEGATIVES",
+     "status": "KILLED",
+     "original": "\t\tsign, c = \"-\", -c",
+     "mutated": "\t\tsign, c = \"-\", +c",
+     "tests_run": [
+      "bakery/money.TestString"
+     ],
+     "killed_by": [
+      "bakery/money.TestString"
+     ],
+     "elapsed": 0.335920202,
+     "timeout_used": 5,
+     "line": 13,
+     "column": 18,
+     "end_line": 13,
+     "end_column": 19
+    },
+    {
+     "id": "money/money.go:Cents.String:CONDITIONALS_BOUNDARY#1",
+     "package": "bakery/money",
+     "function": "Cents.String",
+     "type": "CONDITIONALS_BOUNDARY",
+     "status": "LIVED",
+     "original": "\tif c < 0 {",
+     "mutated": "\tif c <= 0 {",
+     "tests_run": [
+      "bakery/money.TestString"
+     ],
+     "elapsed": 0.377168481,
+     "timeout_used": 5,
+     "line": 12,
+     "column": 7,
+     "end_line": 12,
+     "end_column": 8
+    },
+    {
+     "id": "money/money.go:Cents.String:CONDITIONALS_NEGATION#1",
+     "package": "bakery/money",
+     "function": "Cents.String",
+     "type": "CONDITIONALS_NEGATION",
+     "status": "KILLED",
+     "original": "\tif c < 0 {",
+     "mutated": "\tif c >= 0 {",
+     "tests_run": [
+      "bakery/money.TestString"
+     ],
+     "killed_by": [
+      "bakery/money.TestString"
+     ],
+     "elapsed": 0.376959081,
+     "timeout_used": 5,
+     "line": 12,
+     "column": 7,
+     "end_line": 12,
+     "end_column": 8
+    },
+    {
+     "id": "money/money.go:Cents.Percent:ARITHMETIC_BASE#1",
+     "package": "bakery/money",
+     "function": "Cents.Percent",
+     "type": "ARITHMETIC_BASE",
+     "status": "KILLED",
+     "original": "func (c Cents) Percent(p int) Cents { return c * Cents(p) / 100 }",
+     "mutated": "func (c Cents) Percent(p int) Cents { return c * Cents(p) * 100 }",
+     "tests_run": [
+      "bakery/money.TestPercent"
+     ],
+     "killed_by": [
+      "bakery/money.TestPercent"
+     ],
+     "elapsed": 0.357184427,
+     "timeout_used": 5,
+     "line": 19,
+     "column": 59,
+     "end_line": 19,
+     "end_column": 60
+    },
+    {
+     "id": "money/money.go:Cents.String:ARITHMETIC_BASE#1",
+     "package": "bakery/money",
+     "function": "Cents.String",
+     "type": "ARITHMETIC_BASE",
+     "status": "KILLED",
+     "original": "\treturn fmt.Sprintf(\"%s$%d.%02d\", sign, c/100, c%100)",
+     "mutated": "\treturn fmt.Sprintf(\"%s$%d.%02d\", sign, c*100, c%100)",
+     "tests_run": [
+      "bakery/money.TestString"
+     ],
+     "killed_by": [
+      "bakery/money.TestString"
+     ],
+     "elapsed": 0.40426137,
+     "timeout_used": 5,
+     "line": 15,
+     "column": 42,
+     "end_line": 15,
+     "end_column": 43
+    },
+    {
+     "id": "money/money.go:Cents.Percent:ARITHMETIC_BASE#2",
+     "package": "bakery/money",
+     "function": "Cents.Percent",
+     "type": "ARITHMETIC_BASE",
+     "status": "KILLED",
+     "original": "func (c Cents) Percent(p int) Cents { return c * Cents(p) / 100 }",
+     "mutated": "func (c Cents) Percent(p int) Cents { return c / Cents(p) / 100 }",
+     "tests_run": [
+      "bakery/money.TestPercent"
+     ],
+     "killed_by": [
+      "bakery/money.TestPercent"
+     ],
+     "elapsed": 0.34523958,
+     "timeout_used": 5,
+     "line": 19,
+     "column": 48,
+     "end_line": 19,
+     "end_column": 49
+    },
+    {
+     "id": "money/money.go:Cents.String:ARITHMETIC_BASE#2",
+     "package": "bakery/money",
+     "function": "Cents.String",
+     "type": "ARITHMETIC_BASE",
+     "status": "KILLED",
+     "original": "\treturn fmt.Sprintf(\"%s$%d.%02d\", sign, c/100, c%100)",
+     "mutated": "\treturn fmt.Sprintf(\"%s$%d.%02d\", sign, c/100, c*100)",
+     "tests_run": [
+      "bakery/money.TestString"
+     ],
+     "killed_by": [
+      "bakery/money.TestString"
+     ],
+     "elapsed": 0.385998773,
+     "timeout_used": 5,
+     "line": 15,
+     "column": 49,
+     "end_line": 15,
+     "end_column": 50
+    }
+   ]
+  },
+  {
+   "file_name": "menu/menu.go",
+   "mutations": [
+    {
+     "id": "menu/menu.go:Parse:CONDITIONALS_NEGATION#1",
+     "package": "bakery/menu",
+     "function": "Parse",
+     "type": "CONDITIONALS_NEGATION",
+     "status": "KILLED",
+     "original": "\tif _, err := toml.Decode(text, &file); err != nil {",
+     "mutated": "\tif _, err := toml.Decode(text, &file); err == nil {",
+     "tests_run": [
+      "bakery/menu.TestParse",
+      "bakery/menu.TestParseRejectsBrokenText"
+     ],
+     "killed_by": [
+      "bakery/menu.TestParse"
+     ],
+     "elapsed": 0.41402073,
+     "timeout_used": 5,
+     "line": 28,
+     "column": 45,
+     "end_line": 28,
+     "end_column": 47
+    }
+   ]
+  },
+  {
+   "file_name": "orders/cart/cart.go",
+   "mutations": [
+    {
+     "id": "orders/cart/cart.go:Cart.Add:INVERT_ASSIGNMENTS#1",
+     "package": "bakery/orders/cart",
+     "function": "Cart.Add",
+     "type": "INVERT_ASSIGNMENTS",
+     "status": "KILLED",
+     "original": "\t\t\tc.Lines[i].Count += n",
+     "mutated": "\t\t\tc.Lines[i].Count -= n",
+     "tests_run": [
+      "bakery/orders/cart.TestAddAndTotal"
+     ],
+     "killed_by": [
+      "bakery/orders/cart.TestAddAndTotal"
+     ],
+     "elapsed": 0.278417611,
+     "timeout_used": 5,
+     "line": 22,
+     "column": 21,
+     "end_line": 22,
+     "end_column": 23
+    },
+    {
+     "id": "orders/cart/cart.go:Cart.Add:CONDITIONALS_NEGATION#1",
+     "package": "bakery/orders/cart",
+     "function": "Cart.Add",
+     "type": "CONDITIONALS_NEGATION",
+     "status": "KILLED",
+     "original": "\t\tif c.Lines[i].Item.Name == item.Name {",
+     "mutated": "\t\tif c.Lines[i].Item.Name != item.Name {",
+     "tests_run": [
+      "bakery/orders/cart.TestAddAndTotal"
+     ],
+     "killed_by": [
+      "bakery/orders/cart.TestAddAndTotal"
+     ],
+     "elapsed": 0.306018513,
+     "timeout_used": 5,
+     "line": 21,
+     "column": 27,
+     "end_line": 21,
+     "end_column": 29
+    },
+    {
+     "id": "orders/cart/cart.go:Cart.Add:REMOVE_SELF_ASSIGNMENTS#1",
+     "package": "bakery/orders/cart",
+     "function": "Cart.Add",
+     "type": "REMOVE_SELF_ASSIGNMENTS",
+     "status": "KILLED",
+     "original": "\t\t\tc.Lines[i].Count += n",
+     "mutated": "\t\t\tc.Lines[i].Count = n",
+     "tests_run": [
+      "bakery/orders/cart.TestAddAndTotal"
+     ],
+     "killed_by": [
+      "bakery/orders/cart.TestAddAndTotal"
+     ],
+     "elapsed": 0.290755234,
+     "timeout_used": 5,
+     "line": 22,
+     "column": 21,
+     "end_line": 22,
+     "end_column": 23
+    },
+    {
+     "id": "orders/cart/cart.go:Cart.Total:INVERT_ASSIGNMENTS#1",
+     "package": "bakery/orders/cart",
+     "function": "Cart.Total",
+     "type": "INVERT_ASSIGNMENTS",
+     "status": "KILLED",
+     "original": "\t\tsum += l.Item.Price * money.Cents(l.Count)",
+     "mutated": "\t\tsum -= l.Item.Price * money.Cents(l.Count)",
+     "tests_run": [
+      "bakery/orders/cart.TestAddAndTotal"
+     ],
+     "killed_by": [
+      "bakery/orders/cart.TestAddAndTotal"
+     ],
+     "elapsed": 0.305749827,
+     "timeout_used": 5,
+     "line": 33,
+     "column": 7,
+     "end_line": 33,
+     "end_column": 9
+    },
+    {
+     "id": "orders/cart/cart.go:Cart.Total:ARITHMETIC_BASE#1",
+     "package": "bakery/orders/cart",
+     "function": "Cart.Total",
+     "type": "ARITHMETIC_BASE",
+     "status": "KILLED",
+     "original": "\t\tsum += l.Item.Price * money.Cents(l.Count)",
+     "mutated": "\t\tsum += l.Item.Price / money.Cents(l.Count)",
+     "tests_run": [
+      "bakery/orders/cart.TestAddAndTotal"
+     ],
+     "killed_by": [
+      "bakery/orders/cart.TestAddAndTotal"
+     ],
+     "elapsed": 0.301530893,
+     "timeout_used": 5,
+     "line": 33,
+     "column": 23,
+     "end_line": 33,
+     "end_column": 24
+    },
+    {
+     "id": "orders/cart/cart.go:Cart.Total:REMOVE_SELF_ASSIGNMENTS#1",
+     "package": "bakery/orders/cart",
+     "function": "Cart.Total",
+     "type": "REMOVE_SELF_ASSIGNMENTS",
+     "status": "KILLED",
+     "original": "\t\tsum += l.Item.Price * money.Cents(l.Count)",
+     "mutated": "\t\tsum = l.Item.Price * money.Cents(l.Count)",
+     "tests_run": [
+      "bakery/orders/cart.TestAddAndTotal"
+     ],
+     "killed_by": [
+      "bakery/orders/cart.TestAddAndTotal"
+     ],
+     "elapsed": 0.316581631,
+     "timeout_used": 5,
+     "line": 33,
+     "column": 7,
+     "end_line": 33,
+     "end_column": 9
+    }
+   ]
+  },
+  {
+   "file_name": "orders/checkout/checkout.go",
+   "mutations": [
+    {
+     "id": "orders/checkout/checkout.go:Pay:ARITHMETIC_BASE#1",
+     "package": "bakery/orders/checkout",
+     "function": "Pay",
+     "type": "ARITHMETIC_BASE",
+     "status": "LIVED",
+     "original": "\treturn Bill{Subtotal: c.Total(), Discount: d, Total: c.Total() - d}",
+     "mutated": "\treturn Bill{Subtotal: c.Total(), Discount: d, Total: c.Total() + d}",
+     "tests_run": [
+      "bakery/orders/checkout.TestPayWithoutACode"
+     ],
+     "elapsed": 0.301494168,
+     "timeout_used": 5,
+     "line": 19,
+     "column": 65,
+     "end_line": 19,
+     "end_column": 66
+    },
+    {
+     "id": "orders/checkout/checkout.go:Discount:CONDITIONALS_BOUNDARY#1",
+     "package": "bakery/orders/checkout",
+     "function": "Discount",
+     "type": "CONDITIONALS_BOUNDARY",
+     "status": "KILLED",
+     "original": "\t\tif at.Hour() < 9 {",
+     "mutated": "\t\tif at.Hour() <= 9 {",
+     "tests_run": [
+      "bakery/orders/checkout.TestEarlyBirdOnlyBeforeNine"
+     ],
+     "killed_by": [
+      "bakery/orders/checkout.TestEarlyBirdOnlyBeforeNine"
+     ],
+     "elapsed": 0.318640232,
+     "timeout_used": 5,
+     "line": 29,
+     "column": 16,
+     "end_line": 29,
+     "end_column": 17
+    },
+    {
+     "id": "orders/checkout/checkout.go:Discount:CONDITIONALS_NEGATION#1",
+     "package": "bakery/orders/checkout",
+     "function": "Discount",
+     "type": "CONDITIONALS_NEGATION",
+     "status": "KILLED",
+     "original": "\t\tif at.Hour() < 9 {",
+     "mutated": "\t\tif at.Hour() >= 9 {",
+     "tests_run": [
+      "bakery/orders/checkout.TestEarlyBirdOnlyBeforeNine"
+     ],
+     "killed_by": [
+      "bakery/orders/checkout.TestEarlyBirdOnlyBeforeNine"
+     ],
+     "elapsed": 0.327062181,
+     "timeout_used": 5,
+     "line": 29,
+     "column": 16,
+     "end_line": 29,
+     "end_column": 17
+    },
+    {
+     "id": "orders/checkout/checkout.go:Discount:CONDITIONALS_BOUNDARY#2",
+     "package": "bakery/orders/checkout",
+     "function": "Discount",
+     "type": "CONDITIONALS_BOUNDARY",
+     "status": "KILLED",
+     "original": "\t\t\tif l.Count >= 12 {",
+     "mutated": "\t\t\tif l.Count > 12 {",
+     "tests_run": [
+      "bakery/orders/checkout.TestDozenNeedsTwelveOfOneThing"
+     ],
+     "killed_by": [
+      "bakery/orders/checkout.TestDozenNeedsTwelveOfOneThing"
+     ],
+     "elapsed": 0.327630215,
+     "timeout_used": 5,
+     "line": 34,
+     "column": 15,
+     "end_line": 34,
+     "end_column": 17
+    },
+    {
+     "id": "orders/checkout/checkout.go:Discount:CONDITIONALS_NEGATION#2",
+     "package": "bakery/orders/checkout",
+     "function": "Discount",
+     "type": "CONDITIONALS_NEGATION",
+     "status": "KILLED",
+     "original": "\t\t\tif l.Count >= 12 {",
+     "mutated": "\t\t\tif l.Count < 12 {",
+     "tests_run": [
+      "bakery/orders/checkout.TestDozenNeedsTwelveOfOneThing"
+     ],
+     "killed_by": [
+      "bakery/orders/checkout.TestDozenNeedsTwelveOfOneThing"
+     ],
+     "elapsed": 0.341686631,
+     "timeout_used": 5,
+     "line": 34,
+     "column": 15,
+     "end_line": 34,
+     "end_column": 17
+    },
+    {
+     "id": "orders/checkout/checkout.go:Discount:CONDITIONALS_BOUNDARY#3",
+     "package": "bakery/orders/checkout",
+     "function": "Discount",
+     "type": "CONDITIONALS_BOUNDARY",
+     "status": "LIVED",
+     "original": "\t\tif total >= 1000 {",
+     "mutated": "\t\tif total > 1000 {",
+     "tests_run": [
+      "bakery/orders/checkout.TestBirthdayNeedsTenDollars"
+     ],
+     "elapsed": 0.328925899,
+     "timeout_used": 5,
+     "line": 39,
+     "column": 12,
+     "end_line": 39,
+     "end_column": 14
+    },
+    {
+     "id": "orders/checkout/checkout.go:Discount:CONDITIONALS_NEGATION#3",
+     "package": "bakery/orders/checkout",
+     "function": "Discount",
+     "type": "CONDITIONALS_NEGATION",
+     "status": "KILLED",
+     "original": "\t\tif total >= 1000 {",
+     "mutated": "\t\tif total < 1000 {",
+     "tests_run": [
+      "bakery/orders/checkout.TestBirthdayNeedsTenDollars"
+     ],
+     "killed_by": [
+      "bakery/orders/checkout.TestBirthdayNeedsTenDollars"
+     ],
+     "elapsed": 0.279432731,
+     "timeout_used": 5,
+     "line": 39,
+     "column": 12,
+     "end_line": 39,
+     "end_column": 14
+    }
+   ]
+  },
+  {
+   "file_name": "report/report.go",
+   "mutations": [
+    {
+     "id": "report/report.go:Daily:CONDITIONALS_NEGATION#1",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "CONDITIONALS_NEGATION",
+     "status": "NOT COVERED",
+     "line": 32,
+     "column": 16,
+     "end_line": 32,
+     "end_column": 18
+    },
+    {
+     "id": "report/report.go:Daily:CONDITIONALS_BOUNDARY#1",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "CONDITIONALS_BOUNDARY",
+     "status": "NOT COVERED",
+     "line": 39,
+     "column": 13,
+     "end_line": 39,
+     "end_column": 14
+    },
+    {
+     "id": "report/report.go:Daily:CONDITIONALS_NEGATION#2",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "CONDITIONALS_NEGATION",
+     "status": "NOT COVERED",
+     "line": 39,
+     "column": 13,
+     "end_line": 39,
+     "end_column": 14
+    },
+    {
+     "id": "report/report.go:Daily:INCREMENT_DECREMENT#1",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "INCREMENT_DECREMENT",
+     "status": "NOT COVERED",
+     "line": 40,
+     "column": 11,
+     "end_line": 40,
+     "end_column": 13
+    },
+    {
+     "id": "report/report.go:Daily:INCREMENT_DECREMENT#2",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "INCREMENT_DECREMENT",
+     "status": "NOT COVERED",
+     "line": 43,
+     "column": 22,
+     "end_line": 43,
+     "end_column": 24
+    },
+    {
+     "id": "report/report.go:Daily:INVERT_ASSIGNMENTS#1",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "INVERT_ASSIGNMENTS",
+     "status": "NOT COVERED",
+     "line": 45,
+     "column": 24,
+     "end_line": 45,
+     "end_column": 26
+    },
+    {
+     "id": "report/report.go:Daily:REMOVE_SELF_ASSIGNMENTS#1",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "REMOVE_SELF_ASSIGNMENTS",
+     "status": "NOT COVERED",
+     "line": 45,
+     "column": 24,
+     "end_line": 45,
+     "end_column": 26
+    },
+    {
+     "id": "report/report.go:Daily:ARITHMETIC_BASE#1",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "ARITHMETIC_BASE",
+     "status": "NOT COVERED",
+     "line": 49,
+     "column": 75,
+     "end_line": 49,
+     "end_column": 76
+    },
+    {
+     "id": "report/report.go:Daily:INVERT_NEGATIVES#1",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "INVERT_NEGATIVES",
+     "status": "NOT COVERED",
+     "line": 50,
+     "column": 19,
+     "end_line": 50,
+     "end_column": 20
+    },
+    {
+     "id": "report/report.go:Daily:INVERT_LOGICAL#1",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "INVERT_LOGICAL",
+     "status": "NOT COVERED",
+     "line": 52,
+     "column": 15,
+     "end_line": 52,
+     "end_column": 17
+    },
+    {
+     "id": "report/report.go:Daily:CONDITIONALS_BOUNDARY#2",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "CONDITIONALS_BOUNDARY",
+     "status": "NOT COVERED",
+     "line": 52,
+     "column": 8,
+     "end_line": 52,
+     "end_column": 9
+    },
+    {
+     "id": "report/report.go:Daily:CONDITIONALS_NEGATION#3",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "CONDITIONALS_NEGATION",
+     "status": "NOT COVERED",
+     "line": 52,
+     "column": 8,
+     "end_line": 52,
+     "end_column": 9
+    },
+    {
+     "id": "report/report.go:Daily:INVERT_LOGICAL#2",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "INVERT_LOGICAL",
+     "status": "NOT COVERED",
+     "line": 52,
+     "column": 28,
+     "end_line": 52,
+     "end_column": 30
+    },
+    {
+     "id": "report/report.go:Daily:CONDITIONALS_NEGATION#4",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "CONDITIONALS_NEGATION",
+     "status": "NOT COVERED",
+     "line": 52,
+     "column": 20,
+     "end_line": 52,
+     "end_column": 22
+    },
+    {
+     "id": "report/report.go:Daily:CONDITIONALS_BOUNDARY#3",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "CONDITIONALS_BOUNDARY",
+     "status": "NOT COVERED",
+     "line": 52,
+     "column": 33,
+     "end_line": 52,
+     "end_column": 34
+    },
+    {
+     "id": "report/report.go:Daily:CONDITIONALS_NEGATION#5",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "CONDITIONALS_NEGATION",
+     "status": "NOT COVERED",
+     "line": 52,
+     "column": 33,
+     "end_line": 52,
+     "end_column": 34
+    },
+    {
+     "id": "report/report.go:Daily:CONDITIONALS_BOUNDARY#4",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "CONDITIONALS_BOUNDARY",
+     "status": "NOT COVERED",
+     "line": 56,
+     "column": 13,
+     "end_line": 56,
+     "end_column": 15
+    },
+    {
+     "id": "report/report.go:Daily:CONDITIONALS_NEGATION#6",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "CONDITIONALS_NEGATION",
+     "status": "NOT COVERED",
+     "line": 56,
+     "column": 13,
+     "end_line": 56,
+     "end_column": 15
+    },
+    {
+     "id": "report/report.go:Daily:INVERT_LOGICAL#3",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "INVERT_LOGICAL",
+     "status": "NOT COVERED",
+     "line": 61,
+     "column": 15,
+     "end_line": 61,
+     "end_column": 17
+    },
+    {
+     "id": "report/report.go:Daily:CONDITIONALS_BOUNDARY#5",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "CONDITIONALS_BOUNDARY",
+     "status": "NOT COVERED",
+     "line": 61,
+     "column": 8,
+     "end_line": 61,
+     "end_column": 9
+    },
+    {
+     "id": "report/report.go:Daily:CONDITIONALS_NEGATION#7",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "CONDITIONALS_NEGATION",
+     "status": "NOT COVERED",
+     "line": 61,
+     "column": 8,
+     "end_line": 61,
+     "end_column": 9
+    },
+    {
+     "id": "report/report.go:Daily:INVERT_LOGICAL#4",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "INVERT_LOGICAL",
+     "status": "NOT COVERED",
+     "line": 61,
+     "column": 28,
+     "end_line": 61,
+     "end_column": 30
+    },
+    {
+     "id": "report/report.go:Daily:CONDITIONALS_NEGATION#8",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "CONDITIONALS_NEGATION",
+     "status": "NOT COVERED",
+     "line": 61,
+     "column": 20,
+     "end_line": 61,
+     "end_column": 22
+    },
+    {
+     "id": "report/report.go:Daily:CONDITIONALS_BOUNDARY#6",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "CONDITIONALS_BOUNDARY",
+     "status": "NOT COVERED",
+     "line": 61,
+     "column": 36,
+     "end_line": 61,
+     "end_column": 37
+    },
+    {
+     "id": "report/report.go:Daily:CONDITIONALS_NEGATION#9",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "CONDITIONALS_NEGATION",
+     "status": "NOT COVERED",
+     "line": 61,
+     "column": 36,
+     "end_line": 61,
+     "end_column": 37
+    },
+    {
+     "id": "report/report.go:Daily:CONDITIONALS_NEGATION#10",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "CONDITIONALS_NEGATION",
+     "status": "NOT COVERED",
+     "line": 65,
+     "column": 10,
+     "end_line": 65,
+     "end_column": 12
+    },
+    {
+     "id": "report/report.go:Daily:CONDITIONALS_BOUNDARY#7",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "CONDITIONALS_BOUNDARY",
+     "status": "NOT COVERED",
+     "line": 68,
+     "column": 15,
+     "end_line": 68,
+     "end_column": 16
+    },
+    {
+     "id": "report/report.go:Daily:CONDITIONALS_NEGATION#11",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "CONDITIONALS_NEGATION",
+     "status": "NOT COVERED",
+     "line": 68,
+     "column": 15,
+     "end_line": 68,
+     "end_column": 16
+    },
+    {
+     "id": "report/report.go:Daily:ARITHMETIC_BASE#2",
+     "package": "bakery/report",
+     "function": "Daily",
+     "type": "ARITHMETIC_BASE",
+     "status": "NOT COVERED",
+     "line": 68,
+     "column": 12,
+     "end_line": 68,
+     "end_column": 13
+    },
+    {
+     "id": "report/report.go:Takings:INVERT_ASSIGNMENTS#1",
+     "package": "bakery/report",
+     "function": "Takings",
+     "type": "INVERT_ASSIGNMENTS",
+     "status": "KILLED",
+     "original": "\t\tsum += s.Paid",
+     "mutated": "\t\tsum -= s.Paid",
+     "tests_run": [
+      "bakery/report.TestTakingsSubtractsRefunds"
+     ],
+     "killed_by": [
+      "bakery/report.TestTakingsSubtractsRefunds"
+     ],
+     "elapsed": 0.276062641,
+     "timeout_used": 5,
+     "line": 24,
+     "column": 7,
+     "end_line": 24,
+     "end_column": 9
+    },
+    {
+     "id": "report/report.go:Takings:REMOVE_SELF_ASSIGNMENTS#1",
+     "package": "bakery/report",
+     "function": "Takings",
+     "type": "REMOVE_SELF_ASSIGNMENTS",
+     "status": "KILLED",
+     "original": "\t\tsum += s.Paid",
+     "mutated": "\t\tsum = s.Paid",
+     "tests_run": [
+      "bakery/report.TestTakingsSubtractsRefunds"
+     ],
+     "killed_by": [
+      "bakery/report.TestTakingsSubtractsRefunds"
+     ],
+     "elapsed": 0.29073855,
+     "timeout_used": 5,
+     "line": 24,
+     "column": 7,
+     "end_line": 24,
+     "end_column": 9
+    }
+   ]
+  }
+ ],
+ "test_efficacy": 86.95652173913044,
+ "mutations_coverage": 43.39622641509434,
+ "mutants_total": 53,
+ "mutants_killed": 20,
+ "mutants_lived": 3,
+ "mutants_not_viable": 0,
+ "mutants_not_covered": 30,
+ "mutants_timed_out": 0,
+ "mutants_run_timed_out": 0,
+ "mutants_errored": 0,
+ "mutants_flaky": 0,
+ "mutants_skipped": 0,
+ "mutants_runnable": 0,
+ "elapsed_time": 1.992329515,
+ "mutator_statistics": {
+  "arithmetic_base": 8,
+  "conditionals_negation": 18,
+  "conditionals_boundary": 11,
+  "increment_decrement": 2,
+  "invert_assignments": 4,
+  "invert_logical": 4,
+  "invert_negatives": 2,
+  "remove_self_assignments": 4
+ },
+ "baseline_verified": true,
+ "verdict": {
+  "pass": true,
+  "tested": 23,
+  "matched_files": 6
+ },
+ "test_map": {
+  "tests": 10,
+  "mapped": 10,
+  "reused": 0
+ },
+ "config": {
+  "mutants.arithmetic-base.enabled": true,
+  "mutants.conditionals-boundary.enabled": true,
+  "mutants.conditionals-negation.enabled": true,
+  "mutants.increment-decrement.enabled": true,
+  "mutants.invert-assignments.enabled": true,
+  "mutants.invert-bitwise.enabled": false,
+  "mutants.invert-bwassign.enabled": true,
+  "mutants.invert-logical.enabled": true,
+  "mutants.invert-loopctrl.enabled": false,
+  "mutants.invert-negatives.enabled": true,
+  "mutants.remove-self-assignments.enabled": true,
+  "silent": false,
+  "unleash.cache-dir": "",
+  "unleash.cache-env-ignore": "",
+  "unleash.cache-salt": "",
+  "unleash.ci-output": "",
+  "unleash.compile-allowance": "2m0s",
+  "unleash.confirm-kills": 0,
+  "unleash.coverage-elapsed": "",
+  "unleash.coverage-profile": "",
+  "unleash.coverage-profile-out": "",
+  "unleash.coverpkg": "",
+  "unleash.cross-package": false,
+  "unleash.diff": "",
+  "unleash.dry-run": false,
+  "unleash.exclude-files": [],
+  "unleash.fail-on": "",
+  "unleash.integration": false,
+  "unleash.mutant": "",
+  "unleash.output": "go.mutants.json",
+  "unleash.output-diff-statuses": "",
+  "unleash.output-statuses": "",
+  "unleash.retry-timed-out": false,
+  "unleash.schemata": false,
+  "unleash.schemata-build-timeout": "0s",
+  "unleash.tags": "",
+  "unleash.test-cpu": 0,
+  "unleash.test-map-dir": "",
+  "unleash.test-map-workers": 0,
+  "unleash.test-memory-limit": "",
+  "unleash.test-selection": true,
+  "unleash.threshold.efficacy": "0",
+  "unleash.threshold.min-mutants": 0,
+  "unleash.threshold.mutant-coverage": "0",
+  "unleash.threshold.packages": null,
+  "unleash.timeout-coefficient": 0,
+  "unleash.timeout-max": "0s",
+  "unleash.timeout-min": "0s",
+  "unleash.workers": 4
+ },
+ "timeout": 5
+}
