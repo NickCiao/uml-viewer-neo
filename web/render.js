@@ -1,6 +1,6 @@
 // render.js: positions in; SVG for the diagram and HTML for the header and
 // card out, as strings. No DOM here, so all of it runs under node --test.
-import { GEOMETRY as G, own, plural, viewAt, formatHash } from './model.js';
+import { GEOMETRY as G, own, plural, viewAt, formatHash, lampsOf, lampsWidth, mutantGrade } from './model.js';
 
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESCAPES[c]);
@@ -78,14 +78,24 @@ function edgeSvg(s, e) {
     `<path class="hit" d="${d}"/><path class="${arrowClass(s, a, touches)}" d="${d}" marker-end="url(#${arrowHead(a, touches)})"/></g>`;
 }
 
+// A box's second lamp, for its mutants, on a page that has them: a square,
+// so that it is told from the first by more than where it is. It is drawn
+// as a path, since a rect in a box is the box's own outline to the styles.
+function mutantLamp(s, b, cy) {
+  if (!(s.view.lamps > 1)) return '';
+  return `<path class="lamp lamp-${mutantGrade(b)}" d="M${G.padX + G.lamp + G.lampGap},${cy - G.lamp / 2} h${G.lamp} v${G.lamp} h${-G.lamp} z">` +
+    `<title>${esc(mutantText(b))}</title></path>`;
+}
+
 function boxSvg(s, b) {
   const p = s.pos.nodes[b.key];
   const cls = classes('box', holds(b) ? 'folder' : '', selected(s, b.key), dimmed(s, b.key));
   const cy = G.padY + G.line / 2;
-  const tx = G.padX + G.lamp + G.gap;
+  const tx = G.padX + lampsWidth(s.view.lamps || 1);
   return `<g class="${cls}" data-key="${esc(b.key)}" transform="translate(${p.x},${p.y})">` +
     `<rect width="${p.w}" height="${p.h}" rx="2"/>` +
     `<circle class="lamp lamp-${b.grade}" cx="${G.padX + G.lamp / 2}" cy="${cy}" r="${G.lamp / 2}"><title>${esc(lampText(b))}</title></circle>` +
+    mutantLamp(s, b, cy) +
     `<text class="name" x="${tx}" y="${cy + 4.5}"><title>${esc(b.name)}</title>${esc(b.label)}</text>` +
     (b.detail ? `<text class="detail" x="${tx}" y="${cy + G.line + 4}">${esc(b.detail)}</text>` : '') +
     badge(b.usedBy, 'used by', p.w - 4, -9) + badge(b.uses, 'uses', p.w - 4, p.h + 14) + '</g>';
@@ -143,6 +153,20 @@ function lampText(b) {
   return `Grade: ${b.grade} (μ + σ = ${fmt(b.stats.mu + b.stats.sigma)})`;
 }
 
+// How many of some code's mutants were judged, and how many of those were
+// killed. The share is rounded down, so that it never reads as the grade
+// above the one the lamp shows.
+const judged = (k) => k.killed + k.survived + k.uncovered;
+const killedOf = (k) => `${k.killed} of ${judged(k)} mutants killed, ${Math.floor((100 * k.killed) / judged(k))}%`;
+
+// What a second lamp says to whoever points at it.
+function mutantText(b) {
+  const k = b.mutation;
+  if (!k) return 'Mutants: not measured';
+  if (judged(k) === 0) return `Mutants: ${k.grade} (no functions to mutate)`;
+  return `${holds(b) ? 'All mutants inside, taken together' : 'Mutants'}: ${k.grade} (${killedOf(k)})`;
+}
+
 // A badge counts a box's partners on one side. When an import to or from
 // one of them breaks the dependency rule it is marked ✗ and red, which is
 // the only sign of it while the partner is outside this folder or the arrows
@@ -192,10 +216,22 @@ const HERE = ' aria-current="page"';
 const address = (ui, proposal, folder) => esc(formatHash({ ...ui, proposal, folder, types: false, selected: null }) || '#');
 
 const GRADES = [['red', 'high'], ['amber', 'medium'], ['green', 'low'], ['unlit', 'not measured']];
+const counted = (counts, dot) => GRADES.map(([g, label]) => `<span><span class="${dot} lamp-${g}"></span>${counts[g]} ${label}</span>`).join(' · ');
 function lampCounts(page, counts) {
   if (!page.coverageAt) return '<span><span class="lamp-dot lamp-unlit"></span>not measured: run <code>umlv --metrics</code></span>';
-  return GRADES.map(([g, label]) => `<span><span class="lamp-dot lamp-${g}"></span>${counts[g]} ${label}</span>`).join(' · ');
+  return counted(counts, 'lamp-dot');
 }
+
+// On a page with second lamps the legend counts both kinds, each under
+// what it is read from: the round lamps first, as on a box, then the
+// square ones. High, medium and low are the risk a lamp shows, whichever
+// it is read from.
+function lamps(page, view) {
+  if (!view.mutants) return lampCounts(page, view.counts);
+  return `<span class="label">crap</span>${lampCounts(page, view.counts)}` +
+    `<span class="label">mutants</span>${counted(view.mutants, SQUARE)}`;
+}
+const SQUARE = 'lamp-dot lamp-square';
 
 // With levels in the policy, the legend also counts the imports that break them, repo-wide.
 function ruleCount(view) {
@@ -229,19 +265,28 @@ function proposalMark(page) {
 // Every function a card or the header shows is asked of, so the files of a
 // page are looked through once, and kept for as long as the page is.
 const staleFiles = new WeakMap();
-function isStale(page, f) {
-  if (!page.stale) return false;
-  if (!staleFiles.has(page.stale)) staleFiles.set(page.stale, new Set(page.stale));
-  return staleFiles.get(page.stale).has(f.file);
+function among(stale, f) {
+  if (!stale) return false;
+  if (!staleFiles.has(stale)) staleFiles.set(stale, new Set(stale));
+  return staleFiles.get(stale).has(f.file);
 }
+const isStale = (page, f) => among(page.stale, f);
+
+// The same of a file that has changed since the mutation tool ran: its
+// mutants are told by their lines as well.
+const mutantsStale = (page, f) => Boolean(page.mutation) && among(page.mutation.stale, f);
 
 // The header counts those files beside the time of the coverage they have
 // changed since: the ones with functions on this page, as a proposal can
-// leave modules out.
-function staleCount(page) {
-  const files = new Set(page.modules.flatMap((m) => m.functions).filter((f) => isStale(page, f)).map((f) => f.file));
+// leave modules out. `is` says which run they have changed since.
+function staleCount(page, is = isStale) {
+  const files = new Set(page.modules.flatMap((m) => m.functions).filter((f) => is(page, f)).map((f) => f.file));
   return files.size ? ` · <span class="stale">${plural(files.size, 'file')} changed since</span>` : '';
 }
+
+// When the mutation tool last ran, on a page with second lamps.
+const mutantTimes = (page) => (page.mutation
+  ? ` · <span class="label">mutants</span> ${stamp(page.mutation.at)}${staleCount(page, mutantsStale)}` : '');
 
 // A file that could not be read as code, having a mistake in it, has none
 // of its functions on the page, and its module no grade. The header counts
@@ -255,13 +300,13 @@ function unreadCount(page) {
 }
 
 const times = (page) => `<span class="label">scanned</span> ${stamp(page.scannedAt)}${unreadCount(page)} · <span class="label">coverage</span> ` +
-  (page.coverageAt ? stamp(page.coverageAt) : 'none yet') + staleCount(page);
+  (page.coverageAt ? stamp(page.coverageAt) : 'none yet') + staleCount(page) + mutantTimes(page);
 
 // notices is what the page has to say above the diagram: one, several or none.
 export function renderHeader(page, view, notices, ui) {
   const [joins, place] = view.types ? ['uses', 'module'] : ['imports', 'folder'];
   return `<nav class="crumbs" aria-label="Folders">${crumbs(page, view, ui)}</nav>` +
-    `<div class="legend">${lampCounts(page, view.counts)}<span>→ ${joins}</span>` +
+    `<div class="legend">${lamps(page, view)}<span>→ ${joins}</span>` +
     (view.isa ? `<span>${ISA_MARK} inherits or implements</span>` : '') + ruleCount(view) +
     `<span><b>3+2</b> partners: used by above, uses below; +n outside this ${place}</span>` +
     `<button data-toggle-arrows>arrows ${ui.arrows ? 'on' : 'off'}</button></div>` +
@@ -282,14 +327,17 @@ function libraryCard(view, lib) {
 }
 
 const moduleOf = (page, b) => (b.moduleId ? page.modules.find((x) => x.id === b.moduleId) : null);
-const cardTitle = (b) => `<h2><span class="lamp-dot lamp-${b.grade}"></span>${esc(b.name)}${holds(b) ? '/' : ''}</h2>`;
+// A box's lamps as a card or a list shows them: the second only on a page that has them.
+const second = (page, b) => (lampsOf(page) > 1 ? `<span class="${SQUARE} lamp-${mutantGrade(b)}"></span>` : '');
+const dots = (page, b) => `<span class="lamp-dot lamp-${b.grade}"></span>${second(page, b)}`;
+const cardTitle = (page, b) => `<h2>${dots(page, b)}${esc(b.name)}${holds(b) ? '/' : ''}</h2>`;
 const typesButton = (b) => (b.types ? `<p>${plural(b.types, 'type')}</p><button data-types="${esc(b.key)}">Open</button>` : '');
 
 // A box that is both a module and a folder has two grades, so the module's is
 // labelled "This module" to keep it apart from the folder's.
 function boxCard(page, view, b) {
   const m = moduleOf(page, b);
-  return cardTitle(b) +
+  return cardTitle(page, b) +
     (b.kind === 'type' ? typeSection(page, view.name, b.part, view.module.unread) : '') +
     (m ? moduleSection(page, m, b.kind === 'both' ? 'This module' : 'Grade') : '') +
     typesButton(b) +
@@ -326,12 +374,47 @@ function moduleSection(page, m, title) {
 // that has changed since the tests ran has no grade, and nor has one with
 // a file that could not be read as code: the rest of its functions are
 // listed with their scores all the same.
+// On a page with second lamps the mutants follow, read from the same
+// functions: which is why one that has only those measured lists them too.
 function gradeSection(page, m, title, unread = m.unread) {
   const why = unreadLine(page, unread) + staleLine(page, m.functions);
-  if (m.grade === 'unlit') return `<p>${title}: not measured</p>` + why + (why && m.functions.length ? functionTable(page, m.functions) : '');
-  if (!m.stats) return `<p>${title}: ${m.grade} (no functions to score)</p>`;
+  const mutants = mutantSection(page, m.mutation, m.functions, title === 'Grade' ? 'Mutants' : `${title}'s mutants`);
+  // With no grade the functions are listed all the same where the card has something to say of them:
+  // why there is none, how many of their mutants were killed, or that those are not counted.
+  const told = why || m.mutation || mutantsChanged(page, m.functions) > 0;
+  const listed = told && m.functions.length ? functionTable(page, m.functions) : '';
+  if (m.grade === 'unlit') return `<p>${title}: not measured</p>` + why + mutants + listed;
+  if (!m.stats) return `<p>${title}: ${m.grade} (no functions to score)</p>` + mutants;
   return `<p>${title}: ${m.grade} (μ + σ = ${fmt(m.stats.mu + m.stats.sigma)}; ${m.grade} is ${bandOf(page, m.grade)})</p>` +
-    statsLine(m.stats) + functionTable(page, m.functions);
+    statsLine(m.stats) + mutants + functionTable(page, m.functions);
+}
+
+// What a second lamp's grade means, in the page's own words.
+const killedBand = (page, grade) => esc((page.mutation.bands || {})[grade] || '');
+
+// A mutant that was not killed either survived the tests that ran it, or is
+// in code no test runs: the two call for different tests.
+const notKilled = (k) => `<p class="stats">${k.survived} survived · ${k.uncovered} not run by any test</p>`;
+
+// What a card says of the mutants of a module, of a type or of a folder: its
+// second lamp, and the mutants that lamp is read from. `title` says whose
+// they are, and `over` what a folder's were made of. With the lamp unlit, a
+// file changed since the mutation tool ran is the reason the card can give.
+function mutantSection(page, k, functions, title = 'Mutants', over = '') {
+  if (!page.mutation) return '';
+  if (!k) return `<p>${title}: not measured</p>` + mutantStaleLine(page, functions);
+  if (judged(k) === 0) return `<p>${title}: ${k.grade} (no functions to mutate)</p>`;
+  return `<p>${title}: ${k.grade} (${killedOf(k)}${over}; ${k.grade} is ${killedBand(page, k.grade)})</p>` + notKilled(k);
+}
+
+// What a card says of the functions in files that have changed since the
+// mutation tool ran, and what measures them again.
+const mutantsChanged = (page, functions) => functions.filter((f) => mutantsStale(page, f)).length;
+function mutantStaleLine(page, functions) {
+  const n = mutantsChanged(page, functions);
+  if (n === 0) return '';
+  const what = n === functions.length ? 'Changed' : `${n} of ${functions.length} functions are in files changed`;
+  return `<p class="stale">${what} since the mutation tool last ran, so the mutants are not counted. Run <code>umlv --mutate</code> to measure again.</p>`;
 }
 
 // The most unread files a card names: a folder can hold any number.
@@ -378,11 +461,14 @@ function staleLine(page, functions) {
   return `<p class="stale">${what} since the tests last ran, so there is no grade. Run <code>umlv --metrics</code> to measure again.</p>`;
 }
 
+// On a page with second lamps each function says how many of its mutants
+// were killed, of those judged.
 function functionTable(page, functions) {
   const fns = [...functions].sort((a, b) => (b.crap ?? -1) - (a.crap ?? -1));
   const rows = fns.map((f, i) => functionRow(page, f, i === 0)).join('');
-  return '<h3>Functions</h3><table><thead><tr><th>function</th><th>crap</th><th>cc</th><th>cov</th></tr></thead>' +
-    `<tbody>${rows}</tbody></table><p class="hint">+ callable from other modules · − not</p>`;
+  const killed = page.mutation ? ['<th>killed</th>', ' · killed: mutants killed, of those judged'] : ['', ''];
+  return `<h3>Functions</h3><table><thead><tr><th>function</th><th>crap</th><th>cc</th><th>cov</th>${killed[0]}</tr></thead>` +
+    `<tbody>${rows}</tbody></table><p class="hint">+ callable from other modules · − not${killed[1]}</p>`;
 }
 
 const orDash = (value, show) => (value != null ? show(value) : '–');
@@ -394,7 +480,18 @@ function functionRow(page, f, top) {
   return `<tr${top && f.crap != null ? ' class="worst"' : ''}>` +
     `<td>${visibility(f)} <a href="${link(page, f.file, f.line)}">${esc(f.name)}</a></td>` +
     `<td>${orDash(f.crap, fmt)}</td><td>${f.cc}</td>` +
-    `<td>${covered}</td></tr>`;
+    `<td>${covered}</td>${killedCell(page, f)}</tr>`;
+}
+
+// A function's mutants: how many were killed of those judged, with the rest
+// told apart for whoever points at it. One whose file has changed since the
+// mutation tool ran says so, and one with no mutant judged has a dash.
+function killedCell(page, f) {
+  if (!page.mutation) return '';
+  if (mutantsStale(page, f)) return '<td>changed</td>';
+  const k = f.mutants;
+  if (!k) return '<td>–</td>';
+  return `<td title="${k.killed} killed, ${k.survived} survived, ${k.uncovered} not run by any test">${k.killed}/${judged(k)}</td>`;
 }
 
 // The UML mark for whether other modules can call a function.
@@ -410,15 +507,16 @@ const inside = (page, key) => modulesIn(page, key).flatMap((m) => m.functions);
 // as a module that holds one has none; nor has a folder that holds a file
 // that could not be read as code.
 function folderGrade(page, b, named) {
-  if (!b.pool) return '<p>Grade: not measured</p>' + unreadInFolder(page, b, named) + staleLine(page, inside(page, b.key));
+  const mutants = mutantSection(page, b.mutation, inside(page, b.key), 'Mutants', ', over all the functions inside');
+  if (!b.pool) return '<p>Grade: not measured</p>' + unreadInFolder(page, b, named) + staleLine(page, inside(page, b.key)) + mutants;
   const s = b.pool.stats;
   return `<p>Grade: ${b.grade} (μ + σ = ${fmt(s.mu + s.sigma)} over all ${b.pool.functions} measured functions inside; ` +
-    `${b.grade} is ${bandOf(page, b.grade)})</p>` + statsLine(s);
+    `${b.grade} is ${bandOf(page, b.grade)})</p>` + statsLine(s) + mutants;
 }
 
 function folderSection(page, b, named) {
   const children = viewAt(page, b.key.split('/')).boxes.filter((c) => c.key !== b.key);
-  const items = children.map((c) => `<li><span class="lamp-dot lamp-${c.grade}"></span>${esc(c.label)}</li>`).join('');
+  const items = children.map((c) => `<li>${dots(page, c)}${esc(c.label)}</li>`).join('');
   const worst = b.worst ? `<p>Worst module: ${esc(b.worst.label)}, ${b.worst.grade} (μ + σ = ${fmt(b.worst.score)})</p>` : '';
   const measured = b.measured === b.modules
     ? `<p>${b.measured} of ${b.modules} measured</p>`

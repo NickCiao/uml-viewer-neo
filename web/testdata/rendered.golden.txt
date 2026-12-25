@@ -2165,6 +2165,1817 @@ checkout → sales/cart/basket</title>
 </li>
 </ul>
 
+## shop with mutants: header
+<nav class="crumbs" aria-label="Folders">
+<a href="#" data-folder="" aria-current="page">shop</a>
+</nav>
+<div class="legend">
+<span class="label">crap</span>
+<span>
+<span class="lamp-dot lamp-red">
+</span>1 high</span> · <span>
+<span class="lamp-dot lamp-amber">
+</span>1 medium</span> · <span>
+<span class="lamp-dot lamp-green">
+</span>1 low</span> · <span>
+<span class="lamp-dot lamp-unlit">
+</span>1 not measured</span>
+<span class="label">mutants</span>
+<span>
+<span class="lamp-dot lamp-square lamp-red">
+</span>1 high</span> · <span>
+<span class="lamp-dot lamp-square lamp-amber">
+</span>1 medium</span> · <span>
+<span class="lamp-dot lamp-square lamp-green">
+</span>2 low</span> · <span>
+<span class="lamp-dot lamp-square lamp-unlit">
+</span>0 not measured</span>
+<span>→ imports</span>
+<span>
+<svg class="isa-mark" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+<path class="arrow" d="M0,6 H15"/>
+<path class="isa" d="M15,1 L25,6 L15,11 z"/>
+</svg> inherits or implements</span>
+<span>
+<svg class="bad-mark" width="24" height="8" viewBox="0 0 24 8" aria-hidden="true">
+<path class="arrow bad" d="M0,4 H17"/>
+<path class="head-bad" d="M16,0 L24,4 L16,8 z"/>
+</svg> 1 import breaks the dependency rule</span>
+<span>
+<b>3+2</b> partners: used by above, uses below; +n outside this folder</span>
+<button data-toggle-arrows>arrows on</button>
+</div>
+<div class="times">
+<span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time> · <span class="label">mutants</span> <time title="2026-09-30T19:40:00Z">2026-09-30 19:40</time>
+</div>
+<nav class="diagrams" aria-label="Groupings">
+<span class="label">grouped</span> <a href="#" data-proposal="" class="here" aria-current="true">as built</a> · <a href="#p=sales-as-one" data-proposal="sales-as-one">Sales as one</a>
+</nav>
+
+## shop with mutants: header, arrows off, with a notice
+<nav class="crumbs" aria-label="Folders">
+<a href="#a=off" data-folder="" aria-current="page">shop</a>
+</nav>
+<div class="legend">
+<span class="label">crap</span>
+<span>
+<span class="lamp-dot lamp-red">
+</span>1 high</span> · <span>
+<span class="lamp-dot lamp-amber">
+</span>1 medium</span> · <span>
+<span class="lamp-dot lamp-green">
+</span>1 low</span> · <span>
+<span class="lamp-dot lamp-unlit">
+</span>1 not measured</span>
+<span class="label">mutants</span>
+<span>
+<span class="lamp-dot lamp-square lamp-red">
+</span>1 high</span> · <span>
+<span class="lamp-dot lamp-square lamp-amber">
+</span>1 medium</span> · <span>
+<span class="lamp-dot lamp-square lamp-green">
+</span>2 low</span> · <span>
+<span class="lamp-dot lamp-square lamp-unlit">
+</span>0 not measured</span>
+<span>→ imports</span>
+<span>
+<svg class="isa-mark" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+<path class="arrow" d="M0,6 H15"/>
+<path class="isa" d="M15,1 L25,6 L15,11 z"/>
+</svg> inherits or implements</span>
+<span>
+<svg class="bad-mark" width="24" height="8" viewBox="0 0 24 8" aria-hidden="true">
+<path class="arrow bad" d="M0,4 H17"/>
+<path class="head-bad" d="M16,0 L24,4 L16,8 z"/>
+</svg> 1 import breaks the dependency rule</span>
+<span>
+<b>3+2</b> partners: used by above, uses below; +n outside this folder</span>
+<button data-toggle-arrows>arrows off</button>
+</div>
+<div class="times">
+<span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time> · <span class="label">mutants</span> <time title="2026-09-30T19:40:00Z">2026-09-30 19:40</time>
+</div>
+<nav class="diagrams" aria-label="Groupings">
+<span class="label">grouped</span> <a href="#a=off" data-proposal="" class="here" aria-current="true">as built</a> · <a href="#p=sales-as-one&amp;a=off" data-proposal="sales-as-one">Sales as one</a>
+</nav>
+<p class="notice">gone/ no longer &lt;exists&gt;</p>
+
+## shop with mutants: diagram
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 498" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>checkout → zod</title>
+<path class="hit" d="M40,128 L160,360"/>
+<path class="arrow" d="M40,128 L160,360" marker-end="url(#head)"/>
+</g>
+<g class="edge">
+<title>checkout → cart/ (1 import)
+checkout → cart/basket</title>
+<path class="hit" d="M40,128 L0,0"/>
+<path class="arrow" d="M40,128 L0,0" marker-end="url(#head)"/>
+</g>
+<g class="edge">
+<title>checkout → pricing (inherits)</title>
+<path class="hit" d="M40,128 L80,180"/>
+<path class="arrow" d="M40,128 L80,180" marker-end="url(#isa)"/>
+</g>
+<g class="edge">
+<title>shop → checkout</title>
+<path class="hit" d="M120,308 L40,90"/>
+<path class="arrow" d="M120,308 L40,90" marker-end="url(#head)"/>
+</g>
+<g class="edge">
+<title>pricing → cart/ (1 import, ✗ 1 breaks the dependency rule)
+✗ pricing → cart/basket (implements)</title>
+<path class="hit" d="M80,218 L0,0"/>
+<path class="arrow bad" d="M80,218 L0,0" marker-end="url(#isa-bad)"/>
+</g>
+</g>
+<g class="box folder" data-key="cart" transform="translate(0,0)">
+<rect width="215" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 9.0)</title>
+</circle>
+<path class="lamp lamp-amber" d="M26,14 h10 v10 h-10 z">
+<title>All mutants inside, taken together: amber (7 of 9 mutants killed, 77%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>cart</title>cart/ ›</text>
+<text class="detail" x="44" y="41">2 modules · 1 measured</text>
+<text class="badge bad" x="211" y="-9" text-anchor="end">
+<title>used by: checkout, pricing ✗</title>✗ 2</text>
+</g>
+<g class="box" data-key="checkout" transform="translate(40,90)">
+<rect width="119" height="38" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 30.0)</title>
+</circle>
+<path class="lamp lamp-red" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: red (2 of 8 mutants killed, 25%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>checkout</title>checkout</text>
+<text class="badge" x="115" y="-9" text-anchor="end">
+<title>used by: shop</title>1</text>
+<text class="badge" x="115" y="52" text-anchor="end">
+<title>uses: cart, zod, pricing</title>3</text>
+</g>
+<g class="box" data-key="pricing" transform="translate(80,180)">
+<rect width="111" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 1.0)</title>
+</circle>
+<path class="lamp lamp-green" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: green (4 of 4 mutants killed, 100%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>pricing</title>pricing</text>
+<text class="badge" x="107" y="-9" text-anchor="end">
+<title>used by: checkout</title>1</text>
+<text class="badge bad" x="107" y="52" text-anchor="end">
+<title>uses: cart ✗</title>✗ 1</text>
+</g>
+<g class="box" data-key="shop" transform="translate(120,270)">
+<rect width="88" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<path class="lamp lamp-green" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: green (no functions to mutate)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>shop</title>shop</text>
+<text class="badge" x="84" y="52" text-anchor="end">
+<title>uses: checkout</title>1</text>
+</g>
+<g class="lib" data-key="lib:zod" transform="translate(160,360)">
+<ellipse cx="27" cy="14" rx="27" ry="14"/>
+<text x="27" y="18" text-anchor="middle">zod</text>
+</g>
+</svg>
+
+## shop with mutants: diagram, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 498" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+</g>
+<g class="box folder" data-key="cart" transform="translate(0,0)">
+<rect width="215" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 9.0)</title>
+</circle>
+<path class="lamp lamp-amber" d="M26,14 h10 v10 h-10 z">
+<title>All mutants inside, taken together: amber (7 of 9 mutants killed, 77%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>cart</title>cart/ ›</text>
+<text class="detail" x="44" y="41">2 modules · 1 measured</text>
+<text class="badge bad" x="211" y="-9" text-anchor="end">
+<title>used by: checkout, pricing ✗</title>✗ 2</text>
+</g>
+<g class="box" data-key="checkout" transform="translate(40,90)">
+<rect width="119" height="38" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 30.0)</title>
+</circle>
+<path class="lamp lamp-red" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: red (2 of 8 mutants killed, 25%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>checkout</title>checkout</text>
+<text class="badge" x="115" y="-9" text-anchor="end">
+<title>used by: shop</title>1</text>
+<text class="badge" x="115" y="52" text-anchor="end">
+<title>uses: cart, zod, pricing</title>3</text>
+</g>
+<g class="box" data-key="pricing" transform="translate(80,180)">
+<rect width="111" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 1.0)</title>
+</circle>
+<path class="lamp lamp-green" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: green (4 of 4 mutants killed, 100%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>pricing</title>pricing</text>
+<text class="badge" x="107" y="-9" text-anchor="end">
+<title>used by: checkout</title>1</text>
+<text class="badge bad" x="107" y="52" text-anchor="end">
+<title>uses: cart ✗</title>✗ 1</text>
+</g>
+<g class="box" data-key="shop" transform="translate(120,270)">
+<rect width="88" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<path class="lamp lamp-green" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: green (no functions to mutate)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>shop</title>shop</text>
+<text class="badge" x="84" y="52" text-anchor="end">
+<title>uses: checkout</title>1</text>
+</g>
+<g class="lib" data-key="lib:zod" transform="translate(160,360)">
+<ellipse cx="27" cy="14" rx="27" ry="14"/>
+<text x="27" y="18" text-anchor="middle">zod</text>
+</g>
+</svg>
+
+## shop with mutants: diagram, cart selected
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 498" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>checkout → zod</title>
+<path class="hit" d="M40,128 L160,360"/>
+<path class="arrow faded" d="M40,128 L160,360" marker-end="url(#head)"/>
+</g>
+<g class="edge">
+<title>checkout → cart/ (1 import)
+checkout → cart/basket</title>
+<path class="hit" d="M40,128 L0,0"/>
+<path class="arrow hi" d="M40,128 L0,0" marker-end="url(#head-hi)"/>
+</g>
+<g class="edge">
+<title>checkout → pricing (inherits)</title>
+<path class="hit" d="M40,128 L80,180"/>
+<path class="arrow faded" d="M40,128 L80,180" marker-end="url(#isa)"/>
+</g>
+<g class="edge">
+<title>shop → checkout</title>
+<path class="hit" d="M120,308 L40,90"/>
+<path class="arrow faded" d="M120,308 L40,90" marker-end="url(#head)"/>
+</g>
+<g class="edge">
+<title>pricing → cart/ (1 import, ✗ 1 breaks the dependency rule)
+✗ pricing → cart/basket (implements)</title>
+<path class="hit" d="M80,218 L0,0"/>
+<path class="arrow hi bad" d="M80,218 L0,0" marker-end="url(#isa-bad)"/>
+</g>
+</g>
+<g class="box folder selected" data-key="cart" transform="translate(0,0)">
+<rect width="215" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 9.0)</title>
+</circle>
+<path class="lamp lamp-amber" d="M26,14 h10 v10 h-10 z">
+<title>All mutants inside, taken together: amber (7 of 9 mutants killed, 77%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>cart</title>cart/ ›</text>
+<text class="detail" x="44" y="41">2 modules · 1 measured</text>
+<text class="badge bad" x="211" y="-9" text-anchor="end">
+<title>used by: checkout, pricing ✗</title>✗ 2</text>
+</g>
+<g class="box" data-key="checkout" transform="translate(40,90)">
+<rect width="119" height="38" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 30.0)</title>
+</circle>
+<path class="lamp lamp-red" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: red (2 of 8 mutants killed, 25%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>checkout</title>checkout</text>
+<text class="badge" x="115" y="-9" text-anchor="end">
+<title>used by: shop</title>1</text>
+<text class="badge" x="115" y="52" text-anchor="end">
+<title>uses: cart, zod, pricing</title>3</text>
+</g>
+<g class="box" data-key="pricing" transform="translate(80,180)">
+<rect width="111" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 1.0)</title>
+</circle>
+<path class="lamp lamp-green" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: green (4 of 4 mutants killed, 100%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>pricing</title>pricing</text>
+<text class="badge" x="107" y="-9" text-anchor="end">
+<title>used by: checkout</title>1</text>
+<text class="badge bad" x="107" y="52" text-anchor="end">
+<title>uses: cart ✗</title>✗ 1</text>
+</g>
+<g class="box dim" data-key="shop" transform="translate(120,270)">
+<rect width="88" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<path class="lamp lamp-green" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: green (no functions to mutate)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>shop</title>shop</text>
+<text class="badge" x="84" y="52" text-anchor="end">
+<title>uses: checkout</title>1</text>
+</g>
+<g class="lib dim" data-key="lib:zod" transform="translate(160,360)">
+<ellipse cx="27" cy="14" rx="27" ry="14"/>
+<text x="27" y="18" text-anchor="middle">zod</text>
+</g>
+</svg>
+
+## shop with mutants: diagram, cart selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 498" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>checkout → cart/ (1 import)
+checkout → cart/basket</title>
+<path class="hit" d="M40,128 L0,0"/>
+<path class="arrow hi" d="M40,128 L0,0" marker-end="url(#head-hi)"/>
+</g>
+<g class="edge">
+<title>pricing → cart/ (1 import, ✗ 1 breaks the dependency rule)
+✗ pricing → cart/basket (implements)</title>
+<path class="hit" d="M80,218 L0,0"/>
+<path class="arrow hi bad" d="M80,218 L0,0" marker-end="url(#isa-bad)"/>
+</g>
+</g>
+<g class="box folder selected" data-key="cart" transform="translate(0,0)">
+<rect width="215" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 9.0)</title>
+</circle>
+<path class="lamp lamp-amber" d="M26,14 h10 v10 h-10 z">
+<title>All mutants inside, taken together: amber (7 of 9 mutants killed, 77%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>cart</title>cart/ ›</text>
+<text class="detail" x="44" y="41">2 modules · 1 measured</text>
+<text class="badge bad" x="211" y="-9" text-anchor="end">
+<title>used by: checkout, pricing ✗</title>✗ 2</text>
+</g>
+<g class="box" data-key="checkout" transform="translate(40,90)">
+<rect width="119" height="38" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 30.0)</title>
+</circle>
+<path class="lamp lamp-red" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: red (2 of 8 mutants killed, 25%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>checkout</title>checkout</text>
+<text class="badge" x="115" y="-9" text-anchor="end">
+<title>used by: shop</title>1</text>
+<text class="badge" x="115" y="52" text-anchor="end">
+<title>uses: cart, zod, pricing</title>3</text>
+</g>
+<g class="box" data-key="pricing" transform="translate(80,180)">
+<rect width="111" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 1.0)</title>
+</circle>
+<path class="lamp lamp-green" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: green (4 of 4 mutants killed, 100%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>pricing</title>pricing</text>
+<text class="badge" x="107" y="-9" text-anchor="end">
+<title>used by: checkout</title>1</text>
+<text class="badge bad" x="107" y="52" text-anchor="end">
+<title>uses: cart ✗</title>✗ 1</text>
+</g>
+<g class="box dim" data-key="shop" transform="translate(120,270)">
+<rect width="88" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<path class="lamp lamp-green" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: green (no functions to mutate)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>shop</title>shop</text>
+<text class="badge" x="84" y="52" text-anchor="end">
+<title>uses: checkout</title>1</text>
+</g>
+<g class="lib dim" data-key="lib:zod" transform="translate(160,360)">
+<ellipse cx="27" cy="14" rx="27" ry="14"/>
+<text x="27" y="18" text-anchor="middle">zod</text>
+</g>
+</svg>
+
+## shop with mutants: card of cart
+<h2>
+<span class="lamp-dot lamp-amber">
+</span>
+<span class="lamp-dot lamp-square lamp-amber">
+</span>cart/</h2>
+<a class="path" href="vscode://file/repo/src/cart/index.ts">src/cart/index.ts</a>
+<p class="stats">This module's level: 2 of 3, counted from the outside in</p>
+<p>This module: not measured</p>
+<p>This module's mutants: green (no functions to mutate)</p>
+<p>Grade: amber (μ + σ = 9.0 over all 2 measured functions inside; amber is over 8, up to 12)</p>
+<p class="stats">CRAP mean 6.6 · spread 2.4 · worst 9.0</p>
+<p>Mutants: amber (7 of 9 mutants killed, 77%, over all the functions inside; amber is 60% or more, under 80%)</p>
+<p class="stats">1 survived · 1 not run by any test</p>
+<p>Worst module: basket, amber (μ + σ = 9.0)</p>
+<p>1 of 2 modules measured; the grade covers only those</p>
+<button data-open="cart">Open</button>
+<h3>Contents</h3>
+<ul>
+<li>
+<span class="lamp-dot lamp-amber">
+</span>
+<span class="lamp-dot lamp-square lamp-amber">
+</span>basket</li>
+</ul>
+<h3>Used by</h3>
+<ul>
+<li>checkout</li>
+<li>pricing <span class="kind">implements</span> · <span class="bad">
+<span class="x">✗</span> breaks the dependency rule</span>
+</li>
+</ul>
+
+## shop with mutants: diagram, checkout selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 498" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>checkout → zod</title>
+<path class="hit" d="M40,128 L160,360"/>
+<path class="arrow hi" d="M40,128 L160,360" marker-end="url(#head-hi)"/>
+</g>
+<g class="edge">
+<title>checkout → cart/ (1 import)
+checkout → cart/basket</title>
+<path class="hit" d="M40,128 L0,0"/>
+<path class="arrow hi" d="M40,128 L0,0" marker-end="url(#head-hi)"/>
+</g>
+<g class="edge">
+<title>checkout → pricing (inherits)</title>
+<path class="hit" d="M40,128 L80,180"/>
+<path class="arrow hi" d="M40,128 L80,180" marker-end="url(#isa-hi)"/>
+</g>
+<g class="edge">
+<title>shop → checkout</title>
+<path class="hit" d="M120,308 L40,90"/>
+<path class="arrow hi" d="M120,308 L40,90" marker-end="url(#head-hi)"/>
+</g>
+</g>
+<g class="box folder" data-key="cart" transform="translate(0,0)">
+<rect width="215" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 9.0)</title>
+</circle>
+<path class="lamp lamp-amber" d="M26,14 h10 v10 h-10 z">
+<title>All mutants inside, taken together: amber (7 of 9 mutants killed, 77%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>cart</title>cart/ ›</text>
+<text class="detail" x="44" y="41">2 modules · 1 measured</text>
+<text class="badge bad" x="211" y="-9" text-anchor="end">
+<title>used by: checkout, pricing ✗</title>✗ 2</text>
+</g>
+<g class="box selected" data-key="checkout" transform="translate(40,90)">
+<rect width="119" height="38" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 30.0)</title>
+</circle>
+<path class="lamp lamp-red" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: red (2 of 8 mutants killed, 25%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>checkout</title>checkout</text>
+<text class="badge" x="115" y="-9" text-anchor="end">
+<title>used by: shop</title>1</text>
+<text class="badge" x="115" y="52" text-anchor="end">
+<title>uses: cart, zod, pricing</title>3</text>
+</g>
+<g class="box" data-key="pricing" transform="translate(80,180)">
+<rect width="111" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 1.0)</title>
+</circle>
+<path class="lamp lamp-green" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: green (4 of 4 mutants killed, 100%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>pricing</title>pricing</text>
+<text class="badge" x="107" y="-9" text-anchor="end">
+<title>used by: checkout</title>1</text>
+<text class="badge bad" x="107" y="52" text-anchor="end">
+<title>uses: cart ✗</title>✗ 1</text>
+</g>
+<g class="box" data-key="shop" transform="translate(120,270)">
+<rect width="88" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<path class="lamp lamp-green" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: green (no functions to mutate)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>shop</title>shop</text>
+<text class="badge" x="84" y="52" text-anchor="end">
+<title>uses: checkout</title>1</text>
+</g>
+<g class="lib" data-key="lib:zod" transform="translate(160,360)">
+<ellipse cx="27" cy="14" rx="27" ry="14"/>
+<text x="27" y="18" text-anchor="middle">zod</text>
+</g>
+</svg>
+
+## shop with mutants: card of checkout
+<h2>
+<span class="lamp-dot lamp-red">
+</span>
+<span class="lamp-dot lamp-square lamp-red">
+</span>checkout</h2>
+<a class="path" href="vscode://file/repo/src/checkout.ts">src/checkout.ts</a>
+<p class="stats">Level 1 of 3, counted from the outside in</p>
+<p>Grade: red (μ + σ = 30.0; red is over 12)</p>
+<p class="stats">CRAP mean 16.0 · spread 14.0 · worst 30.0</p>
+<p>Mutants: red (2 of 8 mutants killed, 25%; red is under 60%)</p>
+<p class="stats">5 survived · 1 not run by any test</p>
+<h3>Functions</h3>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>crap</th>
+<th>cc</th>
+<th>cov</th>
+<th>killed</th>
+</tr>
+</thead>
+<tbody>
+<tr class="worst">
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/repo/src/checkout.ts:9">run</a>
+</td>
+<td>30.0</td>
+<td>5</td>
+<td>0%</td>
+<td title="2 killed, 5 survived, 1 not run by any test">2/8</td>
+</tr>
+<tr>
+<td>
+<span class="vis" title="not exported">−</span> <a href="vscode://file/repo/src/checkout.ts:19">neverCalled</a>
+</td>
+<td>2.0</td>
+<td>1</td>
+<td>0%</td>
+<td>–</td>
+</tr>
+</tbody>
+</table>
+<p class="hint">+ callable from other modules · − not · killed: mutants killed, of those judged</p>
+<h3>Uses</h3>
+<ul>
+<li>cart</li>
+<li>zod</li>
+<li>pricing <span class="kind">inherits</span>
+</li>
+</ul>
+<h3>Used by</h3>
+<ul>
+<li>shop</li>
+</ul>
+
+## shop with mutants: diagram, pricing selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 498" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>checkout → pricing (inherits)</title>
+<path class="hit" d="M40,128 L80,180"/>
+<path class="arrow hi" d="M40,128 L80,180" marker-end="url(#isa-hi)"/>
+</g>
+<g class="edge">
+<title>pricing → cart/ (1 import, ✗ 1 breaks the dependency rule)
+✗ pricing → cart/basket (implements)</title>
+<path class="hit" d="M80,218 L0,0"/>
+<path class="arrow hi bad" d="M80,218 L0,0" marker-end="url(#isa-bad)"/>
+</g>
+</g>
+<g class="box folder" data-key="cart" transform="translate(0,0)">
+<rect width="215" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 9.0)</title>
+</circle>
+<path class="lamp lamp-amber" d="M26,14 h10 v10 h-10 z">
+<title>All mutants inside, taken together: amber (7 of 9 mutants killed, 77%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>cart</title>cart/ ›</text>
+<text class="detail" x="44" y="41">2 modules · 1 measured</text>
+<text class="badge bad" x="211" y="-9" text-anchor="end">
+<title>used by: checkout, pricing ✗</title>✗ 2</text>
+</g>
+<g class="box" data-key="checkout" transform="translate(40,90)">
+<rect width="119" height="38" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 30.0)</title>
+</circle>
+<path class="lamp lamp-red" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: red (2 of 8 mutants killed, 25%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>checkout</title>checkout</text>
+<text class="badge" x="115" y="-9" text-anchor="end">
+<title>used by: shop</title>1</text>
+<text class="badge" x="115" y="52" text-anchor="end">
+<title>uses: cart, zod, pricing</title>3</text>
+</g>
+<g class="box selected" data-key="pricing" transform="translate(80,180)">
+<rect width="111" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 1.0)</title>
+</circle>
+<path class="lamp lamp-green" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: green (4 of 4 mutants killed, 100%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>pricing</title>pricing</text>
+<text class="badge" x="107" y="-9" text-anchor="end">
+<title>used by: checkout</title>1</text>
+<text class="badge bad" x="107" y="52" text-anchor="end">
+<title>uses: cart ✗</title>✗ 1</text>
+</g>
+<g class="box dim" data-key="shop" transform="translate(120,270)">
+<rect width="88" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<path class="lamp lamp-green" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: green (no functions to mutate)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>shop</title>shop</text>
+<text class="badge" x="84" y="52" text-anchor="end">
+<title>uses: checkout</title>1</text>
+</g>
+<g class="lib dim" data-key="lib:zod" transform="translate(160,360)">
+<ellipse cx="27" cy="14" rx="27" ry="14"/>
+<text x="27" y="18" text-anchor="middle">zod</text>
+</g>
+</svg>
+
+## shop with mutants: card of pricing
+<h2>
+<span class="lamp-dot lamp-green">
+</span>
+<span class="lamp-dot lamp-square lamp-green">
+</span>pricing</h2>
+<a class="path" href="vscode://file/repo/src/pricing.ts">src/pricing.ts</a>
+<p class="stats">Level 3 of 3, counted from the outside in</p>
+<p>Grade: green (μ + σ = 1.0; green is 8 or less)</p>
+<p class="stats">CRAP mean 1.0 · spread 0.0 · worst 1.0</p>
+<p>Mutants: green (4 of 4 mutants killed, 100%; green is 80% or more)</p>
+<p class="stats">0 survived · 0 not run by any test</p>
+<h3>Functions</h3>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>crap</th>
+<th>cc</th>
+<th>cov</th>
+<th>killed</th>
+</tr>
+</thead>
+<tbody>
+<tr class="worst">
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/repo/src/pricing.ts:3">total</a>
+</td>
+<td>1.0</td>
+<td>1</td>
+<td>100%</td>
+<td title="4 killed, 0 survived, 0 not run by any test">4/4</td>
+</tr>
+</tbody>
+</table>
+<p class="hint">+ callable from other modules · − not · killed: mutants killed, of those judged</p>
+<h3>Uses</h3>
+<ul>
+<li>cart <span class="kind">implements</span> · <span class="bad">
+<span class="x">✗</span> breaks the dependency rule</span>
+</li>
+</ul>
+<h3>Used by</h3>
+<ul>
+<li>checkout <span class="kind">inherits</span>
+</li>
+</ul>
+
+## shop with mutants: diagram, shop selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 498" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>shop → checkout</title>
+<path class="hit" d="M120,308 L40,90"/>
+<path class="arrow hi" d="M120,308 L40,90" marker-end="url(#head-hi)"/>
+</g>
+</g>
+<g class="box folder dim" data-key="cart" transform="translate(0,0)">
+<rect width="215" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 9.0)</title>
+</circle>
+<path class="lamp lamp-amber" d="M26,14 h10 v10 h-10 z">
+<title>All mutants inside, taken together: amber (7 of 9 mutants killed, 77%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>cart</title>cart/ ›</text>
+<text class="detail" x="44" y="41">2 modules · 1 measured</text>
+<text class="badge bad" x="211" y="-9" text-anchor="end">
+<title>used by: checkout, pricing ✗</title>✗ 2</text>
+</g>
+<g class="box" data-key="checkout" transform="translate(40,90)">
+<rect width="119" height="38" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 30.0)</title>
+</circle>
+<path class="lamp lamp-red" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: red (2 of 8 mutants killed, 25%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>checkout</title>checkout</text>
+<text class="badge" x="115" y="-9" text-anchor="end">
+<title>used by: shop</title>1</text>
+<text class="badge" x="115" y="52" text-anchor="end">
+<title>uses: cart, zod, pricing</title>3</text>
+</g>
+<g class="box dim" data-key="pricing" transform="translate(80,180)">
+<rect width="111" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 1.0)</title>
+</circle>
+<path class="lamp lamp-green" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: green (4 of 4 mutants killed, 100%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>pricing</title>pricing</text>
+<text class="badge" x="107" y="-9" text-anchor="end">
+<title>used by: checkout</title>1</text>
+<text class="badge bad" x="107" y="52" text-anchor="end">
+<title>uses: cart ✗</title>✗ 1</text>
+</g>
+<g class="box selected" data-key="shop" transform="translate(120,270)">
+<rect width="88" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<path class="lamp lamp-green" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: green (no functions to mutate)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>shop</title>shop</text>
+<text class="badge" x="84" y="52" text-anchor="end">
+<title>uses: checkout</title>1</text>
+</g>
+<g class="lib dim" data-key="lib:zod" transform="translate(160,360)">
+<ellipse cx="27" cy="14" rx="27" ry="14"/>
+<text x="27" y="18" text-anchor="middle">zod</text>
+</g>
+</svg>
+
+## shop with mutants: card of shop
+<h2>
+<span class="lamp-dot lamp-unlit">
+</span>
+<span class="lamp-dot lamp-square lamp-green">
+</span>shop</h2>
+<a class="path" href="vscode://file/repo/src/index.ts">src/index.ts</a>
+<p class="stats">Level 1 of 3, counted from the outside in</p>
+<p>Grade: not measured</p>
+<p>Mutants: green (no functions to mutate)</p>
+<h3>Uses</h3>
+<ul>
+<li>checkout</li>
+</ul>
+
+## shop with mutants: diagram, lib:zod selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 498" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>checkout → zod</title>
+<path class="hit" d="M40,128 L160,360"/>
+<path class="arrow hi" d="M40,128 L160,360" marker-end="url(#head-hi)"/>
+</g>
+</g>
+<g class="box folder dim" data-key="cart" transform="translate(0,0)">
+<rect width="215" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 9.0)</title>
+</circle>
+<path class="lamp lamp-amber" d="M26,14 h10 v10 h-10 z">
+<title>All mutants inside, taken together: amber (7 of 9 mutants killed, 77%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>cart</title>cart/ ›</text>
+<text class="detail" x="44" y="41">2 modules · 1 measured</text>
+<text class="badge bad" x="211" y="-9" text-anchor="end">
+<title>used by: checkout, pricing ✗</title>✗ 2</text>
+</g>
+<g class="box" data-key="checkout" transform="translate(40,90)">
+<rect width="119" height="38" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 30.0)</title>
+</circle>
+<path class="lamp lamp-red" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: red (2 of 8 mutants killed, 25%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>checkout</title>checkout</text>
+<text class="badge" x="115" y="-9" text-anchor="end">
+<title>used by: shop</title>1</text>
+<text class="badge" x="115" y="52" text-anchor="end">
+<title>uses: cart, zod, pricing</title>3</text>
+</g>
+<g class="box dim" data-key="pricing" transform="translate(80,180)">
+<rect width="111" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 1.0)</title>
+</circle>
+<path class="lamp lamp-green" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: green (4 of 4 mutants killed, 100%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>pricing</title>pricing</text>
+<text class="badge" x="107" y="-9" text-anchor="end">
+<title>used by: checkout</title>1</text>
+<text class="badge bad" x="107" y="52" text-anchor="end">
+<title>uses: cart ✗</title>✗ 1</text>
+</g>
+<g class="box dim" data-key="shop" transform="translate(120,270)">
+<rect width="88" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<path class="lamp lamp-green" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: green (no functions to mutate)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>shop</title>shop</text>
+<text class="badge" x="84" y="52" text-anchor="end">
+<title>uses: checkout</title>1</text>
+</g>
+<g class="lib selected" data-key="lib:zod" transform="translate(160,360)">
+<ellipse cx="27" cy="14" rx="27" ry="14"/>
+<text x="27" y="18" text-anchor="middle">zod</text>
+</g>
+</svg>
+
+## shop with mutants: card of lib:zod
+<h2>zod</h2>
+<p class="path">outside library</p>
+<h3>Used by</h3>
+<ul>
+<li>checkout</li>
+</ul>
+
+## shop with mutants, cart/: header
+<nav class="crumbs" aria-label="Folders">
+<a href="#" data-folder="">shop</a> <a href="#f=cart" data-folder="cart" aria-current="page">cart/</a>
+</nav>
+<div class="legend">
+<span class="label">crap</span>
+<span>
+<span class="lamp-dot lamp-red">
+</span>0 high</span> · <span>
+<span class="lamp-dot lamp-amber">
+</span>1 medium</span> · <span>
+<span class="lamp-dot lamp-green">
+</span>0 low</span> · <span>
+<span class="lamp-dot lamp-unlit">
+</span>1 not measured</span>
+<span class="label">mutants</span>
+<span>
+<span class="lamp-dot lamp-square lamp-red">
+</span>0 high</span> · <span>
+<span class="lamp-dot lamp-square lamp-amber">
+</span>1 medium</span> · <span>
+<span class="lamp-dot lamp-square lamp-green">
+</span>1 low</span> · <span>
+<span class="lamp-dot lamp-square lamp-unlit">
+</span>0 not measured</span>
+<span>→ imports</span>
+<span>
+<svg class="isa-mark" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+<path class="arrow" d="M0,6 H15"/>
+<path class="isa" d="M15,1 L25,6 L15,11 z"/>
+</svg> inherits or implements</span>
+<span>
+<svg class="bad-mark" width="24" height="8" viewBox="0 0 24 8" aria-hidden="true">
+<path class="arrow bad" d="M0,4 H17"/>
+<path class="head-bad" d="M16,0 L24,4 L16,8 z"/>
+</svg> 1 import breaks the dependency rule</span>
+<span>
+<b>3+2</b> partners: used by above, uses below; +n outside this folder</span>
+<button data-toggle-arrows>arrows on</button>
+</div>
+<div class="times">
+<span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time> · <span class="label">mutants</span> <time title="2026-09-30T19:40:00Z">2026-09-30 19:40</time>
+</div>
+<nav class="diagrams" aria-label="Groupings">
+<span class="label">grouped</span> <a href="#" data-proposal="" class="here" aria-current="true">as built</a> · <a href="#p=sales-as-one" data-proposal="sales-as-one">Sales as one</a>
+</nav>
+
+## shop with mutants, cart/: header, arrows off, with a notice
+<nav class="crumbs" aria-label="Folders">
+<a href="#a=off" data-folder="">shop</a> <a href="#f=cart&amp;a=off" data-folder="cart" aria-current="page">cart/</a>
+</nav>
+<div class="legend">
+<span class="label">crap</span>
+<span>
+<span class="lamp-dot lamp-red">
+</span>0 high</span> · <span>
+<span class="lamp-dot lamp-amber">
+</span>1 medium</span> · <span>
+<span class="lamp-dot lamp-green">
+</span>0 low</span> · <span>
+<span class="lamp-dot lamp-unlit">
+</span>1 not measured</span>
+<span class="label">mutants</span>
+<span>
+<span class="lamp-dot lamp-square lamp-red">
+</span>0 high</span> · <span>
+<span class="lamp-dot lamp-square lamp-amber">
+</span>1 medium</span> · <span>
+<span class="lamp-dot lamp-square lamp-green">
+</span>1 low</span> · <span>
+<span class="lamp-dot lamp-square lamp-unlit">
+</span>0 not measured</span>
+<span>→ imports</span>
+<span>
+<svg class="isa-mark" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+<path class="arrow" d="M0,6 H15"/>
+<path class="isa" d="M15,1 L25,6 L15,11 z"/>
+</svg> inherits or implements</span>
+<span>
+<svg class="bad-mark" width="24" height="8" viewBox="0 0 24 8" aria-hidden="true">
+<path class="arrow bad" d="M0,4 H17"/>
+<path class="head-bad" d="M16,0 L24,4 L16,8 z"/>
+</svg> 1 import breaks the dependency rule</span>
+<span>
+<b>3+2</b> partners: used by above, uses below; +n outside this folder</span>
+<button data-toggle-arrows>arrows off</button>
+</div>
+<div class="times">
+<span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time> · <span class="label">mutants</span> <time title="2026-09-30T19:40:00Z">2026-09-30 19:40</time>
+</div>
+<nav class="diagrams" aria-label="Groupings">
+<span class="label">grouped</span> <a href="#a=off" data-proposal="" class="here" aria-current="true">as built</a> · <a href="#p=sales-as-one&amp;a=off" data-proposal="sales-as-one">Sales as one</a>
+</nav>
+<p class="notice">gone/ no longer &lt;exists&gt;</p>
+
+## shop with mutants, cart/: diagram
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 228" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>cart → basket</title>
+<path class="hit" d="M0,38 L40,90"/>
+<path class="arrow" d="M0,38 L40,90" marker-end="url(#head)"/>
+</g>
+</g>
+<g class="box" data-key="cart" transform="translate(0,0)">
+<rect width="88" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<path class="lamp lamp-green" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: green (no functions to mutate)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>cart</title>cart</text>
+<text class="badge" x="84" y="52" text-anchor="end">
+<title>uses: cart/basket</title>1</text>
+</g>
+<g class="box" data-key="cart/basket" transform="translate(40,90)">
+<rect width="103" height="38" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>Grade: amber (μ + σ = 9.0)</title>
+</circle>
+<path class="lamp lamp-amber" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: amber (7 of 9 mutants killed, 77%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>basket</title>basket</text>
+<text class="badge bad" x="99" y="-9" text-anchor="end">
+<title>used by: cart, checkout (outside), pricing (outside) ✗</title>✗ 1+2</text>
+</g>
+</svg>
+
+## shop with mutants, cart/: diagram, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 228" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+</g>
+<g class="box" data-key="cart" transform="translate(0,0)">
+<rect width="88" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<path class="lamp lamp-green" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: green (no functions to mutate)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>cart</title>cart</text>
+<text class="badge" x="84" y="52" text-anchor="end">
+<title>uses: cart/basket</title>1</text>
+</g>
+<g class="box" data-key="cart/basket" transform="translate(40,90)">
+<rect width="103" height="38" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>Grade: amber (μ + σ = 9.0)</title>
+</circle>
+<path class="lamp lamp-amber" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: amber (7 of 9 mutants killed, 77%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>basket</title>basket</text>
+<text class="badge bad" x="99" y="-9" text-anchor="end">
+<title>used by: cart, checkout (outside), pricing (outside) ✗</title>✗ 1+2</text>
+</g>
+</svg>
+
+## shop with mutants, cart/: diagram, cart selected
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 228" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>cart → basket</title>
+<path class="hit" d="M0,38 L40,90"/>
+<path class="arrow hi" d="M0,38 L40,90" marker-end="url(#head-hi)"/>
+</g>
+</g>
+<g class="box selected" data-key="cart" transform="translate(0,0)">
+<rect width="88" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<path class="lamp lamp-green" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: green (no functions to mutate)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>cart</title>cart</text>
+<text class="badge" x="84" y="52" text-anchor="end">
+<title>uses: cart/basket</title>1</text>
+</g>
+<g class="box" data-key="cart/basket" transform="translate(40,90)">
+<rect width="103" height="38" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>Grade: amber (μ + σ = 9.0)</title>
+</circle>
+<path class="lamp lamp-amber" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: amber (7 of 9 mutants killed, 77%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>basket</title>basket</text>
+<text class="badge bad" x="99" y="-9" text-anchor="end">
+<title>used by: cart, checkout (outside), pricing (outside) ✗</title>✗ 1+2</text>
+</g>
+</svg>
+
+## shop with mutants, cart/: diagram, cart selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 228" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>cart → basket</title>
+<path class="hit" d="M0,38 L40,90"/>
+<path class="arrow hi" d="M0,38 L40,90" marker-end="url(#head-hi)"/>
+</g>
+</g>
+<g class="box selected" data-key="cart" transform="translate(0,0)">
+<rect width="88" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<path class="lamp lamp-green" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: green (no functions to mutate)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>cart</title>cart</text>
+<text class="badge" x="84" y="52" text-anchor="end">
+<title>uses: cart/basket</title>1</text>
+</g>
+<g class="box" data-key="cart/basket" transform="translate(40,90)">
+<rect width="103" height="38" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>Grade: amber (μ + σ = 9.0)</title>
+</circle>
+<path class="lamp lamp-amber" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: amber (7 of 9 mutants killed, 77%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>basket</title>basket</text>
+<text class="badge bad" x="99" y="-9" text-anchor="end">
+<title>used by: cart, checkout (outside), pricing (outside) ✗</title>✗ 1+2</text>
+</g>
+</svg>
+
+## shop with mutants, cart/: card of cart
+<h2>
+<span class="lamp-dot lamp-unlit">
+</span>
+<span class="lamp-dot lamp-square lamp-green">
+</span>cart</h2>
+<a class="path" href="vscode://file/repo/src/cart/index.ts">src/cart/index.ts</a>
+<p class="stats">Level 2 of 3, counted from the outside in</p>
+<p>Grade: not measured</p>
+<p>Mutants: green (no functions to mutate)</p>
+<h3>Uses</h3>
+<ul>
+<li>cart/basket</li>
+</ul>
+
+## shop with mutants, cart/: diagram, cart/basket selected, arrows off
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 228" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>cart → basket</title>
+<path class="hit" d="M0,38 L40,90"/>
+<path class="arrow hi" d="M0,38 L40,90" marker-end="url(#head-hi)"/>
+</g>
+</g>
+<g class="box" data-key="cart" transform="translate(0,0)">
+<rect width="88" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<path class="lamp lamp-green" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: green (no functions to mutate)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>cart</title>cart</text>
+<text class="badge" x="84" y="52" text-anchor="end">
+<title>uses: cart/basket</title>1</text>
+</g>
+<g class="box selected" data-key="cart/basket" transform="translate(40,90)">
+<rect width="103" height="38" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>Grade: amber (μ + σ = 9.0)</title>
+</circle>
+<path class="lamp lamp-amber" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: amber (7 of 9 mutants killed, 77%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>basket</title>basket</text>
+<text class="badge bad" x="99" y="-9" text-anchor="end">
+<title>used by: cart, checkout (outside), pricing (outside) ✗</title>✗ 1+2</text>
+</g>
+</svg>
+
+## shop with mutants, cart/: card of cart/basket
+<h2>
+<span class="lamp-dot lamp-amber">
+</span>
+<span class="lamp-dot lamp-square lamp-amber">
+</span>basket</h2>
+<a class="path" href="vscode://file/repo/src/cart/basket.ts">src/cart/basket.ts</a>
+<p class="stats">Level 2 of 3, counted from the outside in</p>
+<p>Grade: amber (μ + σ = 9.0; amber is over 8, up to 12)</p>
+<p class="stats">CRAP mean 6.6 · spread 2.4 · worst 9.0</p>
+<p>Mutants: amber (7 of 9 mutants killed, 77%; amber is 60% or more, under 80%)</p>
+<p class="stats">1 survived · 1 not run by any test</p>
+<h3>Functions</h3>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>crap</th>
+<th>cc</th>
+<th>cov</th>
+<th>killed</th>
+</tr>
+</thead>
+<tbody>
+<tr class="worst">
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/repo/src/cart/basket.ts:8">Basket.full</a>
+</td>
+<td>9.0</td>
+<td>9</td>
+<td>100%</td>
+<td title="2 killed, 0 survived, 1 not run by any test">2/3</td>
+</tr>
+<tr>
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/repo/src/cart/basket.ts:4">Basket.add</a>
+</td>
+<td>4.1</td>
+<td>3</td>
+<td>50%</td>
+<td title="5 killed, 1 survived, 0 not run by any test">5/6</td>
+</tr>
+</tbody>
+</table>
+<p class="hint">+ callable from other modules · − not · killed: mutants killed, of those judged</p>
+<h3>Used by</h3>
+<ul>
+<li>cart</li>
+<li class="off">checkout (outside)</li>
+<li class="off">pricing (outside) <span class="kind">implements</span> · <span class="bad">
+<span class="x">✗</span> breaks the dependency rule</span>
+</li>
+</ul>
+
+## shop with mutants, as proposed: header
+<nav class="crumbs" aria-label="Folders">
+<a href="#p=sales-as-one" data-folder="" aria-current="page">shop</a>
+</nav>
+<div class="legend">
+<span class="label">crap</span>
+<span>
+<span class="lamp-dot lamp-red">
+</span>1 high</span> · <span>
+<span class="lamp-dot lamp-amber">
+</span>1 medium</span> · <span>
+<span class="lamp-dot lamp-green">
+</span>0 low</span> · <span>
+<span class="lamp-dot lamp-unlit">
+</span>0 not measured</span>
+<span class="label">mutants</span>
+<span>
+<span class="lamp-dot lamp-square lamp-red">
+</span>1 high</span> · <span>
+<span class="lamp-dot lamp-square lamp-amber">
+</span>0 medium</span> · <span>
+<span class="lamp-dot lamp-square lamp-green">
+</span>1 low</span> · <span>
+<span class="lamp-dot lamp-square lamp-unlit">
+</span>0 not measured</span>
+<span>→ imports</span>
+<span>
+<svg class="isa-mark" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+<path class="arrow" d="M0,6 H15"/>
+<path class="isa" d="M15,1 L25,6 L15,11 z"/>
+</svg> inherits or implements</span>
+<span>
+<svg class="bad-mark" width="24" height="8" viewBox="0 0 24 8" aria-hidden="true">
+<path class="arrow bad" d="M0,4 H17"/>
+<path class="head-bad" d="M16,0 L24,4 L16,8 z"/>
+</svg> 1 import breaks the dependency rule</span>
+<span>
+<b>3+2</b> partners: used by above, uses below; +n outside this folder</span>
+<button data-toggle-arrows>arrows on</button>
+</div>
+<div class="times">
+<span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time> · <span class="label">mutants</span> <time title="2026-09-30T19:40:00Z">2026-09-30 19:40</time>
+</div>
+<nav class="diagrams" aria-label="Groupings">
+<span class="label">grouped</span> <a href="#" data-proposal="">as built</a> · <a href="#p=sales-as-one" data-proposal="sales-as-one" class="here" aria-current="true">Sales as one</a>
+</nav>
+<p class="proposal">
+<b>Proposal</b> Sales as one: the code is not grouped this way. It leaves out 1 module.</p>
+
+## shop with mutants, as proposed: diagram
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 318" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>checkout → zod</title>
+<path class="hit" d="M0,38 L80,180"/>
+<path class="arrow" d="M0,38 L80,180" marker-end="url(#head)"/>
+</g>
+<g class="edge">
+<title>checkout → sales/ (2 imports)
+checkout → sales/pricing (inherits)
+checkout → sales/cart/basket</title>
+<path class="hit" d="M0,38 L40,90"/>
+<path class="arrow" d="M0,38 L40,90" marker-end="url(#isa)"/>
+</g>
+</g>
+<g class="box" data-key="checkout" transform="translate(0,0)">
+<rect width="119" height="38" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 30.0)</title>
+</circle>
+<path class="lamp lamp-red" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: red (2 of 8 mutants killed, 25%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>checkout</title>checkout</text>
+<text class="badge" x="115" y="52" text-anchor="end">
+<title>uses: zod, sales</title>2</text>
+</g>
+<g class="box folder" data-key="sales" transform="translate(40,90)">
+<rect width="388" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 8.0)</title>
+</circle>
+<path class="lamp lamp-green" d="M26,14 h10 v10 h-10 z">
+<title>All mutants inside, taken together: green (11 of 13 mutants killed, 84%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>sales</title>sales/ ›</text>
+<text class="detail" x="44" y="41">3 modules · 2 measured · ✗ 1 rule break inside</text>
+<text class="badge" x="384" y="-9" text-anchor="end">
+<title>used by: checkout</title>1</text>
+</g>
+<g class="lib" data-key="lib:zod" transform="translate(80,180)">
+<ellipse cx="27" cy="14" rx="27" ry="14"/>
+<text x="27" y="18" text-anchor="middle">zod</text>
+</g>
+</svg>
+
+## shop with mutants, as proposed: card of sales
+<h2>
+<span class="lamp-dot lamp-amber">
+</span>
+<span class="lamp-dot lamp-square lamp-green">
+</span>sales/</h2>
+<p>Grade: amber (μ + σ = 8.0 over all 3 measured functions inside; amber is over 8, up to 12)</p>
+<p class="stats">CRAP mean 4.7 · spread 3.3 · worst 9.0</p>
+<p>Mutants: green (11 of 13 mutants killed, 84%, over all the functions inside; green is 80% or more)</p>
+<p class="stats">1 survived · 1 not run by any test</p>
+<p>Worst module: cart/basket, amber (μ + σ = 9.0)</p>
+<p>2 of 3 modules measured; the grade covers only those</p>
+<button data-open="sales">Open</button>
+<h3>Contents</h3>
+<ul>
+<li>
+<span class="lamp-dot lamp-amber">
+</span>
+<span class="lamp-dot lamp-square lamp-amber">
+</span>cart/ ›</li>
+<li>
+<span class="lamp-dot lamp-green">
+</span>
+<span class="lamp-dot lamp-square lamp-green">
+</span>pricing</li>
+</ul>
+<h3>Used by</h3>
+<ul>
+<li>checkout <span class="kind">inherits</span>
+</li>
+</ul>
+
+## shop with mutants, checkout changed: header
+<nav class="crumbs" aria-label="Folders">
+<a href="#" data-folder="" aria-current="page">shop</a>
+</nav>
+<div class="legend">
+<span class="label">crap</span>
+<span>
+<span class="lamp-dot lamp-red">
+</span>1 high</span> · <span>
+<span class="lamp-dot lamp-amber">
+</span>1 medium</span> · <span>
+<span class="lamp-dot lamp-green">
+</span>1 low</span> · <span>
+<span class="lamp-dot lamp-unlit">
+</span>1 not measured</span>
+<span class="label">mutants</span>
+<span>
+<span class="lamp-dot lamp-square lamp-red">
+</span>0 high</span> · <span>
+<span class="lamp-dot lamp-square lamp-amber">
+</span>1 medium</span> · <span>
+<span class="lamp-dot lamp-square lamp-green">
+</span>2 low</span> · <span>
+<span class="lamp-dot lamp-square lamp-unlit">
+</span>1 not measured</span>
+<span>→ imports</span>
+<span>
+<svg class="isa-mark" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+<path class="arrow" d="M0,6 H15"/>
+<path class="isa" d="M15,1 L25,6 L15,11 z"/>
+</svg> inherits or implements</span>
+<span>
+<svg class="bad-mark" width="24" height="8" viewBox="0 0 24 8" aria-hidden="true">
+<path class="arrow bad" d="M0,4 H17"/>
+<path class="head-bad" d="M16,0 L24,4 L16,8 z"/>
+</svg> 1 import breaks the dependency rule</span>
+<span>
+<b>3+2</b> partners: used by above, uses below; +n outside this folder</span>
+<button data-toggle-arrows>arrows on</button>
+</div>
+<div class="times">
+<span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> <time title="2026-09-30T19:59:00Z">2026-09-30 19:59</time> · <span class="label">mutants</span> <time title="2026-09-30T19:40:00Z">2026-09-30 19:40</time> · <span class="stale">1 file changed since</span>
+</div>
+<nav class="diagrams" aria-label="Groupings">
+<span class="label">grouped</span> <a href="#" data-proposal="" class="here" aria-current="true">as built</a> · <a href="#p=sales-as-one" data-proposal="sales-as-one">Sales as one</a>
+</nav>
+
+## shop with mutants, checkout changed: diagram
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 498" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>checkout → zod</title>
+<path class="hit" d="M40,128 L160,360"/>
+<path class="arrow" d="M40,128 L160,360" marker-end="url(#head)"/>
+</g>
+<g class="edge">
+<title>checkout → cart/ (1 import)
+checkout → cart/basket</title>
+<path class="hit" d="M40,128 L0,0"/>
+<path class="arrow" d="M40,128 L0,0" marker-end="url(#head)"/>
+</g>
+<g class="edge">
+<title>checkout → pricing (inherits)</title>
+<path class="hit" d="M40,128 L80,180"/>
+<path class="arrow" d="M40,128 L80,180" marker-end="url(#isa)"/>
+</g>
+<g class="edge">
+<title>shop → checkout</title>
+<path class="hit" d="M120,308 L40,90"/>
+<path class="arrow" d="M120,308 L40,90" marker-end="url(#head)"/>
+</g>
+<g class="edge">
+<title>pricing → cart/ (1 import, ✗ 1 breaks the dependency rule)
+✗ pricing → cart/basket (implements)</title>
+<path class="hit" d="M80,218 L0,0"/>
+<path class="arrow bad" d="M80,218 L0,0" marker-end="url(#isa-bad)"/>
+</g>
+</g>
+<g class="box folder" data-key="cart" transform="translate(0,0)">
+<rect width="215" height="56" rx="2"/>
+<circle class="lamp lamp-amber" cx="17" cy="19" r="5">
+<title>All functions inside, taken together: amber (μ + σ = 9.0)</title>
+</circle>
+<path class="lamp lamp-amber" d="M26,14 h10 v10 h-10 z">
+<title>All mutants inside, taken together: amber (7 of 9 mutants killed, 77%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>cart</title>cart/ ›</text>
+<text class="detail" x="44" y="41">2 modules · 1 measured</text>
+<text class="badge bad" x="211" y="-9" text-anchor="end">
+<title>used by: checkout, pricing ✗</title>✗ 2</text>
+</g>
+<g class="box" data-key="checkout" transform="translate(40,90)">
+<rect width="119" height="38" rx="2"/>
+<circle class="lamp lamp-red" cx="17" cy="19" r="5">
+<title>Grade: red (μ + σ = 30.0)</title>
+</circle>
+<path class="lamp lamp-unlit" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: not measured</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>checkout</title>checkout</text>
+<text class="badge" x="115" y="-9" text-anchor="end">
+<title>used by: shop</title>1</text>
+<text class="badge" x="115" y="52" text-anchor="end">
+<title>uses: cart, zod, pricing</title>3</text>
+</g>
+<g class="box" data-key="pricing" transform="translate(80,180)">
+<rect width="111" height="38" rx="2"/>
+<circle class="lamp lamp-green" cx="17" cy="19" r="5">
+<title>Grade: green (μ + σ = 1.0)</title>
+</circle>
+<path class="lamp lamp-green" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: green (4 of 4 mutants killed, 100%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>pricing</title>pricing</text>
+<text class="badge" x="107" y="-9" text-anchor="end">
+<title>used by: checkout</title>1</text>
+<text class="badge bad" x="107" y="52" text-anchor="end">
+<title>uses: cart ✗</title>✗ 1</text>
+</g>
+<g class="box" data-key="shop" transform="translate(120,270)">
+<rect width="88" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<path class="lamp lamp-green" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: green (no functions to mutate)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>shop</title>shop</text>
+<text class="badge" x="84" y="52" text-anchor="end">
+<title>uses: checkout</title>1</text>
+</g>
+<g class="lib" data-key="lib:zod" transform="translate(160,360)">
+<ellipse cx="27" cy="14" rx="27" ry="14"/>
+<text x="27" y="18" text-anchor="middle">zod</text>
+</g>
+</svg>
+
+## shop with mutants, checkout changed: card of checkout
+<h2>
+<span class="lamp-dot lamp-red">
+</span>
+<span class="lamp-dot lamp-square lamp-unlit">
+</span>checkout</h2>
+<a class="path" href="vscode://file/repo/src/checkout.ts">src/checkout.ts</a>
+<p class="stats">Level 1 of 3, counted from the outside in</p>
+<p>Grade: red (μ + σ = 30.0; red is over 12)</p>
+<p class="stats">CRAP mean 16.0 · spread 14.0 · worst 30.0</p>
+<p>Mutants: not measured</p>
+<p class="stale">Changed since the mutation tool last ran, so the mutants are not counted. Run <code>umlv --mutate</code> to measure again.</p>
+<h3>Functions</h3>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>crap</th>
+<th>cc</th>
+<th>cov</th>
+<th>killed</th>
+</tr>
+</thead>
+<tbody>
+<tr class="worst">
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/repo/src/checkout.ts:9">run</a>
+</td>
+<td>30.0</td>
+<td>5</td>
+<td>0%</td>
+<td>changed</td>
+</tr>
+<tr>
+<td>
+<span class="vis" title="not exported">−</span> <a href="vscode://file/repo/src/checkout.ts:19">neverCalled</a>
+</td>
+<td>2.0</td>
+<td>1</td>
+<td>0%</td>
+<td>changed</td>
+</tr>
+</tbody>
+</table>
+<p class="hint">+ callable from other modules · − not · killed: mutants killed, of those judged</p>
+<h3>Uses</h3>
+<ul>
+<li>cart</li>
+<li>zod</li>
+<li>pricing <span class="kind">inherits</span>
+</li>
+</ul>
+<h3>Used by</h3>
+<ul>
+<li>shop</li>
+</ul>
+
+## shop with only mutants: header
+<nav class="crumbs" aria-label="Folders">
+<a href="#" data-folder="" aria-current="page">shop</a>
+</nav>
+<div class="legend">
+<span class="label">crap</span>
+<span>
+<span class="lamp-dot lamp-unlit">
+</span>not measured: run <code>umlv --metrics</code>
+</span>
+<span class="label">mutants</span>
+<span>
+<span class="lamp-dot lamp-square lamp-red">
+</span>1 high</span> · <span>
+<span class="lamp-dot lamp-square lamp-amber">
+</span>1 medium</span> · <span>
+<span class="lamp-dot lamp-square lamp-green">
+</span>2 low</span> · <span>
+<span class="lamp-dot lamp-square lamp-unlit">
+</span>0 not measured</span>
+<span>→ imports</span>
+<span>
+<svg class="isa-mark" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true">
+<path class="arrow" d="M0,6 H15"/>
+<path class="isa" d="M15,1 L25,6 L15,11 z"/>
+</svg> inherits or implements</span>
+<span>
+<svg class="bad-mark" width="24" height="8" viewBox="0 0 24 8" aria-hidden="true">
+<path class="arrow bad" d="M0,4 H17"/>
+<path class="head-bad" d="M16,0 L24,4 L16,8 z"/>
+</svg> 1 import breaks the dependency rule</span>
+<span>
+<b>3+2</b> partners: used by above, uses below; +n outside this folder</span>
+<button data-toggle-arrows>arrows on</button>
+</div>
+<div class="times">
+<span class="label">scanned</span> <time title="2026-09-30T20:00:00Z">2026-09-30 20:00</time> · <span class="label">coverage</span> none yet · <span class="label">mutants</span> <time title="2026-09-30T19:40:00Z">2026-09-30 19:40</time>
+</div>
+<nav class="diagrams" aria-label="Groupings">
+<span class="label">grouped</span> <a href="#" data-proposal="" class="here" aria-current="true">as built</a> · <a href="#p=sales-as-one" data-proposal="sales-as-one">Sales as one</a>
+</nav>
+
+## shop with only mutants: diagram
+<svg xmlns="http://www.w3.org/2000/svg" class="diagram" viewBox="-24 -24 648 498" preserveAspectRatio="xMidYMin meet">
+<defs>the same</defs>
+<g class="edges">
+<g class="edge">
+<title>checkout → zod</title>
+<path class="hit" d="M40,128 L160,360"/>
+<path class="arrow" d="M40,128 L160,360" marker-end="url(#head)"/>
+</g>
+<g class="edge">
+<title>checkout → cart/ (1 import)
+checkout → cart/basket</title>
+<path class="hit" d="M40,128 L0,0"/>
+<path class="arrow" d="M40,128 L0,0" marker-end="url(#head)"/>
+</g>
+<g class="edge">
+<title>checkout → pricing (inherits)</title>
+<path class="hit" d="M40,128 L80,180"/>
+<path class="arrow" d="M40,128 L80,180" marker-end="url(#isa)"/>
+</g>
+<g class="edge">
+<title>shop → checkout</title>
+<path class="hit" d="M120,308 L40,90"/>
+<path class="arrow" d="M120,308 L40,90" marker-end="url(#head)"/>
+</g>
+<g class="edge">
+<title>pricing → cart/ (1 import, ✗ 1 breaks the dependency rule)
+✗ pricing → cart/basket (implements)</title>
+<path class="hit" d="M80,218 L0,0"/>
+<path class="arrow bad" d="M80,218 L0,0" marker-end="url(#isa-bad)"/>
+</g>
+</g>
+<g class="box folder" data-key="cart" transform="translate(0,0)">
+<rect width="215" height="56" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<path class="lamp lamp-amber" d="M26,14 h10 v10 h-10 z">
+<title>All mutants inside, taken together: amber (7 of 9 mutants killed, 77%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>cart</title>cart/ ›</text>
+<text class="detail" x="44" y="41">2 modules · 0 measured</text>
+<text class="badge bad" x="211" y="-9" text-anchor="end">
+<title>used by: checkout, pricing ✗</title>✗ 2</text>
+</g>
+<g class="box" data-key="checkout" transform="translate(40,90)">
+<rect width="119" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<path class="lamp lamp-red" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: red (2 of 8 mutants killed, 25%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>checkout</title>checkout</text>
+<text class="badge" x="115" y="-9" text-anchor="end">
+<title>used by: shop</title>1</text>
+<text class="badge" x="115" y="52" text-anchor="end">
+<title>uses: cart, zod, pricing</title>3</text>
+</g>
+<g class="box" data-key="pricing" transform="translate(80,180)">
+<rect width="111" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<path class="lamp lamp-green" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: green (4 of 4 mutants killed, 100%)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>pricing</title>pricing</text>
+<text class="badge" x="107" y="-9" text-anchor="end">
+<title>used by: checkout</title>1</text>
+<text class="badge bad" x="107" y="52" text-anchor="end">
+<title>uses: cart ✗</title>✗ 1</text>
+</g>
+<g class="box" data-key="shop" transform="translate(120,270)">
+<rect width="88" height="38" rx="2"/>
+<circle class="lamp lamp-unlit" cx="17" cy="19" r="5">
+<title>Not measured</title>
+</circle>
+<path class="lamp lamp-green" d="M26,14 h10 v10 h-10 z">
+<title>Mutants: green (no functions to mutate)</title>
+</path>
+<text class="name" x="44" y="23.5">
+<title>shop</title>shop</text>
+<text class="badge" x="84" y="52" text-anchor="end">
+<title>uses: checkout</title>1</text>
+</g>
+<g class="lib" data-key="lib:zod" transform="translate(160,360)">
+<ellipse cx="27" cy="14" rx="27" ry="14"/>
+<text x="27" y="18" text-anchor="middle">zod</text>
+</g>
+</svg>
+
+## shop with only mutants: card of cart
+<h2>
+<span class="lamp-dot lamp-unlit">
+</span>
+<span class="lamp-dot lamp-square lamp-amber">
+</span>cart/</h2>
+<a class="path" href="vscode://file/repo/src/cart/index.ts">src/cart/index.ts</a>
+<p class="stats">This module's level: 2 of 3, counted from the outside in</p>
+<p>This module: not measured</p>
+<p>This module's mutants: green (no functions to mutate)</p>
+<p>Grade: not measured</p>
+<p>Mutants: amber (7 of 9 mutants killed, 77%, over all the functions inside; amber is 60% or more, under 80%)</p>
+<p class="stats">1 survived · 1 not run by any test</p>
+<p>0 of 2 modules measured</p>
+<button data-open="cart">Open</button>
+<h3>Contents</h3>
+<ul>
+<li>
+<span class="lamp-dot lamp-unlit">
+</span>
+<span class="lamp-dot lamp-square lamp-amber">
+</span>basket</li>
+</ul>
+<h3>Used by</h3>
+<ul>
+<li>checkout</li>
+<li>pricing <span class="kind">implements</span> · <span class="bad">
+<span class="x">✗</span> breaks the dependency rule</span>
+</li>
+</ul>
+
+## shop with only mutants: card of checkout
+<h2>
+<span class="lamp-dot lamp-unlit">
+</span>
+<span class="lamp-dot lamp-square lamp-red">
+</span>checkout</h2>
+<a class="path" href="vscode://file/repo/src/checkout.ts">src/checkout.ts</a>
+<p class="stats">Level 1 of 3, counted from the outside in</p>
+<p>Grade: not measured</p>
+<p>Mutants: red (2 of 8 mutants killed, 25%; red is under 60%)</p>
+<p class="stats">5 survived · 1 not run by any test</p>
+<h3>Functions</h3>
+<table>
+<thead>
+<tr>
+<th>function</th>
+<th>crap</th>
+<th>cc</th>
+<th>cov</th>
+<th>killed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+<span class="vis" title="exported">+</span> <a href="vscode://file/repo/src/checkout.ts:9">run</a>
+</td>
+<td>–</td>
+<td>5</td>
+<td>–</td>
+<td title="2 killed, 5 survived, 1 not run by any test">2/8</td>
+</tr>
+<tr>
+<td>
+<span class="vis" title="not exported">−</span> <a href="vscode://file/repo/src/checkout.ts:19">neverCalled</a>
+</td>
+<td>–</td>
+<td>1</td>
+<td>–</td>
+<td>–</td>
+</tr>
+</tbody>
+</table>
+<p class="hint">+ callable from other modules · − not · killed: mutants killed, of those judged</p>
+<h3>Uses</h3>
+<ul>
+<li>cart</li>
+<li>zod</li>
+<li>pricing <span class="kind">inherits</span>
+</li>
+</ul>
+<h3>Used by</h3>
+<ul>
+<li>shop</li>
+</ul>
+
 ## zoo: header
 <nav class="crumbs" aria-label="Folders">
 <a href="#" data-folder="" aria-current="page">zoo</a>

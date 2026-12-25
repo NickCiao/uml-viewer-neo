@@ -14,9 +14,12 @@ import (
 	"uml-viewer-neo/internal/facts"
 )
 
-var update = flag.Bool("update", false, "rewrite web/testdata/shop.page.json")
+var update = flag.Bool("update", false, "rewrite web/testdata/shop.page.json and shop.mutants.page.json")
 
 const golden = "../../web/testdata/shop.page.json"
+
+// The same shop with a mutation report read: a page with second lamps.
+const goldenMutants = "../../web/testdata/shop.mutants.page.json"
 
 func project(id string) facts.Import { return facts.Import{To: id, Project: true} }
 
@@ -496,24 +499,194 @@ func TestLibraryCoversSubPackages(t *testing.T) {
 }
 
 func TestBuildMatchesTheGoldenFile(t *testing.T) {
-	got, err := json.MarshalIndent(Build(shopScan(), shopScores(), shopOptions()), "", "  ")
+	matchesGolden(t, golden, Build(shopScan(), shopScores(), shopOptions()))
+}
+
+// What a mutation tool found in the shop: the checkout's tests run its code
+// and check little of it, pricing's kill all they meet, and of the basket's
+// two methods one has a mutant no test runs. The shop's own module and the
+// cart's have no functions.
+func shopMutants() facts.Mutated {
+	return facts.Mutated{
+		"src/index.ts":       {},
+		"src/checkout.ts":    {"run": {Killed: 2, Survived: 5, Uncovered: 1}},
+		"src/pricing.ts":     {"total": {Killed: 4}},
+		"src/cart/index.ts":  {},
+		"src/cart/basket.ts": {"Basket.add": {Killed: 5, Survived: 1}, "Basket.full": {Killed: 2, Uncovered: 1}},
+	}
+}
+
+func withMutants(o Options) Options {
+	o.Mutation = &facts.PageMutation{At: "2026-09-30T19:40:00Z", StaleKnown: true,
+		Bands: map[string]string{"green": "80% or more", "amber": "60% or more, under 80%", "red": "under 60%"}}
+	o.Mutants = shopMutants()
+	return o
+}
+
+func TestBuildMatchesTheGoldenFileOfAPageWithMutants(t *testing.T) {
+	matchesGolden(t, goldenMutants, Build(shopScan(), shopScores(), withMutants(shopOptions())))
+}
+
+func matchesGolden(t *testing.T, file string, p facts.Page) {
+	t.Helper()
+	got, err := json.MarshalIndent(p, "", "  ")
 	if err != nil {
 		t.Fatal(err)
 	}
 	got = append(got, '\n')
 	if *update {
-		if err := os.MkdirAll(filepath.Dir(golden), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(golden, got, 0o644); err != nil {
+		if err := os.WriteFile(file, got, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	want, err := os.ReadFile(golden)
+	want, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatalf("%v (run: go test ./internal/page -run Golden -update)", err)
 	}
 	if !bytes.Equal(got, want) {
 		t.Fatal("page data changed. If intended: go test ./internal/page -run Golden -update, then node --test web/*.test.js")
+	}
+}
+
+func TestBuildLightsTheSecondLampsFromTheMutants(t *testing.T) {
+	p := Build(shopScan(), shopScores(), withMutants(shopOptions()))
+	if p.Mutation == nil || p.Mutation.At != "2026-09-30T19:40:00Z" || p.Mutation.Bands["red"] != "under 60%" {
+		t.Fatalf("mutation = %+v", p.Mutation)
+	}
+	lamp := func(grade facts.Grade, killed, survived, uncovered int) *facts.Mutation {
+		return &facts.Mutation{Grade: grade, Mutants: facts.Mutants{Killed: killed, Survived: survived, Uncovered: uncovered}}
+	}
+	want := map[string]*facts.Mutation{
+		"src/checkout.ts":    lamp(facts.Red, 2, 5, 1),
+		"src/pricing.ts":     lamp(facts.Green, 4, 0, 0),
+		"src/cart/basket.ts": lamp(facts.Amber, 7, 1, 1), // its two functions' mutants, taken together
+		// no functions to make a mutant of: green, as on the first lamp
+		"src/index.ts":      {Grade: facts.Green},
+		"src/cart/index.ts": {Grade: facts.Green},
+	}
+	for id, lamp := range want {
+		if got := find(p, id).Mutation; !reflect.DeepEqual(got, lamp) {
+			t.Errorf("%s: second lamp %+v, want %+v", id, got, lamp)
+		}
+	}
+	// each function has the mutants that were judged in it
+	basket := find(p, "src/cart/basket.ts")
+	if add := basket.Functions[0]; add.Name != "Basket.add" || add.Mutants == nil || *add.Mutants != (facts.Mutants{Killed: 5, Survived: 1}) {
+		t.Fatalf("Basket.add = %+v", add)
+	}
+	if never := find(p, "src/checkout.ts").Functions[1]; never.Name != "neverCalled" || never.Mutants != nil {
+		t.Fatalf("a function no mutant was judged in: %+v", never.Mutants)
+	}
+	// the first lamps are what they were
+	if basket.Grade != facts.Amber || find(p, "src/checkout.ts").Grade != facts.Red {
+		t.Fatalf("first lamps: basket %s, checkout %s", basket.Grade, find(p, "src/checkout.ts").Grade)
+	}
+	// a folder's second lamp pools the mutants under it, its own module's included
+	if got := p.Folders["cart"].Mutation; !reflect.DeepEqual(got, lamp(facts.Amber, 7, 1, 1)) {
+		t.Fatalf("cart/ = %+v", got)
+	}
+	// and a proposal's folders have theirs: the cart and pricing together
+	if got := p.Proposals[0].Folders["sales"].Mutation; !reflect.DeepEqual(got, lamp(facts.Green, 11, 1, 1)) {
+		t.Fatalf("sales/ as proposed = %+v", got)
+	}
+}
+
+func TestBuildHasNoSecondLampsWithoutAMutationReport(t *testing.T) {
+	// the mutants alone light nothing: the page says no report was read
+	o := shopOptions()
+	o.Mutants = shopMutants()
+	p := Build(shopScan(), shopScores(), o)
+	if p.Mutation != nil {
+		t.Fatalf("mutation = %+v", p.Mutation)
+	}
+	for _, m := range p.Modules {
+		if m.Mutation != nil {
+			t.Errorf("%s has a second lamp: %+v", m.ID, m.Mutation)
+		}
+	}
+	for folder, score := range p.Folders {
+		if score.Mutation != nil {
+			t.Errorf("%s/ has a second lamp: %+v", folder, score.Mutation)
+		}
+	}
+}
+
+func TestBuildLeavesTheSecondLampUnlitWhereTheMutantsDoNotSpeakForTheCode(t *testing.T) {
+	scan := shopScan()
+	// a second file of the basket's, which could not be read as code: its functions are not in the scan
+	for i := range scan.Modules {
+		if scan.Modules[i].ID == "src/pricing.ts" {
+			scan.Modules[i].Unread = []facts.Unread{{File: "src/pricing/extra.ts", Line: 3}}
+		}
+	}
+	o := withMutants(shopOptions())
+	o.Mutation.Stale = []string{"src/checkout.ts"}               // changed since the mutation tool ran
+	delete(o.Mutants, "src/index.ts")                            // a module of a source with no mutation report
+	o.Mutants["src/cart/basket.ts"] = map[string]facts.Mutants{} // and one with functions, and no mutant judged in any
+	p := Build(scan, shopScores(), o)
+	for id, why := range map[string]string{
+		"src/checkout.ts":    "a file of it has changed since the mutation tool ran",
+		"src/pricing.ts":     "a file of it could not be read as code",
+		"src/index.ts":       "its source has no mutation report",
+		"src/cart/basket.ts": "no mutant was judged in its functions",
+	} {
+		if got := find(p, id).Mutation; got != nil {
+			t.Errorf("%s has a second lamp, %+v, though %s", id, got, why)
+		}
+	}
+	// the cart's own module, with no functions, is green all the same
+	if got := find(p, "src/cart/index.ts").Mutation; got == nil || got.Grade != facts.Green {
+		t.Fatalf("cart = %+v", got)
+	}
+	// the first lamps go by the tests, which ran since: checkout keeps its grade
+	if got := find(p, "src/checkout.ts"); got.Grade != facts.Red || got.Stats == nil {
+		t.Fatalf("checkout's first lamp: %+v", got)
+	}
+	// and a file changed since the tests ran leaves the second lamp as it is
+	late := withMutants(shopOptions())
+	late.Stale = []string{"src/checkout.ts"}
+	if got := find(Build(shopScan(), shopScores(), late), "src/checkout.ts"); got.Grade != facts.Unlit || got.Mutation == nil || got.Mutation.Grade != facts.Red {
+		t.Fatalf("checkout, changed since the tests: %+v, %+v", got.Grade, got.Mutation)
+	}
+}
+
+func TestBuildLightsEachTypesSecondLampFromItsMethodsMutants(t *testing.T) {
+	scan, scores := typed()
+	o := Options{Mutation: &facts.PageMutation{At: "2026-09-30T19:40:00Z"}, Mutants: facts.Mutated{
+		"zoo/money": {},
+		"zoo/store": {"Item.Total": {Killed: 3}, "Item.price": {Killed: 1, Survived: 1}, "Open": {Uncovered: 2}, "lost.Method": {Killed: 1}},
+	}}
+	store := find(Build(scan, scores, o), "zoo/store")
+	lamps := map[string]*facts.Mutation{}
+	for _, pt := range store.Types {
+		lamps[pt.Name] = pt.Mutation
+	}
+	want := map[string]*facts.Mutation{
+		"Item":   {Grade: facts.Green, Mutants: facts.Mutants{Killed: 4, Survived: 1}},
+		"Reader": {Grade: facts.Green}, // no methods to make a mutant of
+		"Shelf":  nil,                  // a method, and no mutant judged in it
+		"Tag":    {Grade: facts.Green},
+	}
+	if !reflect.DeepEqual(lamps, want) {
+		t.Fatalf("types = %+v, Item %+v", lamps, lamps["Item"])
+	}
+	// a function, and a method on a type the module does not declare, are taken together
+	if got := store.Funcs.Mutation; !reflect.DeepEqual(got, &facts.Mutation{Grade: facts.Red, Mutants: facts.Mutants{Killed: 1, Uncovered: 2}}) {
+		t.Fatalf("funcs = %+v", got)
+	}
+	if got := store.Mutation; !reflect.DeepEqual(got, &facts.Mutation{Grade: facts.Amber, Mutants: facts.Mutants{Killed: 5, Survived: 1, Uncovered: 2}}) {
+		t.Fatalf("store = %+v", got)
+	}
+	// a module of a source with no mutation report has no second lamp, and nor have its types
+	if tools := find(Build(scan, scores, o), "zoo/tools"); tools.Mutation != nil || tools.Types[0].Mutation != nil || tools.Funcs.Mutation != nil {
+		t.Fatalf("tools = %+v, %+v, %+v", tools.Mutation, tools.Types[0].Mutation, tools.Funcs.Mutation)
+	}
+	// with a method's file changed since the mutation tool ran, neither the type nor the module has one
+	o.Mutation.Stale = []string{"store/store.go"}
+	if store := find(Build(scan, scores, o), "zoo/store"); store.Mutation != nil || store.Types[0].Mutation != nil || store.Funcs.Mutation != nil {
+		t.Fatalf("store, changed: %+v, %+v, %+v", store.Mutation, store.Types[0].Mutation, store.Funcs.Mutation)
 	}
 }

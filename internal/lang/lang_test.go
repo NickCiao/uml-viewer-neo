@@ -265,6 +265,23 @@ func TestPlacedPutsACoverageReportInTheRepo(t *testing.T) {
 	}
 }
 
+func TestPlacedMutantsPutsAMutationReportInTheRepo(t *testing.T) {
+	report := metrics.Mutations{Unjudged: 2, Mutants: []metrics.Mutant{
+		{File: "cart/cart.go", Line: 3, Fate: metrics.Survived}, {File: "shop.go", Line: 9, Fate: metrics.Uncovered}}}
+	got := Source{Lang: tsLang, Root: "services/shop"}.PlacedMutants(report)
+	want := metrics.Mutations{Unjudged: 2, Mutants: []metrics.Mutant{
+		{File: "services/shop/cart/cart.go", Line: 3, Fate: metrics.Survived}, {File: "services/shop/shop.go", Line: 9, Fate: metrics.Uncovered}}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %+v", got)
+	}
+	if report.Mutants[0].File != "cart/cart.go" {
+		t.Fatal("PlacedMutants changed the report it was given")
+	}
+	if got := (Source{Lang: tsLang}).PlacedMutants(report); !reflect.DeepEqual(got, report) {
+		t.Fatalf("at the repo itself: %+v", got)
+	}
+}
+
 func merge(sources []Source, scans ...facts.Scan) facts.Scan {
 	var refs []*facts.Scan
 	for i := range scans {

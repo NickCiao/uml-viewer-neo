@@ -89,6 +89,48 @@ If a lamp stays dark after `--metrics`, the coverage report didn't include that 
 there aren't any tests that load it. Or a file was saved while the tests ran: the terminal says so
 when it happens, and running `umlv --metrics` again measures it.
 
+## The second lamp
+
+Coverage tells you which code the tests run. It doesn't tell you whether the tests would notice
+that code going wrong: a test that calls a function and checks nothing still covers it. Mutation
+testing finds out. A mutation tool makes one small change to the code (a `<` becomes `<=`, a `-`
+becomes `+`), runs the tests, and sees whether any of them fails. Each change is called a mutant.
+If a test fails, the mutant was killed, which is what you want. If every test still passes, it
+survived: the tests don't check that line closely enough.
+
+`umlv --mutate examples/bakery` runs the mutation tool and gives every box a second lamp, a square
+one beside the round one. For Go the tool is [gremlins](https://github.com/go-gremlins/gremlins),
+which you install once with `go install github.com/go-gremlins/gremlins/cmd/gremlins@latest`. Go
+is the only language with a second lamp so far. Expect `--mutate` to take much longer than
+`--metrics`, because the tests run again for every mutant: a few seconds for the bakery, but
+minutes or hours for a big repo. The result is kept like the coverage report, so later runs reuse
+it until you ask again.
+
+![The orders folder with both lamps lit, and checkout's card](tutorial/mutants.png)
+
+The square lamp is green when the tests kill at least 80% of a module's mutants, amber from 60%,
+and red below that. A mutant in code that no test runs counts as not killed. (These cut-offs are
+a matter of opinion too: they are the defaults of Stryker, another mutation tool.)
+
+In the bakery example:
+
+- `Pay` in `orders/checkout` is fully covered and scores 1, as low as the first lamp goes. But
+  change the `-` in its `c.Total() - d` to a `+` and every test still passes, because the one test
+  that calls `Pay` uses no discount code. Only the second lamp shows that: `Pay` has 0 of 1
+  mutants killed, and `checkout` is amber with 5 of 7.
+- `report` is red on both lamps. `Daily` has 29 mutants and no test runs any of them.
+- `main` in `cmd/bakery` is green on the first lamp, because it is simple, and red on the second,
+  because nothing tests it.
+
+A card spells the second lamp out ("Mutants: amber (5 of 7 mutants killed, 71%; …)") and its
+`killed` column gives each function's share. A folder takes the mutants of everything inside it
+together, as it does for the first lamp: `orders/` is green with 11 of 13.
+
+The two lamps are measured separately. You can pass `--metrics` and `--mutate` together or on
+different days, and each lamp shows what its own last run found. If you edit a file, both of its
+lamps go dark, and each comes back when its own kind of run happens again. If you never run
+`--mutate`, the page has only the round lamps.
+
 ## The numbers on a box
 
 The small numbers at the corners of a box count the boxes it's connected to. The number on top
@@ -164,7 +206,8 @@ page at `http://127.0.0.1:8658/` and stays: each time you save a file it scans a
 redraws by itself, in the folder you were in, with the same box selected and the same zoom. The
 word `live` in the header says the page is following the code.
 
-The tests are the slow part, so `--serve --metrics` runs them once, at the start. After that the
+The tests are the slow part, so `--serve --metrics` runs them once, at the start (and
+`--serve --mutate` the mutation tool, which is slower still). After that the
 report is older than whatever you change, and it counts lines by number, so `umlv` does not score
 a file you have changed since by it: the functions in that file go unscored, the lamps of its
 module and of the folders it is in go out, and the header says `1 file changed since` beside the

@@ -12,6 +12,7 @@ import (
 
 	"uml-viewer-neo/internal/facts"
 	"uml-viewer-neo/internal/lang"
+	"uml-viewer-neo/internal/lang/python"
 	"uml-viewer-neo/internal/metrics"
 )
 
@@ -45,46 +46,46 @@ func TestWhatATestRunSawIsKeptForTheReportItWroteAlone(t *testing.T) {
 	var said strings.Builder
 
 	// nothing kept yet: the report is one umlv knows nothing of
-	if got := ran(dir, src, "one report", nil); got != nil {
+	if got := covering.ran(dir, src, "one report", nil); got != nil {
 		t.Fatalf("with nothing kept: %v", got)
 	}
 	// a run umlv made: what its files held is the run's own, and is kept under .umlv/raw, by source
 	before := held{"services/api/main.go": "abc"}
-	if got := ran(dir, src, "one report", before); !reflect.DeepEqual(got, before) {
+	if got := covering.ran(dir, src, "one report", before); !reflect.DeepEqual(got, before) {
 		t.Fatalf("the run's own: %v", got)
 	}
-	remember(dir, src, "one report", before, "", &said)
+	covering.remember(dir, src, "one report", before, "", &said)
 	kept := filepath.Join(dir, ".umlv/raw/services/api/go.tested.json")
 	if _, err := os.Stat(kept); err != nil {
 		t.Fatal(err)
 	}
-	if got := ran(dir, src, "one report", nil); !reflect.DeepEqual(got, before) {
+	if got := covering.ran(dir, src, "one report", nil); !reflect.DeepEqual(got, before) {
 		t.Fatalf("read again: %v", got)
 	}
 	// another source, or another language in the same folder, has its own
 	for _, other := range []lang.Source{{Lang: src.Lang, Root: ""}, {Lang: lang.Language{Name: "python"}, Root: src.Root}} {
-		if got := ran(dir, other, "one report", nil); got != nil {
+		if got := covering.ran(dir, other, "one report", nil); got != nil {
 			t.Fatalf("for %s: %v", other.Label(), got)
 		}
 	}
 	// a run that saw no file with functions is known all the same
-	remember(dir, lang.Source{Lang: src.Lang}, "one report", held{}, "", &said)
-	if got := ran(dir, lang.Source{Lang: src.Lang}, "one report", nil); got == nil || len(got) != 0 {
+	covering.remember(dir, lang.Source{Lang: src.Lang}, "one report", held{}, "", &said)
+	if got := covering.ran(dir, lang.Source{Lang: src.Lang}, "one report", nil); got == nil || len(got) != 0 {
 		t.Fatalf("a run with no files, read again: %v", got)
 	}
 
 	// A report that holds something else is not that run's.
-	if got := ran(dir, src, "another report", nil); got != nil {
+	if got := covering.ran(dir, src, "another report", nil); got != nil {
 		t.Fatalf("for another report: %v", got)
 	}
 	// and what cannot be read tells nothing
 	os.WriteFile(kept, []byte("{not json"), 0o644)
-	if got := ran(dir, src, "one report", nil); got != nil {
+	if got := covering.ran(dir, src, "one report", nil); got != nil {
 		t.Fatalf("with what was kept spoiled: %v", got)
 	}
 	// nor is it in the way of the next run's being kept
-	remember(dir, src, "one report", before, "", &said)
-	if got := ran(dir, src, "one report", nil); !reflect.DeepEqual(got, before) {
+	covering.remember(dir, src, "one report", before, "", &said)
+	if got := covering.ran(dir, src, "one report", nil); !reflect.DeepEqual(got, before) {
 		t.Fatalf("kept over what was spoiled: %v", got)
 	}
 	if said.Len() != 0 {
@@ -101,17 +102,17 @@ func TestTheRunWhoseReportIsInPlaceIsKeptWithTheNewOneUntilTheNextAfterIt(t *tes
 	src := lang.Source{Lang: lang.Language{Name: "go"}}
 	var said strings.Builder
 	first, second, third := held{"a.go": "1"}, held{"a.go": "2"}, held{"a.go": "3"}
-	remember(dir, src, "first report", first, "", &said)
-	remember(dir, src, "second report", second, "first report", &said)
+	covering.remember(dir, src, "first report", first, "", &said)
+	covering.remember(dir, src, "second report", second, "first report", &said)
 	for report, want := range map[string]held{"first report": first, "second report": second, "third report": nil} {
-		if got := ran(dir, src, report, nil); !reflect.DeepEqual(got, want) {
+		if got := covering.ran(dir, src, report, nil); !reflect.DeepEqual(got, want) {
 			t.Errorf("after two runs, %s: %v, want %v", report, got, want)
 		}
 	}
 	// only the one run besides: the file does not grow with every run
-	remember(dir, src, "third report", third, "second report", &said)
+	covering.remember(dir, src, "third report", third, "second report", &said)
 	for report, want := range map[string]held{"first report": nil, "second report": second, "third report": third} {
-		if got := ran(dir, src, report, nil); !reflect.DeepEqual(got, want) {
+		if got := covering.ran(dir, src, report, nil); !reflect.DeepEqual(got, want) {
 			t.Errorf("after three runs, %s: %v, want %v", report, got, want)
 		}
 	}
@@ -124,9 +125,9 @@ func TestTheRunWhoseReportIsInPlaceIsKeptWithTheNewOneUntilTheNextAfterIt(t *tes
 		t.Errorf("kept of the run before, as written: %v, want its report and files and no more", onDisk["was"])
 	}
 	// a run that wrote the same report again is that report's: the files are as its tests found them
-	remember(dir, src, "third report", first, "third report", &said)
-	if got := ran(dir, src, "third report", nil); !reflect.DeepEqual(got, first) || ran(dir, src, "second report", nil) != nil {
-		t.Errorf("the same report from another run: %v, and of the second %v", got, ran(dir, src, "second report", nil))
+	covering.remember(dir, src, "third report", first, "third report", &said)
+	if got := covering.ran(dir, src, "third report", nil); !reflect.DeepEqual(got, first) || covering.ran(dir, src, "second report", nil) != nil {
+		t.Errorf("the same report from another run: %v, and of the second %v", got, covering.ran(dir, src, "second report", nil))
 	}
 	if said.Len() != 0 {
 		t.Fatalf("said %q, with nothing amiss", said.String())
@@ -141,18 +142,18 @@ func TestTheRunKeptBesideTheNewOneIsTheOneWhoseReportIsInPlace(t *testing.T) {
 	src := lang.Source{Lang: lang.Language{Name: "go"}}
 	var said strings.Builder
 	first, second, third, fourth := held{"a.go": "1"}, held{"a.go": "2"}, held{"a.go": "3"}, held{"a.go": "4"}
-	remember(dir, src, "first report", first, "", &said)
-	remember(dir, src, "second report", second, "first report", &said) // and its report was not placed
-	remember(dir, src, "third report", third, "first report", &said)   // nor this one's
+	covering.remember(dir, src, "first report", first, "", &said)
+	covering.remember(dir, src, "second report", second, "first report", &said) // and its report was not placed
+	covering.remember(dir, src, "third report", third, "first report", &said)   // nor this one's
 	for report, want := range map[string]held{"first report": first, "second report": nil, "third report": third} {
-		if got := ran(dir, src, report, nil); !reflect.DeepEqual(got, want) {
+		if got := covering.ran(dir, src, report, nil); !reflect.DeepEqual(got, want) {
 			t.Errorf("with the first report still in place, %s: %v, want %v", report, got, want)
 		}
 	}
 	// a report from elsewhere in place, or none, is nothing to keep
-	remember(dir, src, "fourth report", fourth, "someone's own report", &said)
+	covering.remember(dir, src, "fourth report", fourth, "someone's own report", &said)
 	for report, want := range map[string]held{"first report": nil, "third report": nil, "fourth report": fourth, "someone's own report": nil} {
-		if got := ran(dir, src, report, nil); !reflect.DeepEqual(got, want) {
+		if got := covering.ran(dir, src, report, nil); !reflect.DeepEqual(got, want) {
 			t.Errorf("over a report from elsewhere, %s: %v, want %v", report, got, want)
 		}
 	}
@@ -181,23 +182,23 @@ func TestWhatIsKeptOfARunIsWrittenBeforeItsReportIsPutInPlace(t *testing.T) {
 	place, fresh := filepath.Join(dir, "cover.out"), filepath.Join(dir, "running/cover.out")
 	old, now := held{"a.go": "1"}, held{"a.go": "2"}
 	var said strings.Builder
-	remember(dir, src, sumOf(place), old, "", &said)
+	covering.remember(dir, src, sumOf(place), old, "", &said)
 	placing := 0
 	run := wrote{fresh, func() (error, error) {
 		placing++
 		// as the report is moved, the one in place and the one that takes it are both known
-		if got := ran(dir, src, sumOf(place), nil); !reflect.DeepEqual(got, old) {
+		if got := covering.ran(dir, src, sumOf(place), nil); !reflect.DeepEqual(got, old) {
 			t.Errorf("as the report is placed, the one before it: %v, want %v", got, old)
 		}
-		if got := ran(dir, src, sumOf(fresh), nil); !reflect.DeepEqual(got, now) {
+		if got := covering.ran(dir, src, sumOf(fresh), nil); !reflect.DeepEqual(got, now) {
 			t.Errorf("as the report is placed, the new one: %v, want %v", got, now)
 		}
 		return nil, os.Rename(fresh, place)
 	}}
-	if !placed(dir, place, part{src: src, before: now}, run, &said) || placing != 1 || said.Len() != 0 {
+	if !covering.placed(dir, place, part{src: src, before: now}, run, &said) || placing != 1 || said.Len() != 0 {
 		t.Fatalf("placed %d times, said %q", placing, said.String())
 	}
-	if got := ran(dir, src, sumOf(place), nil); !reflect.DeepEqual(got, now) {
+	if got := covering.ran(dir, src, sumOf(place), nil); !reflect.DeepEqual(got, now) {
 		t.Fatalf("after: %v", got)
 	}
 }
@@ -209,34 +210,34 @@ func TestPlacedSaysWhatCouldNotBePutInPlaceAndKeepsWhatIsKnownOfTheReportThere(t
 	place, fresh := filepath.Join(dir, "cover.out"), filepath.Join(dir, "running/cover.out")
 	old, now := held{"a.go": "1"}, held{"a.go": "2"}
 	var said strings.Builder
-	remember(dir, src, sumOf(place), old, "", &said)
+	covering.remember(dir, src, sumOf(place), old, "", &said)
 
 	// the report itself: there is none of this run's to read, and the one in place is known still
 	stuck := wrote{fresh, func() (error, error) { return nil, errors.New("disk full") }}
-	if placed(dir, place, part{src: src, before: now}, stuck, &said) || said.String() != "umlv: could not put the coverage report in its place: disk full\n" {
+	if covering.placed(dir, place, part{src: src, before: now}, stuck, &said) || said.String() != "umlv: could not put the coverage report in its place: disk full\n" {
 		t.Fatalf("with the report stuck: said %q", said.String())
 	}
-	if got := ran(dir, src, sumOf(place), nil); !reflect.DeepEqual(got, old) {
+	if got := covering.ran(dir, src, sumOf(place), nil); !reflect.DeepEqual(got, old) {
 		t.Fatalf("the report in place after a run whose report was stuck: %v, want %v", got, old)
 	}
 	// a page beside it: the report is there to read, and umlv says what is not
 	said.Reset()
 	beside := wrote{fresh, func() (error, error) { return errors.New("index.html: is a directory"), os.Rename(fresh, place) }}
 	want := "umlv: the coverage report is in its place, but not all that the tests wrote beside it: index.html: is a directory\n"
-	if !placed(dir, place, part{src: src, before: now}, beside, &said) || said.String() != want {
+	if !covering.placed(dir, place, part{src: src, before: now}, beside, &said) || said.String() != want {
 		t.Fatalf("with a page stuck: said %q", said.String())
 	}
-	if got := ran(dir, src, sumOf(place), nil); !reflect.DeepEqual(got, now) {
+	if got := covering.ran(dir, src, sumOf(place), nil); !reflect.DeepEqual(got, now) {
 		t.Fatalf("the report in place: %v, want %v", got, now)
 	}
 	// a run that wrote no report has nothing to keep, and what is kept stays as it was
 	said.Reset()
-	keptBefore, _ := os.ReadFile(memoryFile(dir, src))
+	keptBefore, _ := os.ReadFile(covering.memoryFile(dir, src))
 	none := wrote{"", func() (error, error) { return nil, os.Remove(place) }}
-	if !placed(dir, place, part{src: src, before: held{"a.go": "3"}}, none, &said) || said.Len() != 0 {
+	if !covering.placed(dir, place, part{src: src, before: held{"a.go": "3"}}, none, &said) || said.Len() != 0 {
 		t.Fatalf("with no report: said %q", said.String())
 	}
-	if keptAfter, _ := os.ReadFile(memoryFile(dir, src)); string(keptAfter) != string(keptBefore) || len(keptAfter) == 0 {
+	if keptAfter, _ := os.ReadFile(covering.memoryFile(dir, src)); string(keptAfter) != string(keptBefore) || len(keptAfter) == 0 {
 		t.Fatalf("kept after a run with no report: %s, was %s", keptAfter, keptBefore)
 	}
 }
@@ -248,15 +249,15 @@ func TestARunWhoseFilesCannotBeKeptIsStillCheckedByThemAndSaysSo(t *testing.T) {
 	files(t, dir, map[string]string{".umlv/raw/go.tested.json/taken": ""})
 	var said strings.Builder
 	before := held{"main.go": "abc"}
-	remember(dir, src, "one report", before, "", &said)
-	if got := ran(dir, src, "one report", before); !reflect.DeepEqual(got, before) {
+	covering.remember(dir, src, "one report", before, "", &said)
+	if got := covering.ran(dir, src, "one report", before); !reflect.DeepEqual(got, before) {
 		t.Fatalf("the run's own: %v", got)
 	}
 	if !strings.HasPrefix(said.String(), "umlv: could not keep what the files held when the tests ran, so later runs will not tell a file that has changed since: ") || !strings.HasSuffix(said.String(), "\n") {
 		t.Fatalf("said %q", said.String())
 	}
 	// the runs after know nothing of the report, and take it as it is
-	if got := ran(dir, src, "one report", nil); got != nil {
+	if got := covering.ran(dir, src, "one report", nil); got != nil {
 		t.Fatalf("read again: %v", got)
 	}
 }
@@ -336,14 +337,19 @@ func TestUnscoredIsTheChangedFilesOnThePageThatNoSourceScored(t *testing.T) {
 	}
 }
 
-func TestTheWatchedReportsIncludeWhatIsKeptOfEachSourcesTestRun(t *testing.T) {
+func TestTheWatchedReportsIncludeWhatIsKeptOfEachSourcesRuns(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "repo")
-	parts := []part{{src: lang.Source{Lang: languages[0]}}, {src: lang.Source{Lang: languages[0], Root: "tools"}, report: "out/cover.txt"}}
+	parts := []part{
+		{src: lang.Source{Lang: languages[0]}},
+		{src: lang.Source{Lang: languages[0], Root: "tools"}, report: "out/cover.txt"},
+		{src: lang.Source{Lang: python.Lang, Root: "py"}}, // a language with no mutation tool has no mutation report
+	}
 	got := reports(root, parts)
-	name := languages[0].Name + ".tested.json"
+	raw := func(names ...string) string { return filepath.Join(append([]string{root, ".umlv/raw"}, names...)...) }
 	want := []string{
-		languages[0].Coverage(root).ReportIn(root), filepath.Join(root, ".umlv/raw", name),
-		filepath.Join(root, "tools/out/cover.txt"), filepath.Join(root, ".umlv/raw/tools", name),
+		languages[0].Coverage(root).ReportIn(root), raw("go.tested.json"), raw("go.mutants.json"), raw("go.mutated.json"),
+		filepath.Join(root, "tools/out/cover.txt"), raw("tools", "go.tested.json"), raw("tools", "go.mutants.json"), raw("tools", "go.mutated.json"),
+		raw("py", "coverage.json"), raw("py", "python.tested.json"),
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("reports = %v, want %v", got, want)

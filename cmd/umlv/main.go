@@ -37,29 +37,36 @@ import (
 // languages, in the order detection tries them.
 var languages = []lang.Language{golang.Lang, python.Lang, typescript.Lang, rust.Lang}
 
-const usage = "usage: umlv [--metrics] [--serve [--port n]] [--lang go|typescript|python|rust] [--no-open] [repo]"
+const usage = "usage: umlv [--metrics] [--mutate] [--serve [--port n]] [--lang go|typescript|python|rust] [--no-open] [repo]"
 
 // The port --serve listens on unless --port names another: UMLV on a phone's keys.
 const defaultPort = 8658
 
 type options struct {
-	root, lang             string
-	metrics, noOpen, serve bool
-	port                   int
-	// later marks a scan after the first of a --serve: it runs no tests
-	// and writes no policy, for nobody asked it to just then.
+	root, lang                     string
+	metrics, mutate, noOpen, serve bool
+	port                           int
+	// later marks a scan after the first of a --serve: it runs no tests,
+	// no mutation tool, and writes no policy, for nobody asked it to just
+	// then.
 	later bool
 }
 
 // tests is whether this scan is to run the repo's tests.
 func (o options) tests() bool { return o.metrics && !o.later }
 
+// mutates is whether this scan is to run the repo's mutation tool.
+func (o options) mutates() bool { return o.mutate && !o.later }
+
+// runs is whether this scan is to run either.
+func (o options) runs() bool { return o.tests() || o.mutates() }
+
 // clearing is how long a scan that was stopped is waited for. Tests that
-// were stopped with it are given a while to end, and what they wrote is
-// cleared away when they have; a scan without tests has nothing to end
-// well.
+// were stopped with it are given a while to end, as a mutation tool is, and
+// what they wrote is cleared away when they have; a scan that runs neither
+// has nothing to end well.
 func (o options) clearing() time.Duration {
-	if o.tests() {
+	if o.runs() {
 		return metrics.Teardown + 2*time.Second
 	}
 	return 0
@@ -130,12 +137,13 @@ func stoppable() (context.Context, context.CancelFunc) {
 // atFront is atTerminal, for tests to say what umlv runs at.
 var atFront = atTerminal
 
-// once scans one time and opens the page. A scan that runs the tests hears
-// the signal that stops it, where any other is ended by it: the tests are
-// stopped, and what they were writing is cleared away before umlv ends.
+// once scans one time and opens the page. A scan that runs the tests, or
+// the mutation tool, hears the signal that stops it, where any other is
+// ended by it: the run is stopped, and what it was writing is cleared away
+// before umlv ends.
 func once(o options, stdout, stderr io.Writer, open func(string) error, now func() time.Time) error {
 	scan := func() (result, error) { return scanned(context.Background(), o, stdout, stderr, now) }
-	if o.tests() {
+	if o.runs() {
 		ctx, stop := stoppable()
 		defer stop()
 		stdout, stderr := quiet{ctx, stdout}, quiet{ctx, stderr}
@@ -170,6 +178,7 @@ func parseArgs(args []string, stderr io.Writer) (options, error) {
 	flags.SetOutput(stderr)
 	flags.Usage = func() { fmt.Fprintln(stderr, usage); flags.PrintDefaults() }
 	flags.BoolVar(&o.metrics, "metrics", false, "run the repo's tests with coverage first")
+	flags.BoolVar(&o.mutate, "mutate", false, "run the repo's mutation tool first, which can take a long while")
 	flags.StringVar(&o.lang, "lang", "", "go, typescript, python or rust; overrides detection")
 	flags.BoolVar(&o.noOpen, "no-open", false, "write the page without opening a browser")
 	flags.BoolVar(&o.serve, "serve", false, "serve the page on this machine, and scan again when a file changes")
@@ -215,7 +224,7 @@ func fail(err error, stderr io.Writer) int {
 
 // result is what a run made: the page, where it was written and as what,
 // how many modules the policy's omit list left out of it, and where it
-// looked for the coverage reports.
+// looked for the coverage and mutation reports.
 type result struct {
 	page    facts.Page
 	out     string
@@ -250,7 +259,7 @@ func generate(ctx context.Context, o options, stderr io.Writer, now func() time.
 	if err != nil {
 		return result{}, err
 	}
-	scan, complete, err := scanAll(o.root, parts, chosen, o.tests())
+	scan, complete, err := scanAll(o.root, parts, chosen, o.runs())
 	if err != nil {
 		return result{}, err
 	}
@@ -269,23 +278,28 @@ func generate(ctx context.Context, o options, stderr io.Writer, now func() time.
 	}
 	sayUnread(unread(scan), stderr)
 	scores, fresh := coverage(ctx, o, parts, scan, stderr)
+	made, mutated := mutants(ctx, o, parts, scan, stderr)
 	p := page.Build(scan, scores, page.Options{
 		Repo: filepath.Base(o.root), ScannedAt: now().UTC().Format(time.RFC3339),
 		CoverageAt: fresh.at, Stale: fresh.stale, StaleKnown: fresh.known(),
 		EditorPrefix: pol.EditorPrefix(o.root), Libraries: pol.Libraries, Bands: metrics.Bands,
+		Mutation: mutated.page(), Mutants: made,
 		Levels: rules.levels, Ranks: rules.ranks, Proposals: rules.proposals,
 	})
 	out, html, err := write(ctx, o.root, p)
 	return result{page: p, out: out, html: html, omitted: found - len(scan.Modules), reports: reports(o.root, parts)}, err
 }
 
-// reports is where each source's coverage report is looked for, and what
-// umlv keeps of the test run that wrote it.
+// reports is where each source's coverage report is looked for, and its
+// mutation report, and what umlv keeps of the runs that wrote them.
 func reports(root string, parts []part) []string {
 	var out []string
 	for _, p := range parts {
 		dir := filepath.Join(root, filepath.FromSlash(p.src.Root))
-		out = append(out, coverageCommand(p, root, dir).ReportIn(dir), memoryFile(root, p.src))
+		out = append(out, coverageCommand(p, root, dir).ReportIn(dir), covering.memoryFile(root, p.src))
+		if p.src.Lang.Mutate != nil {
+			out = append(out, mutateCommand(p, root, dir).ReportIn(dir), mutating.memoryFile(root, p.src))
+		}
 	}
 	return out
 }
@@ -419,7 +433,7 @@ func detected(root string) ([]part, error) {
 // scan, for want of its toolchain say, is left out with a note, as the
 // repo's main language still makes a page. With several sources, notes and
 // errors say which one they come from.
-func scanAll(root string, parts []part, chosen, tests bool) (merged facts.Scan, complete bool, err error) {
+func scanAll(root string, parts []part, chosen, runs bool) (merged facts.Scan, complete bool, err error) {
 	var sources []lang.Source
 	var scans []*facts.Scan
 	var skipped []string
@@ -434,7 +448,7 @@ func scanAll(root string, parts []part, chosen, tests bool) (merged facts.Scan, 
 			skipped = append(skipped, fmt.Sprintf("Left out %s.", explain(err)))
 			continue
 		}
-		p.scan, p.scanned, p.before = scan, true, before(root, scan, tests)
+		p.scan, p.scanned, p.before = scan, true, before(root, scan, runs)
 		sources, scans = append(sources, p.src), append(scans, &p.scan)
 	}
 	merged = lang.Merge(sources, scans)
@@ -471,15 +485,25 @@ type freshness struct {
 	read, blind int
 }
 
-// take notes one source's reading.
-func (f *freshness) take(r reading) {
-	if at := r.at.UTC().Format(time.RFC3339); f.at == "" || at < f.at {
+// take notes one source's report: when it was written, and what the
+// source's files held when the run that wrote it began, if umlv knows.
+func (f *freshness) take(at time.Time, ran held) {
+	if at := at.UTC().Format(time.RFC3339); f.at == "" || at < f.at {
 		f.at = at
 	}
 	f.read++
-	if r.ran == nil {
+	if ran == nil {
 		f.blind++
 	}
+}
+
+// page is what the page says of the mutation reports behind its second
+// lamps, or nil when none was read: the page has no such lamps then.
+func (f freshness) page() *facts.PageMutation {
+	if f.read == 0 {
+		return nil
+	}
+	return &facts.PageMutation{At: f.at, Stale: f.stale, StaleKnown: f.known(), Bands: metrics.KilledBands}
 }
 
 // known is whether stale is all the files that have changed: something was
@@ -493,10 +517,7 @@ func (f freshness) known() bool { return f.read > 0 && f.blind == 0 }
 // it could not be scanned or the policy omits all of it, is not measured:
 // its tests would run for nothing.
 func coverage(ctx context.Context, o options, parts []part, scan facts.Scan, stderr io.Writer) (facts.Scores, freshness) {
-	kept := map[string]bool{}
-	for _, m := range scan.Modules {
-		kept[m.ID] = true
-	}
+	kept := modulesOf(scan)
 	scores, changed, fresh := facts.Scores{}, map[string]bool{}, freshness{}
 	for i, p := range parts {
 		if !p.shown(kept) {
@@ -510,11 +531,107 @@ func coverage(ctx context.Context, o options, parts []part, scan facts.Scan, std
 		for id, s := range metrics.Score(p.scan, &r.cov) {
 			scores[id] = s
 		}
-		fresh.take(r)
+		fresh.take(r.at, r.ran)
 	}
 	fresh.stale = unscored(scan, scores, changed)
-	sayStale(fresh.stale, o.tests(), stderr)
+	covering.sayStale(fresh.stale, o.tests(), stderr)
 	return scores, fresh
+}
+
+// modulesOf is the IDs of the modules on the page.
+func modulesOf(scan facts.Scan) map[string]bool {
+	kept := map[string]bool{}
+	for _, m := range scan.Modules {
+		kept[m.ID] = true
+	}
+	return kept
+}
+
+// mutants returns the judged mutants of the scan's functions, and how
+// fresh the mutation reports behind them are. Each source is measured by
+// itself, as its coverage is: from a fresh run of its mutation tool with
+// --mutate, else from its last report on disk. Problems only warn, and
+// that source's second lamps stay unlit. With no report read, the page has
+// no second lamps at all.
+func mutants(ctx context.Context, o options, parts []part, scan facts.Scan, stderr io.Writer) (facts.Mutated, freshness) {
+	kept := modulesOf(scan)
+	made, changed, fresh := facts.Mutated{}, map[string]bool{}, freshness{}
+	for _, p := range parts {
+		if !p.shown(kept) {
+			continue
+		}
+		r, ok := mutate(ctx, o, p, stderr)
+		if !ok {
+			continue
+		}
+		mutantsSince(r.ran, o.root, p.scan, &r.report, changed)
+		for id, fns := range metrics.Mutated(p.scan, &r.report) {
+			made[id] = fns
+		}
+		fresh.take(r.at, r.ran)
+	}
+	fresh.stale = onPage(scan, changed)
+	mutating.sayStale(fresh.stale, o.mutates(), stderr)
+	return made, fresh
+}
+
+// mutation is one source's mutants as its report gives them, when the
+// report was written, and what the source's files held when the mutation
+// tool that wrote it began: nil for a report umlv did not see written.
+type mutation struct {
+	report metrics.Mutations
+	at     time.Time
+	ran    held
+}
+
+// mutate reads one source's mutation report, running its mutation tool
+// first with --mutate. When --mutate could not start the tool, the report
+// on disk is not read: it is older than the request. A language with no
+// mutation tool has no report, which only --mutate has cause to say.
+func mutate(ctx context.Context, o options, p part, stderr io.Writer) (mutation, bool) {
+	l := p.src.Lang
+	if l.Mutate == nil {
+		if o.mutates() {
+			fmt.Fprintf(stderr, "umlv: no mutation tool is known for %s yet, so it has no second lamps\n", p.src.Label())
+		}
+		return mutation{}, false
+	}
+	dir := filepath.Join(o.root, filepath.FromSlash(p.src.Root))
+	c := mutateCommand(p, o.root, dir)
+	if o.mutates() && !mutating.reported(ctx, o.root, dir, p, false, c, stderr) {
+		return mutation{}, false
+	}
+	report, wrote, err := readMutants(dir, l, c, p.scan)
+	if err != nil {
+		if o.mutates() {
+			fmt.Fprintf(stderr, "umlv: %v. %s\n", err, l.MutateHint)
+		}
+		return mutation{}, false
+	}
+	if o.mutates() && report.Unjudged > 0 {
+		fmt.Fprintln(stderr, "umlv:", unjudged(report.Unjudged, p.src))
+	}
+	return mutation{p.src.PlacedMutants(report), wrote.at, mutating.ran(o.root, p.src, wrote.sum, p.ranBefore(o.mutates()))}, true
+}
+
+// unjudged says that the mutation tool gave no verdict on n of a source's
+// mutants, and that they are in neither count.
+func unjudged(n int, src lang.Source) string {
+	their, they := "their", "they are"
+	if n == 1 {
+		their, they = "its", "it is"
+	}
+	return fmt.Sprintf("the mutation tool could not judge %d of the %s mutants, as when %s tests time out; %s counted neither way", n, src.Label(), their, they)
+}
+
+// ranBefore is what the part's files held before a run this scan made, or
+// nil when it made none of that kind: what it holds was taken for the
+// other.
+func (p part) ranBefore(ran bool) held {
+	if !ran {
+		return nil
+	}
+	return p.before
 }
 
 // shown is whether any module of the part is on the page.
@@ -542,7 +659,7 @@ type reading struct {
 func measure(ctx context.Context, o options, p part, first bool, stderr io.Writer) (reading, bool) {
 	dir := filepath.Join(o.root, filepath.FromSlash(p.src.Root))
 	c := coverageCommand(p, o.root, dir)
-	if o.tests() && !reported(ctx, o.root, dir, p, first, c, stderr) {
+	if o.tests() && !covering.reported(ctx, o.root, dir, p, first, c, stderr) {
 		return reading{}, false
 	}
 	cov, report, err := readReport(dir, p.src.Lang, c, p.scan)
@@ -552,38 +669,51 @@ func measure(ctx context.Context, o options, p part, first bool, stderr io.Write
 		}
 		return reading{}, false
 	}
-	return reading{p.src.Placed(cov), report.at, ran(o.root, p.src, report.sum, p.before)}, true
+	return reading{p.src.Placed(cov), report.at, covering.ran(o.root, p.src, report.sum, p.ranBefore(o.tests()))}, true
 }
 
-// reported runs the part's tests and puts the report they wrote in its
-// place. It reports whether there is a report of theirs to read there,
-// or would be had they written one.
-func reported(ctx context.Context, root, dir string, p part, first bool, c metrics.Command, stderr io.Writer) bool {
+// reported runs the part's tests, or its mutation tool, and puts the report
+// they wrote in its place. It reports whether there is a report of theirs
+// to read there, or would be had they written one.
+func (k job) reported(ctx context.Context, root, dir string, p part, first bool, c metrics.Command, stderr io.Writer) bool {
 	if ctx.Err() != nil {
-		return false // stopped before these tests began: their report stays as it was
+		return false // stopped before this run began: its report stays as it was
 	}
-	run, ran := runTests(ctx, root, dir, p.src, first, c, stderr)
+	run, ran := k.run(ctx, root, dir, p.src, first, c, stderr)
 	if ran {
-		return placed(root, c.ReportIn(dir), p, run, stderr)
+		return k.placed(root, c.ReportIn(dir), p, run, stderr)
 	}
 	// They could not run, or were stopped: and however they took the stop,
 	// what they wrote is half a report at best. (The hint is for the first;
 	// a umlv that was stopped says no more.)
-	fmt.Fprintln(stderr, "umlv:", p.src.Lang.CoverageHint)
+	fmt.Fprintln(stderr, "umlv:", k.hint(p.src.Lang))
 	run.Drop()
 	return false
 }
 
-// coverageCommand is the language's command for the source in dir, with the
-// policy's overrides. A language keeps its raw report in .umlv/raw of the
-// folder its tests run in; for a source in a sub-folder that is moved to the
-// repo's own .umlv/raw, under the source's folder, so that umlv writes in
-// one place only.
-func coverageCommand(p part, root, dir string) metrics.Command {
-	c := p.src.Lang.Coverage(dir)
+// inRepo is a language's command for a source, with its report where umlv
+// keeps it. A language keeps its raw report in .umlv/raw of the folder its
+// command runs in; for a source in a sub-folder that is moved to the repo's
+// own .umlv/raw, under the source's folder, so that umlv writes in one
+// place only.
+func inRepo(c metrics.Command, p part, root string) metrics.Command {
 	if raw := ".umlv/raw/"; p.src.Root != "" && strings.HasPrefix(c.Report, raw) {
 		c.Report = filepath.Join(root, ".umlv", "raw", filepath.FromSlash(p.src.Root), filepath.FromSlash(strings.TrimPrefix(c.Report, raw)))
 	}
+	return c
+}
+
+// mutateCommand is the command of the language's mutation tool for the
+// source in dir. The tool takes its settings from the repo, so the policy
+// has none for it.
+func mutateCommand(p part, root, dir string) metrics.Command {
+	return inRepo(p.src.Lang.Mutate(dir), p, root)
+}
+
+// coverageCommand is the language's command for the source in dir, with the
+// policy's overrides.
+func coverageCommand(p part, root, dir string) metrics.Command {
+	c := inRepo(p.src.Lang.Coverage(dir), p, root)
 	if len(p.command) > 0 {
 		c.Args, c.Note = p.command, "" // the note was about the language's own command
 	}
@@ -593,16 +723,11 @@ func coverageCommand(p part, root, dir string) metrics.Command {
 	return c
 }
 
-// runTests runs the source's coverage command in dir and reports whether it
+// run runs the source's command for the job in dir and reports whether it
 // ran, even to a failing exit. It warns when it did not start.
-func runTests(ctx context.Context, root, dir string, src lang.Source, first bool, c metrics.Command, stderr io.Writer) (*metrics.Attempt, bool) {
+func (k job) run(ctx context.Context, root, dir string, src lang.Source, first bool, c metrics.Command, stderr io.Writer) (*metrics.Attempt, bool) {
 	if len(c.Args) == 0 {
-		// [coverage] is the first source's; any other needs a table of its own
-		where := "set [coverage] in " + policy.File
-		if !first {
-			where = fmt.Sprintf("list the sources in %s and give this one a command", policy.File)
-		}
-		fmt.Fprintf(stderr, "umlv: no known way to run the %s tests; %s\n", src.Label(), where)
+		fmt.Fprintln(stderr, "umlv:", k.noCommand(src, first))
 		return nil, false
 	}
 	where := ""
@@ -617,7 +742,21 @@ func runTests(ctx context.Context, root, dir string, src lang.Source, first bool
 	if err == nil {
 		err = run.Run(ctx, direct(stderr))
 	}
-	return run, ended(ctx, err, stderr)
+	return run, k.ended(ctx, err, stderr)
+}
+
+// noCommand says that the source has no command for the job, and what
+// gives it one: the policy, for the tests.
+func (k job) noCommand(src lang.Source, first bool) string {
+	if k.kept != covering.kept {
+		return fmt.Sprintf("no known way to run a mutation tool on %s", src.Label())
+	}
+	// [coverage] is the first source's; any other needs a table of its own
+	where := "set [coverage] in " + policy.File
+	if !first {
+		where = fmt.Sprintf("list the sources in %s and give this one a command", policy.File)
+	}
+	return fmt.Sprintf("no known way to run the %s tests; %s", src.Label(), where)
 }
 
 // direct is where the tests write what they say: where umlv's own words
@@ -634,12 +773,12 @@ func direct(w io.Writer) io.Writer {
 // to write in: beside the reports, and none of them.
 func running(root string) string { return filepath.Join(root, ".umlv", "running") }
 
-// ended says how a test run ended, and reports whether it ran to an end of
-// its own. Tests that ended as umlv was being stopped ended of the same
-// Ctrl-C, whether by the signal, with an exit code of their own, or as if
-// all were well: they did not run to their end, and nothing is said of
+// ended says how a run of the job ended, and reports whether it ran to an
+// end of its own. Tests that ended as umlv was being stopped ended of the
+// same Ctrl-C, whether by the signal, with an exit code of their own, or as
+// if all were well: they did not run to their end, and nothing is said of
 // them.
-func ended(ctx context.Context, err error, stderr io.Writer) bool {
+func (k job) ended(ctx context.Context, err error, stderr io.Writer) bool {
 	var exit *exec.ExitError
 	switch failed := errors.As(err, &exit); {
 	case err != nil && !failed:
@@ -650,7 +789,7 @@ func ended(ctx context.Context, err error, stderr io.Writer) bool {
 	case stopping(ctx):
 		return false
 	case failed:
-		fmt.Fprintf(stderr, "umlv: tests exited with code %d; using whatever report they wrote\n", exit.ExitCode())
+		fmt.Fprintf(stderr, "umlv: %s exited with code %d; using whatever report %s wrote\n", k.who, exit.ExitCode(), k.they)
 	}
 	return true
 }
@@ -675,21 +814,7 @@ type written struct {
 
 // readReport reads the report c names, and says which writing of it this is.
 func readReport(root string, l lang.Language, c metrics.Command, scan facts.Scan) (metrics.Coverage, written, error) {
-	path := c.ReportIn(root)
-	if c.Report == "" {
-		return metrics.Coverage{}, written{}, fmt.Errorf("no coverage report at %s", path)
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		return metrics.Coverage{}, written{}, fmt.Errorf("no coverage report at %s", path)
-	}
-	defer f.Close()
-	// the time and the bytes of the one file: a test run may put another in its place between the two
-	st, err := f.Stat()
-	if err != nil {
-		return metrics.Coverage{}, written{}, err
-	}
-	data, err := io.ReadAll(f)
+	data, wrote, err := covering.read(root, c)
 	if err != nil {
 		return metrics.Coverage{}, written{}, err
 	}
@@ -697,14 +822,53 @@ func readReport(root string, l lang.Language, c metrics.Command, scan facts.Scan
 	if err != nil {
 		return metrics.Coverage{}, written{}, fmt.Errorf("could not read the coverage report: %w", err)
 	}
-	return cov, written{st.ModTime(), sum(data)}, nil
+	return cov, wrote, nil
+}
+
+// readMutants reads the mutation report c names, and says which writing of
+// it this is.
+func readMutants(root string, l lang.Language, c metrics.Command, scan facts.Scan) (metrics.Mutations, written, error) {
+	data, wrote, err := mutating.read(root, c)
+	if err != nil {
+		return metrics.Mutations{}, written{}, err
+	}
+	report, err := l.ReadMutants(data, root, scan)
+	if err != nil {
+		return metrics.Mutations{}, written{}, fmt.Errorf("could not read the mutation report: %w", err)
+	}
+	return report, wrote, nil
+}
+
+// read is the bytes of the job's report that c names, and which writing of
+// it they are.
+func (k job) read(root string, c metrics.Command) ([]byte, written, error) {
+	path := c.ReportIn(root)
+	if c.Report == "" {
+		return nil, written{}, fmt.Errorf("no %s at %s", k.report, path)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, written{}, fmt.Errorf("no %s at %s", k.report, path)
+	}
+	defer f.Close()
+	// the time and the bytes of the one file: a run may put another in its place between the two
+	st, err := f.Stat()
+	if err != nil {
+		return nil, written{}, err
+	}
+	data, err := io.ReadAll(f)
+	if err != nil {
+		return nil, written{}, err
+	}
+	return data, written{st.ModTime(), sum(data)}, nil
 }
 
 var installHints = map[string]string{
-	"go":      "install Go from https://go.dev/dl",
-	"node":    "install Node.js from https://nodejs.org",
-	"python3": "install Python 3 from https://www.python.org/downloads",
-	"cargo":   "install Rust from https://rustup.rs",
+	"go":       "install Go from https://go.dev/dl",
+	"node":     "install Node.js from https://nodejs.org",
+	"python3":  "install Python 3 from https://www.python.org/downloads",
+	"cargo":    "install Rust from https://rustup.rs",
+	"gremlins": "install it with `go install github.com/go-gremlins/gremlins/cmd/gremlins@latest`",
 }
 
 // explain adds an install hint when the error is a missing tool.
@@ -799,10 +963,27 @@ func summary(r result, ranMetrics bool) string {
 		if ranMetrics {
 			advice = "see the warning above"
 		}
-		return fmt.Sprintf("umlv: %s, none measured (%s) → %s", modules, advice, r.out)
+		return fmt.Sprintf("umlv: %s, none measured (%s)%s → %s", modules, advice, secondLamps(p), r.out)
 	}
-	return fmt.Sprintf("umlv: %s: %d red, %d amber, %d green, %d unlit → %s",
-		modules, n[facts.Red], n[facts.Amber], n[facts.Green], n[facts.Unlit], r.out)
+	return fmt.Sprintf("umlv: %s: %d red, %d amber, %d green, %d unlit%s → %s",
+		modules, n[facts.Red], n[facts.Amber], n[facts.Green], n[facts.Unlit], secondLamps(p), r.out)
+}
+
+// secondLamps counts the modules by their second lamp, for a page that has
+// them: what the mutation reports say, after what the tests do.
+func secondLamps(p facts.Page) string {
+	if p.Mutation == nil {
+		return ""
+	}
+	n := map[facts.Grade]int{}
+	for _, m := range p.Modules {
+		if m.Mutation == nil {
+			n[facts.Unlit]++
+		} else {
+			n[m.Mutation.Grade]++
+		}
+	}
+	return fmt.Sprintf("; mutants: %d red, %d amber, %d green, %d unlit", n[facts.Red], n[facts.Amber], n[facts.Green], n[facts.Unlit])
 }
 
 // ruleBreaks says how many imports break the policy's dependency rule, or

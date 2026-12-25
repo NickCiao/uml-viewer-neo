@@ -1,0 +1,134 @@
+{
+ "schema_version": 1,
+ "go_module": "github.com/acme/shop",
+ "files": [
+  {
+   "file_name": "cart/cart.go",
+   "mutations": [
+    {
+     "id": "internal/cart/cart.go:Cart.Full:CONDITIONALS_NEGATION#1",
+     "package": "github.com/acme/shop/internal/cart",
+     "function": "Cart.Full",
+     "type": "CONDITIONALS_NEGATION",
+     "status": "KILLED",
+     "original": "func (c Cart) Full() bool { return len(c.items) >= 3 }",
+     "mutated": "func (c Cart) Full() bool { return len(c.items) < 3 }",
+     "tests_run": [
+      "github.com/acme/shop/internal/cart.TestFull"
+     ],
+     "killed_by": [
+      "github.com/acme/shop/internal/cart.TestFull"
+     ],
+     "elapsed": 0.181722295,
+     "timeout_used": 5,
+     "line": 15,
+     "column": 49,
+     "end_line": 15,
+     "end_column": 51
+    },
+    {
+     "id": "internal/cart/cart.go:Cart.Full:CONDITIONALS_BOUNDARY#1",
+     "package": "github.com/acme/shop/internal/cart",
+     "function": "Cart.Full",
+     "type": "CONDITIONALS_BOUNDARY",
+     "status": "KILLED",
+     "original": "func (c Cart) Full() bool { return len(c.items) >= 3 }",
+     "mutated": "func (c Cart) Full() bool { return len(c.items) > 3 }",
+     "tests_run": [
+      "github.com/acme/shop/internal/cart.TestFull"
+     ],
+     "killed_by": [
+      "github.com/acme/shop/internal/cart.TestFull"
+     ],
+     "elapsed": 0.19067584,
+     "timeout_used": 5,
+     "line": 15,
+     "column": 49,
+     "end_line": 15,
+     "end_column": 51
+    }
+   ]
+  }
+ ],
+ "test_efficacy": 100,
+ "mutations_coverage": 100,
+ "mutants_total": 2,
+ "mutants_killed": 2,
+ "mutants_lived": 0,
+ "mutants_not_viable": 0,
+ "mutants_not_covered": 0,
+ "mutants_timed_out": 0,
+ "mutants_run_timed_out": 0,
+ "mutants_errored": 0,
+ "mutants_flaky": 0,
+ "mutants_skipped": 0,
+ "mutants_runnable": 0,
+ "elapsed_time": 0.192114776,
+ "mutator_statistics": {
+  "conditionals_negation": 1,
+  "conditionals_boundary": 1
+ },
+ "baseline_verified": true,
+ "verdict": {
+  "pass": true,
+  "tested": 2,
+  "matched_files": 1
+ },
+ "test_map": {
+  "tests": 1,
+  "mapped": 1,
+  "reused": 1
+ },
+ "config": {
+  "mutants.arithmetic-base.enabled": true,
+  "mutants.conditionals-boundary.enabled": true,
+  "mutants.conditionals-negation.enabled": true,
+  "mutants.increment-decrement.enabled": true,
+  "mutants.invert-assignments.enabled": true,
+  "mutants.invert-bitwise.enabled": false,
+  "mutants.invert-bwassign.enabled": true,
+  "mutants.invert-logical.enabled": true,
+  "mutants.invert-loopctrl.enabled": false,
+  "mutants.invert-negatives.enabled": true,
+  "mutants.remove-self-assignments.enabled": true,
+  "silent": false,
+  "unleash.cache-dir": "",
+  "unleash.cache-env-ignore": "",
+  "unleash.cache-salt": "",
+  "unleash.ci-output": "",
+  "unleash.compile-allowance": "2m0s",
+  "unleash.confirm-kills": 0,
+  "unleash.coverage-elapsed": "",
+  "unleash.coverage-profile": "",
+  "unleash.coverage-profile-out": "",
+  "unleash.coverpkg": "",
+  "unleash.cross-package": false,
+  "unleash.diff": "",
+  "unleash.dry-run": false,
+  "unleash.exclude-files": [],
+  "unleash.fail-on": "",
+  "unleash.integration": false,
+  "unleash.mutant": "",
+  "unleash.output": "mutants.below.json",
+  "unleash.output-diff-statuses": "",
+  "unleash.output-statuses": "",
+  "unleash.retry-timed-out": false,
+  "unleash.schemata": false,
+  "unleash.schemata-build-timeout": "0s",
+  "unleash.tags": "",
+  "unleash.test-cpu": 0,
+  "unleash.test-map-dir": "",
+  "unleash.test-map-workers": 0,
+  "unleash.test-memory-limit": "",
+  "unleash.test-selection": true,
+  "unleash.threshold.efficacy": "0",
+  "unleash.threshold.min-mutants": 0,
+  "unleash.threshold.mutant-coverage": "0",
+  "unleash.threshold.packages": null,
+  "unleash.timeout-coefficient": 0,
+  "unleash.timeout-max": "0s",
+  "unleash.timeout-min": "0s",
+  "unleash.workers": 4
+ },
+ "timeout": 5
+}

@@ -37,6 +37,9 @@ TypeScript and Python repos (Rust came after):
 - Drill-down by folder, one arrow per pair of boxes, and a card for every
   box.
 - `--metrics` runs the repo's tests with coverage and lights the lamps.
+- `--mutate` runs the repo's mutation tool and lights a second lamp on
+  every box: how much of what the tests run they would notice going wrong.
+  It came after version 1, for Go first (see [Mutants](#mutants)).
 - Selecting a box fades every other arrow, arrows can be switched off, and
   hovering one names its two ends, because arrow spaghetti was the fork's
   worst readability problem.
@@ -48,20 +51,25 @@ TypeScript and Python repos (Rust came after):
 - Other agents can use it well: the page data is also written as plain
   JSON, and a skill teaches agents to run `umlv` and query that file.
 
-**Not in version 1:** mutation testing. See [Later](#later).
+Still to come: mutation testing for the other languages. See
+[Later](#later).
 
 ## Command line
 
 ```
-umlv [--metrics] [--serve [--port n]] [--lang go|typescript|python|rust] [--no-open] [repo]
+umlv [--metrics] [--mutate] [--serve [--port n]] [--lang go|typescript|python|rust] [--no-open] [repo]
 ```
 
 `repo` defaults to the current directory. `--metrics` runs the repo's tests
-with coverage first. `--lang` scans that one language from the top of the
+with coverage first. `--mutate` runs the repo's mutation tool first, which
+can take a long while: it runs the tests again for every change it tries.
+The two can be given together, and the tests then run first. `--lang` scans that one language from the top of the
 repo, whatever else is there. `--no-open` writes the
 page without opening a browser, for scripts and agents. Every run ends with
 one summary line: how many modules, how many of each grade, and where the
-page is.
+page is. Once a mutation report has been read it counts the second lamps
+too: `umlv: 16 modules: 0 red, 1 amber, 15 green, 0 unlit; mutants: 2 red,
+3 amber, 10 green, 1 unlit → …`.
 
 `--serve` does not end: it serves the page on this machine and scans again
 whenever a file changes, and the open page draws each scan by itself (see
@@ -74,9 +82,11 @@ whenever a file changes, and the open page draws each scan by itself (see
 flowchart LR
   repo[(Repo)] --> scan[Scan]
   repo --> tests["Run tests (--metrics)"]
+  repo --> mutate["Run the mutation tool (--mutate)"]
   subgraph cli[umlv, in Go: gathers facts]
     scan --> data[Page data]
     tests --> data
+    mutate --> data
   end
   data -->|embedded in index.html| views
   subgraph browser[Browser: builds views]
@@ -113,9 +123,17 @@ explained there. Until coverage has run, the legend says "○ not measured:
 run `umlv --metrics`". The header also says, under small uppercase labels,
 when the repo was scanned and when coverage last ran, and beside that how
 many files on the page have changed since ("2 files changed since"), when
-any has.
+any has. On a page that has read a mutation report the legend counts both
+kinds of lamp, each under a label: "CRAP ● 3 high · …" and then "MUTANTS ■
+1 high · ■ 2 medium · ■ 12 low · □ 5 not measured". High, medium and low
+are the risk a lamp shows, whichever it is read from. The header then also
+says when the mutation tool ran, and how many files have changed since
+that.
 
-Each **box** shows its lamp and its name. Long names are shortened in the
+Each **box** shows its lamp and its name. On a page with a mutation report
+a second lamp follows the first: a square, where the first is round, so the
+two are told apart by shape as well as by place (see [Mutants](#mutants)).
+Hovering a lamp says what it is read from. Long names are shortened in the
 middle and shown in full on hover and in the card. A folder box reads
 `name/ ›`, with a dim second line such as "9 modules · 6 measured", which
 adds "· 1 red" when a red module sits inside a folder whose lamp is not red. A folder
@@ -168,7 +186,8 @@ functions that are no type's methods. An arrow runs from a box to each type
 of the package it names, and ends in the hollow triangle where a type
 implements an interface or an interface embeds one. A type's lamp is graded
 on its methods, as a module's is on its functions, and its card lists them;
-a type with no methods is green with "no functions to score". Types of
+a type with no methods is green with "no functions to score". Its second
+lamp is read from its methods' mutants in the same way. Types of
 other packages are partners outside the view: the badges count them and the
 cards name them, `orders.Repo` for a type and `orders (functions)` for a
 package's functions. The breadcrumb ends in `name types`, the legend says
@@ -195,10 +214,15 @@ editor, and the number its lamp is judged on, spelled out: "Grade: amber (μ
 worst, and a table of its functions with CRAP, CC and coverage, sorted worst
 first with the worst row marked. Each function is marked, as in UML, `+` when
 other modules can call it and `−` when they cannot, and a line under the table
-says so. A folder's card shows its grade spelled out
+says so. With a mutation report the card spells out the second lamp after
+the first, "Mutants: amber (7 of 9 mutants killed, 77%; amber is 60% or
+more, under 80%)", then how many survived and how many no test ran, and the
+table has a column `killed`, such as `5/6`: the function's mutants that
+were killed, of those judged. A folder's card shows its grade spelled out
 the same way, its worst module, how many of its modules were measured, its
 children, and an Open link; a box that is both labels its module's grade
-"This module" to keep the two apart. Both list what the box uses and what
+"This module" to keep the two apart. A folder's mutants are spelled out the
+same way, pooled over all the functions inside. Both list what the box uses and what
 uses it. The card opens over the right of the stage,
 so selecting a box never re-lays-out the diagram; while it is open, the
 fitted view is centred in the width the card leaves, so the box's partners
@@ -443,6 +467,96 @@ file with a mistake in it could turn a red lamp green. So:
   lamps passes while a file cannot be read, unless it looks at `unread`
   as well.
 
+### Mutants
+
+Coverage says which code the tests run. It does not say whether they would
+notice that code going wrong: a test that calls a function and checks
+nothing covers every line of it. A mutation tool finds out. It makes one
+small change to the code, a **mutant** (`<` for `<=`, `+` for `-`), runs the
+tests that reach it, and sees whether one of them fails. A mutant some test
+fails on was **killed**. One that every test still passes on **survived**.
+One in code that no test runs was never tried: nothing could have killed
+it.
+
+`umlv --mutate` runs the repo's mutation tool (see [Languages](#languages))
+and gives every box a **second lamp**, read from the share of its mutants
+that were killed:
+
+| Second lamp | Mutants killed, of those judged in the module's functions, or in the folder's |
+|---|---|
+| Green: low risk | 80% or more |
+| Amber: medium risk | 60% or more, under 80% |
+| Red: high risk | under 60% |
+| Unlit: not measured | no mutant was judged in its functions, or its source has no mutation report, or one of its functions is in a file that has changed since the mutation tool ran, or one of its files could not be read as code |
+
+- **What is counted.** Killed, over killed and survived and not run by any
+  test. A mutant no test runs counts as not killed: the tests would not
+  notice it. That is the score Stryker and mutmut report. Upstream, and
+  gremlins' own "test efficacy", leave those mutants out, and a module
+  with one well-tested function and nine that no test runs would then read
+  green on the tool's word. The cut-offs are Stryker's own (80 and 60);
+  upstream's are 90 and 80, of its narrower count. Both are a first
+  choice, to revisit once `umlv` has numbers of its own. The share shown
+  on the page is rounded down, so that it never reads as the grade above.
+- **What is not.** A mutant the tool tried and could not judge counts
+  neither way: its tests timed out, could not be run, or did not fail the
+  same way twice. After a run with `--mutate` the terminal says how many
+  there were. A mutant that does not compile, or that the repo's own
+  settings told the tool to leave alone, is no mutant at all. Nor is one
+  outside every function, such as a changed constant: it belongs to no
+  function's row, as code outside a function is in no CRAP score.
+- **Where a mutant belongs.** A report tells a mutant by its file and
+  line, and it belongs to the innermost function written on that line. A
+  module's second lamp reads the mutants of all its functions together, a
+  type's those of its methods, and `(functions)` the rest. A folder's
+  pools the mutants of every function under it, its own module's
+  included, and reads the same cut-offs: pooled, not the worst inside, for
+  the reason the first lamp is. A module with no functions is green, with
+  "no functions to mutate". A module with functions and no mutant judged
+  in any is unlit: the report does not say whether the tool found nothing
+  to change there or never looked.
+- **Two lamps, two reports.** Each lamp is read from its own report, of
+  its own run. `--metrics` and `--mutate` are asked for apart, and either
+  report can be older than the other. A page is given second lamps only
+  when a mutation report was read, so a repo that never runs a mutation
+  tool has the page it always had, with no lamp left dark for good. On a
+  page with several sources, the modules of one that has no mutation
+  report have their second lamps unlit.
+- **A report older than the code** is treated as a coverage report is
+  ([above](#metrics)), for it tells its mutants by line too. When `umlv`
+  runs the mutation tool it keeps what each file held, beside the report:
+  the report in `.umlv/raw/<language>.mutants.json`, what it keeps in
+  `.umlv/raw/<language>.mutated.json` (both under the source's folder
+  there for a source in a sub-folder). The mutants of a file that has
+  changed since are dropped, and nothing that has a function in such a
+  file has a second lamp: not its module, a type with such a method, or a
+  folder above. The terminal names the files; the header counts them
+  beside the time the mutation tool ran; a card says how many of its
+  functions are in them, with "changed" where each function's mutants
+  would be; `data.json` lists them under `mutation.stale`, and says with
+  `mutation.staleKnown` that they are all of them. Running
+  `umlv --mutate` again mends it. Each kind of run mends only its own
+  report: tests run again by `--metrics` say nothing new of the mutants.
+  A report `umlv` did not see written, such as one from CI, is taken as
+  it is.
+- **While it runs,** the tool writes in a folder of the run's own in
+  `.umlv/running/`, as the tests do, and the report is moved into place
+  when the run ends. A run that is stopped leaves the report before it. A
+  tool that ends badly having written its report, as gremlins does when
+  the repo's own settings set a threshold the run is under, has the
+  report read all the same.
+- **It takes long.** A mutation tool runs tests once for every mutant, so
+  minutes for a small repo and far longer for a big one. That is why it
+  has a flag of its own, and why a served page runs it on the first scan
+  only (see [Live](#live)). What to mutate, how long to wait for a test
+  and how many to run at once are the tool's settings, which it reads
+  from the repo's own file for them (`.gremlins.yaml`); the policy has no
+  keys for mutation.
+- **What it does not do yet.** The card counts a function's surviving
+  mutants and does not list them: the tool's own report does, in
+  `.umlv/raw/`. Only Go has a mutation tool so far; with `--mutate`,
+  `umlv` says which sources have none.
+
 ## Live
 
 `umlv --serve` scans once, as any run does, then stays: it serves the page
@@ -495,7 +609,9 @@ any run (see [above](#metrics)): the lamp of its module goes out at the scan
 that follows the file being saved with something else in it, and comes back
 when `umlv --metrics` has run the tests again. What `umlv` keeps of a test run
 is watched with the reports. The header gives the time of both, and counts
-those files.
+those files. The mutation tool is the same: `--mutate` runs it on the first
+scan only, its reports and what `umlv` keeps of its runs are watched, and
+`umlv --mutate` in another terminal brings the second lamps up to date.
 
 **Telling the page.** The served page is the page on disk with one mark
 added: where to listen, and which scan it holds. It listens with the
@@ -530,14 +646,16 @@ elsewhere, and nothing from the disk by path.
 | Drawing | The page's render functions return SVG and HTML as strings | Testable in Node without a browser. |
 | Page tests | Node's built-in `node --test` | Node is already needed for TypeScript scans. |
 | Policy file | TOML | Comments and hand editing; one small dependency. |
-| Output folder | `.umlv/` in the scanned repo | One folder to ignore: the policy, `index.html`, `data.json`, raw reports and what `umlv` keeps of the test run beside them, and the folder a running test run writes in. The fork's `.uml-viewer/` is left alone. |
+| Output folder | `.umlv/` in the scanned repo | One folder to ignore: the policy, `index.html`, `data.json`, raw reports and what `umlv` keeps of the runs that wrote them, and the folder a running test or mutation run writes in. The fork's `.uml-viewer/` is left alone. |
 | Fonts | The system's monospaced font | Nothing to embed or license; a fixed-width font also lets layout size boxes from character counts. |
 | Folder grade | Pooled over the functions under it; unmeasured ones left out | Worst-module grades saturate to red in big repos; upstream pools too but counts missing data as red. |
-| One mark per box | A single lamp (C) in version 1 | A permanently dark second lamp for mutation would read as broken; it arrives with mutation testing. |
+| A second lamp | Drawn only on a page that has read a mutation report; a square beside the round first lamp | A second lamp left dark for good, in a repo that never runs a mutation tool, would read as broken. The square is told from the round lamp without colour, and without knowing which side is which. |
+| Mutation score | Killed over every judged mutant, those no test runs included; green from 80%, amber from 60% | Leaving out the mutants no test runs, as upstream and gremlins' own score do, lets barely tested code read green whenever `--metrics` has not run beside it. The cut-offs are Stryker's defaults: something to start from until `umlv` has numbers of its own. |
+| Mutation tool settings | The tool's own file in the repo; no policy keys | Which packages to mutate and how long to wait are the tool's business, and its file already says so to anyone who runs the tool by hand or in CI. Two places would drift apart. |
 | Live rescan: noticing | Look at the size and time of every file a scan reads, twice a second; no file-watching library | Works the same on every system, with no dependency and nothing to register per folder; a repo of a few thousand files costs a few milliseconds a look. The price: on a disk that keeps times only to the second, a file saved twice within one second at the same size is seen once. |
 | Live rescan: scanning | The whole repo again | One code path with a plain run, so a live page shows what a fresh run without `--metrics` would. Scanning only the changed files would need each scanner to know what else a change touches. |
 | Live rescan: telling | Server-sent events carrying the whole page data | One-way news is all there is to send. `EventSource` is in every browser, reconnects by itself, and is plain HTTP: no WebSocket library. Sending the data rather than "reload" lets the page keep its zoom and pan. |
-| Live rescan: tests | Run on the first scan only | A test suite takes longer than a save; the reports are watched instead. |
+| Live rescan: tests | Run on the first scan only, and so is the mutation tool | A test suite takes longer than a save, and a mutation run far longer; the reports are watched instead. |
 | A file changed since the tests ran | Its functions are left unmeasured, and nothing that has one is graded. "Changed" is told by a hash of the file, taken at the scan before `umlv` runs the tests and kept with a hash of the report they wrote | A report tells lines by number, so an older one would score the wrong code, and unlit never lies. A hash is sure where the times of files are not: a checkout or a touch makes a file newer without a change, a clock can be wrong, and a file saved while the tests ran is older than their report. The same goes for the report: its hash says whose it is where its time would not after a copy. The price is that a report `umlv` did not see written is taken as it is. Grading a module on the functions that are left would let a saved file turn a red lamp green. Keeping the score of a function whose text is unchanged would need the text as it was when the tests ran, and running the tests whenever the code holds still can take minutes in a big suite. |
 | Live rescan: stopping | Ctrl-C gives up a running scan and writes nothing of it | A scan cut short has read half of what is there; a page made of it would be wrong, and it would stay on disk. |
 | Output files | Written beside their place, then moved into it | An agent or a script that reads `data.json` while a scan writes it never finds half a file. |
@@ -782,6 +900,16 @@ Some limits remain:
   and a function below that line end can read more or less covered than
   it is.
 
+### Mutants: report reader to second lamp
+
+Every mutation tool writes its own report. Each language's reader turns its
+tool's into the same list: for each mutant the tool judged, its file, its
+line and how it ended (killed, survived, or not run by any test), and a
+count of the mutants it tried and could not judge. Files are told from the
+source's folder, as coverage units are, and placed in the repo with them.
+The second lamps are worked out from that list and the scan's function
+positions only, so they never need to know which tool ran.
+
 ### Page data: CLI to page
 
 The CLI embeds one JSON document in the page: when the repo was scanned and
@@ -789,7 +917,14 @@ measured, the files that have changed since the tests ran and so are not scored 
 and whether `umlv` knows them all (`staleKnown`: it does for reports its own test runs wrote),
 the scan facts with each function's scores and each module's
 grade filled in, each module's files that could not be read as code (`unread`), each folder's pooled grade, and for a module with types a
-grade for each type and for its other functions together. Policy is resolved before embedding (libraries are marked,
+grade for each type and for its other functions together. When a mutation
+report was read there is a `mutation` object as well: when the mutation
+tool ran (`at`), the files changed since (`stale`, `staleKnown`) and the
+cut-offs in words (`bands`). Each function then has the `mutants` judged
+in it (`killed`, `survived`, `uncovered`), where any were, and each module,
+type and folder a `mutation` with its second lamp's `grade` and the same
+three counts; one with no `mutation` has that lamp unlit. Without a
+mutation report none of these keys is written. Policy is resolved before embedding (libraries are marked,
 the editor becomes a link prefix), so the page knows nothing about policy.
 A proposal is embedded as what differs from the page as built: the folder
 path of each module it moves, the modules it leaves out, and the grades of
@@ -798,8 +933,8 @@ page of the same shape, and views it like any other.
 One Go type owns this shape; `model.js` and `render.js` are its only readers. The same
 document is also written to `.umlv/data.json`, so agents and scripts can
 query a scan without opening the page. A Go test writes it from a sample
-scan with scores, and the page tests read that same file, so the two
-languages cannot drift apart.
+scan with scores, and again with mutants, and the page tests read those
+same files, so the two languages cannot drift apart.
 
 ### Policy
 
@@ -815,11 +950,15 @@ languages cannot drift apart.
 | `editor` | Editor for source links: `vscode` or `cursor` | `vscode` |
 | `coverage.command`, `coverage.report` | Replace the first source's test command and report path, where that source does not set its own. In the command, `{report}` becomes the path to write the report to and `{reportdir}` the folder that is in: a folder of the run's own in `.umlv/running/`, from which `umlv` moves what was written into place when the tests end. A command with neither writes to the report path itself. A report path must be a file inside the folder its tests run in: `umlv` removes or replaces the old report at a run | See [Languages](#languages) |
 
+The mutation tool has no keys here: it reads its settings from its own file
+in the repo (see [Mutants](#mutants)).
+
 ## Languages
 
 Everything `umlv` knows about one language lives in its own package: how to
-recognise it, how to scan it, and how to run and read its coverage, along
-with its scanner script, its sample repo and its captured reports. A
+recognise it, how to scan it, how to run and read its coverage and, where
+it has one, its mutation tool, along with its scanner script, its sample
+repo and its captured reports. A
 language can be read, tested and removed on its own; adding one means adding
 a package and naming it in `cmd/umlv`, nothing else.
 
@@ -892,12 +1031,35 @@ coverage time is the oldest report's. A source in a sub-folder keeps its raw
 report under the repo's own `.umlv/raw/`, in a folder named after it, so
 `umlv` still writes in one place.
 
-| Language | Recognised by | A module is | Scanned by | Coverage |
-|---|---|---|---|---|
-| Go | `go.mod` | a package | `go list` and `go/parser`, inside the binary | `go test -coverprofile` |
-| TypeScript, JavaScript | `tsconfig.json`, `package.json` | a file | TypeScript's own parser, through `node` | vitest or jest, istanbul JSON; or Node's own `node --test`, lcov |
-| Python | `pyproject.toml`, `setup.py` | a file | Python's `ast`, through `python3` | `python3 -m pytest --cov`, coverage.py JSON |
-| Rust | `Cargo.toml` | a file | `cargo metadata` and a lexer of its own, inside the binary | `cargo llvm-cov --lcov` |
+| Language | Recognised by | A module is | Scanned by | Coverage | Mutants |
+|---|---|---|---|---|---|
+| Go | `go.mod` | a package | `go list` and `go/parser`, inside the binary | `go test -coverprofile` | `gremlins unleash` |
+| TypeScript, JavaScript | `tsconfig.json`, `package.json` | a file | TypeScript's own parser, through `node` | vitest or jest, istanbul JSON; or Node's own `node --test`, lcov | not yet |
+| Python | `pyproject.toml`, `setup.py` | a file | Python's `ast`, through `python3` | `python3 -m pytest --cov`, coverage.py JSON | not yet |
+| Rust | `Cargo.toml` | a file | `cargo metadata` and a lexer of its own, inside the binary | `cargo llvm-cov --lcov` | not yet |
+
+Go's mutants are made by [gremlins](https://github.com/go-gremlins/gremlins),
+which is not part of Go: install it with
+`go install github.com/go-gremlins/gremlins/cmd/gremlins@latest` (0.9 or
+later, whose report says `schema_version` 1). `umlv --mutate` runs
+`gremlins unleash --output <report>` in the source's folder and adds
+nothing else, so the run is the one `gremlins unleash` gives by hand there,
+settings from `.gremlins.yaml` included. gremlins needs the tests to pass
+before it starts, and says so when they do not. Of its report `umlv` reads
+each mutant's file, line and status:
+
+| gremlins says | `umlv` counts it as |
+|---|---|
+| `KILLED` | killed |
+| `LIVED` | survived |
+| `NOT COVERED` | not run by any test |
+| `TIMED OUT`, `RUN TIMED OUT`, `ERRORED`, `FLAKY`, or a status `umlv` does not know | not judged: neither way |
+| `NOT VIABLE`, `SKIPPED` | no mutant |
+
+A report of a dry run (`RUNNABLE`) judges nothing and is not read. A file
+is told as the report's `file_name` has it, from the folder gremlins ran
+in; a mutant's `id` tells it from the module's folder instead, which is
+another where a source sits below its `go.mod`.
 
 The TypeScript and Python scanners are scripts carried inside the binary and
 piped into `node -` or `python3 -` on standard input, so nothing is written
@@ -960,6 +1122,10 @@ looks like a warning.
 | Lamp red | `#E8503A`, with a cream ring | High risk; also arrows that break the dependency rule, which are dashed as well, their red badges, and the ✗ marks | 3.9:1 on Panel, 4.7:1 on Charcoal |
 | Lamp unlit | `#221F1B`, with a Rule ring | Not measured | |
 
+The second lamp, for mutants, has the same four states in the same
+colours, red's ring included, and is a square of the first lamp's size, 4px
+after it. In the legend each kind is under its own label.
+
 Every text colour passes WCAG AA, and the lamps pass the 3:1 minimum for
 non-text marks. Red is a text colour only on Charcoal, where a badge sits;
 on a card the note's words stay Cream dim and only its ✗ is red. Type is the system's monospaced font at four sizes: 11px
@@ -974,12 +1140,12 @@ arrow is 1.5px, the selection border 2px, and a lamp 10px across.
 |---|---|---|
 | `cmd/umlv` | Flags, the list of languages, wiring, all printing and exit codes | everything |
 | `internal/facts` | The shared types: modules, functions, scores, grades, page data | nothing |
-| `internal/lang` | What every language provides (recognise, scan, coverage command, report reader); finding a repo's sources, placing each one's scan and coverage in the repo, and merging the scans; and the code that runs a scanner script | `facts`, `metrics` |
-| `internal/lang/golang` | The Go scanner, inside the binary; the cover-profile reader | `lang`, `facts`, `metrics` |
+| `internal/lang` | What every language provides (recognise, scan, coverage command, report reader and, where it has one, its mutation tool's command and report reader); finding a repo's sources, placing each one's scan, coverage and mutants in the repo, and merging the scans; and the code that runs a scanner script | `facts`, `metrics` |
+| `internal/lang/golang` | The Go scanner, inside the binary; the cover-profile reader; the gremlins report reader | `lang`, `facts`, `metrics` |
 | `internal/lang/typescript` | `tsscan.js` and a pinned TypeScript compiler, embedded; the istanbul reader; which test runner a project uses | `lang`, `facts`, `metrics` |
 | `internal/lang/python` | `pyscan.py`, embedded; the coverage.py reader | `lang`, `facts`, `metrics` |
 | `internal/lang/rust` | The Rust scanner, inside the binary: `cargo metadata` for the packages, and a lexer and reader of its own for their files | `lang`, `facts`, `metrics` |
-| `internal/metrics` | Coverage units, the lcov reader, running a command, CRAP, module and folder stats and grades | `facts` |
+| `internal/metrics` | Coverage units, the lcov reader, running a command, CRAP, module and folder stats and grades; mutants, whose function each belongs to, and the second lamp's grade | `facts` |
 | `internal/policy` | Read, default, write and apply the policy | `facts` |
 | `internal/page` | Build the page data, bundle the page code, write `index.html` | `facts`, `metrics`, `web` |
 | `internal/live` | For `--serve`: the stamp of a repo's files and the loop that watches it; the server that hands out the page and tells open copies of each scan | nothing |
@@ -1028,6 +1194,13 @@ would only be incomplete.
 | A source file cannot be read as code: it has a mistake in it, cannot be opened, or nests deeper than its parser goes | Warn, naming up to three such files with the line and what the scanner said, and counting the rest; leave their functions off the page, and what holds one of them ungraded |
 | What the files held when the tests ran cannot be kept | Warn; this run still leaves out what changed during it, and later runs take the report as it is |
 | The coverage tool is not installed | Warn; name the package; continue unlit |
+| `--mutate`: the mutation tool is not installed | Warn; say how to install it; the page has no second lamps for that source, an older report included |
+| `--mutate`: the mutation tool ends badly | Warn; use whatever report it wrote. With none, as when the tests fail before any mutant is tried, say that there is no report and what the tool needs |
+| `--mutate`: the report cannot be read, is of a dry run, or is of a version `umlv` does not read | Warn; say which; no second lamps for that source |
+| `--mutate`: the tool tried mutants it could not judge | Say how many; they count neither way |
+| `--mutate`: a source's language has no mutation tool yet | Say so; its second lamps stay unlit, or the page has none when no source has a report |
+| A source file has changed since the mutation tool ran | Warn, naming up to three such files and counting the rest; leave the mutants of their functions out, and what has one of those functions without a second lamp |
+| `umlv` is stopped while the mutation tool runs | As for the tests: the tool is left ten seconds to end, and its report from before stays as it was |
 
 ## Testing
 
@@ -1036,7 +1209,8 @@ small sample repo, and its report reader against a report in the tool's
 format: a real Go profile from the sample repo, the lcov report Node's
 runner wrote for a sample project (a test runs Node again and checks that
 the fresh report covers the same functions), and coverage.py and istanbul files written
-by hand until real ones are captured. Both live in the package's own `testdata/`.
+by hand until real ones are captured. The Go package also has the reports gremlins
+wrote of its sample repo, from the module's folder and from a folder below it. All live in the package's own `testdata/`.
 CRAP, stats and grading are table-driven, including the coverage edge
 cases. The page's `model.js` and `render.js` run under
 `node --test web/*.test.js` against the page data a Go test writes; the
@@ -1048,6 +1222,9 @@ the page draws shows up as a diff;
 `UPDATE_GOLDEN=1 node --test web/golden.test.js` writes the file again.
 Those tests are what `umlv --metrics` runs to grade the page's code in the
 self-check.
+`--mutate` is tested end to end with a stand-in for gremlins put first on
+`PATH`, which writes the captured report, so the tests need no mutation
+tool installed; the real one was run by hand against the sample repos.
 `--serve` is tested whole: a test starts it on a free port against a copy
 of a sample repo, reads the event stream as a page would, changes files and
 waits for the scans, and stops it in the middle of one; the page's side runs
@@ -1062,4 +1239,6 @@ repo, once in colour and once in greyscale.
 
 | Feature | Notes |
 |---|---|
-| Mutation testing (`--mutate`) | gremlins, mutmut, Stryker; adds the M lamp |
+| Mutation testing for TypeScript, Python and Rust | Stryker, mutmut and cargo-mutants; each a report reader in its language's package, lighting the second lamp as gremlins does for Go |
+| Surviving mutants on the card | Which mutants survived in a function and what each changed, where today the card only counts them |
+| Mutating only what changed | A mutation run over the files changed since the last one, for big repos where a whole run takes too long |
