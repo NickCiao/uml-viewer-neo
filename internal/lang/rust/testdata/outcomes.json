@@ -1,0 +1,4505 @@
+{
+  "outcomes": [
+    {
+      "scenario": "Baseline",
+      "summary": "Success",
+      "log_path": "log/baseline.log",
+      "diff_path": null,
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 8.4028612,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101196638,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/lib.rs:13:5: replace open -> checkout::Till with Default::default()",
+          "package": "shop",
+          "file": "src/lib.rs",
+          "function": {
+            "function_name": "open",
+            "return_type": "-> checkout::Till",
+            "span": {
+              "start": {
+                "line": 11,
+                "column": 1
+              },
+              "end": {
+                "line": 14,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 13,
+              "column": 5
+            },
+            "end": {
+              "line": 13,
+              "column": 26
+            }
+          },
+          "replacement": "Default::default()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/src__lib.rs_line_13_col_5.log",
+      "diff_path": "diff/src__lib.rs_line_13_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.101021722,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/main.rs:4:5: replace main with ()",
+          "package": "shop",
+          "file": "src/main.rs",
+          "function": {
+            "function_name": "main",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 3,
+                "column": 1
+              },
+              "end": {
+                "line": 6,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 4,
+              "column": 5
+            },
+            "end": {
+              "line": 5,
+              "column": 28
+            }
+          },
+          "replacement": "()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__main.rs_line_4_col_5.log",
+      "diff_path": "diff/src__main.rs_line_4_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.253921316,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101126998,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/cart/mod.rs:3:33: replace limit -> usize with 0",
+          "package": "shop",
+          "file": "src/cart/mod.rs",
+          "function": {
+            "function_name": "limit",
+            "return_type": "-> usize",
+            "span": {
+              "start": {
+                "line": 3,
+                "column": 1
+              },
+              "end": {
+                "line": 3,
+                "column": 37
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 3,
+              "column": 33
+            },
+            "end": {
+              "line": 3,
+              "column": 35
+            }
+          },
+          "replacement": "0",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__cart__mod.rs_line_3_col_33.log",
+      "diff_path": "diff/src__cart__mod.rs_line_3_col_33.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.255648557,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101336652,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/cart/mod.rs:3:33: replace limit -> usize with 1",
+          "package": "shop",
+          "file": "src/cart/mod.rs",
+          "function": {
+            "function_name": "limit",
+            "return_type": "-> usize",
+            "span": {
+              "start": {
+                "line": 3,
+                "column": 1
+              },
+              "end": {
+                "line": 3,
+                "column": 37
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 3,
+              "column": 33
+            },
+            "end": {
+              "line": 3,
+              "column": 35
+            }
+          },
+          "replacement": "1",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__cart__mod.rs_line_3_col_33_001.log",
+      "diff_path": "diff/src__cart__mod.rs_line_3_col_33_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.253878466,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.051079062,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/cart/mod.rs:6:29: replace rules::max -> usize with 0",
+          "package": "shop",
+          "file": "src/cart/mod.rs",
+          "function": {
+            "function_name": "rules::max",
+            "return_type": "-> usize",
+            "span": {
+              "start": {
+                "line": 6,
+                "column": 5
+              },
+              "end": {
+                "line": 6,
+                "column": 45
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 6,
+              "column": 29
+            },
+            "end": {
+              "line": 6,
+              "column": 43
+            }
+          },
+          "replacement": "0",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__cart__mod.rs_line_6_col_29.log",
+      "diff_path": "diff/src__cart__mod.rs_line_6_col_29.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.202329078,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.051028052,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/cart/mod.rs:6:29: replace rules::max -> usize with 1",
+          "package": "shop",
+          "file": "src/cart/mod.rs",
+          "function": {
+            "function_name": "rules::max",
+            "return_type": "-> usize",
+            "span": {
+              "start": {
+                "line": 6,
+                "column": 5
+              },
+              "end": {
+                "line": 6,
+                "column": 45
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 6,
+              "column": 29
+            },
+            "end": {
+              "line": 6,
+              "column": 43
+            }
+          },
+          "replacement": "1",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__cart__mod.rs_line_6_col_29_001.log",
+      "diff_path": "diff/src__cart__mod.rs_line_6_col_29_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.254141278,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.051128808,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/cart/mod.rs:9:35: replace rules::hidden::secret -> bool with true",
+          "package": "shop",
+          "file": "src/cart/mod.rs",
+          "function": {
+            "function_name": "rules::hidden::secret",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 9,
+                "column": 9
+              },
+              "end": {
+                "line": 9,
+                "column": 60
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 9,
+              "column": 35
+            },
+            "end": {
+              "line": 9,
+              "column": 58
+            }
+          },
+          "replacement": "true",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__cart__mod.rs_line_9_col_35.log",
+      "diff_path": "diff/src__cart__mod.rs_line_9_col_35.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.258014058,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101193957,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/cart/mod.rs:9:35: replace rules::hidden::secret -> bool with false",
+          "package": "shop",
+          "file": "src/cart/mod.rs",
+          "function": {
+            "function_name": "rules::hidden::secret",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 9,
+                "column": 9
+              },
+              "end": {
+                "line": 9,
+                "column": 60
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 9,
+              "column": 35
+            },
+            "end": {
+              "line": 9,
+              "column": 58
+            }
+          },
+          "replacement": "false",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__cart__mod.rs_line_9_col_35_001.log",
+      "diff_path": "diff/src__cart__mod.rs_line_9_col_35_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.253144295,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101331518,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/cart/mod.rs:9:50: replace || with && in rules::hidden::secret",
+          "package": "shop",
+          "file": "src/cart/mod.rs",
+          "function": {
+            "function_name": "rules::hidden::secret",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 9,
+                "column": 9
+              },
+              "end": {
+                "line": 9,
+                "column": 60
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 9,
+              "column": 50
+            },
+            "end": {
+              "line": 9,
+              "column": 52
+            }
+          },
+          "replacement": "&&",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__cart__mod.rs_line_9_col_50.log",
+      "diff_path": "diff/src__cart__mod.rs_line_9_col_50.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.252024808,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.10121456,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/cart/mod.rs:9:40: replace && with || in rules::hidden::secret",
+          "package": "shop",
+          "file": "src/cart/mod.rs",
+          "function": {
+            "function_name": "rules::hidden::secret",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 9,
+                "column": 9
+              },
+              "end": {
+                "line": 9,
+                "column": 60
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 9,
+              "column": 40
+            },
+            "end": {
+              "line": 9,
+              "column": 42
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__cart__mod.rs_line_9_col_40.log",
+      "diff_path": "diff/src__cart__mod.rs_line_9_col_40.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.254444129,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101284713,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/cart/mod.rs:9:43: delete ! in rules::hidden::secret",
+          "package": "shop",
+          "file": "src/cart/mod.rs",
+          "function": {
+            "function_name": "rules::hidden::secret",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 9,
+                "column": 9
+              },
+              "end": {
+                "line": 9,
+                "column": 60
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 9,
+              "column": 43
+            },
+            "end": {
+              "line": 9,
+              "column": 44
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__cart__mod.rs_line_9_col_43.log",
+      "diff_path": "diff/src__cart__mod.rs_line_9_col_43.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.251652292,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.100971161,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/checkout.rs:9:34: replace Till::total -> u32 with 0",
+          "package": "shop",
+          "file": "src/checkout.rs",
+          "function": {
+            "function_name": "Till::total",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 9,
+                "column": 5
+              },
+              "end": {
+                "line": 9,
+                "column": 46
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 9,
+              "column": 34
+            },
+            "end": {
+              "line": 9,
+              "column": 44
+            }
+          },
+          "replacement": "0",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__checkout.rs_line_9_col_34.log",
+      "diff_path": "diff/src__checkout.rs_line_9_col_34.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.25421702,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101383013,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/checkout.rs:9:34: replace Till::total -> u32 with 1",
+          "package": "shop",
+          "file": "src/checkout.rs",
+          "function": {
+            "function_name": "Till::total",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 9,
+                "column": 5
+              },
+              "end": {
+                "line": 9,
+                "column": 46
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 9,
+              "column": 34
+            },
+            "end": {
+              "line": 9,
+              "column": 44
+            }
+          },
+          "replacement": "1",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__checkout.rs_line_9_col_34_001.log",
+      "diff_path": "diff/src__checkout.rs_line_9_col_34_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.255075701,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.051051893,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/checkout.rs:12:9: replace Till::ring -> String with String::new()",
+          "package": "shop",
+          "file": "src/checkout.rs",
+          "function": {
+            "function_name": "Till::ring",
+            "return_type": "-> String",
+            "span": {
+              "start": {
+                "line": 11,
+                "column": 5
+              },
+              "end": {
+                "line": 19,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 12,
+              "column": 9
+            },
+            "end": {
+              "line": 18,
+              "column": 12
+            }
+          },
+          "replacement": "String::new()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__checkout.rs_line_12_col_9.log",
+      "diff_path": "diff/src__checkout.rs_line_12_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.302937232,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.050914275,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/checkout.rs:12:9: replace Till::ring -> String with \"xyzzy\".into()",
+          "package": "shop",
+          "file": "src/checkout.rs",
+          "function": {
+            "function_name": "Till::ring",
+            "return_type": "-> String",
+            "span": {
+              "start": {
+                "line": 11,
+                "column": 5
+              },
+              "end": {
+                "line": 19,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 12,
+              "column": 9
+            },
+            "end": {
+              "line": 18,
+              "column": 12
+            }
+          },
+          "replacement": "\"xyzzy\".into()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__checkout.rs_line_12_col_9_001.log",
+      "diff_path": "diff/src__checkout.rs_line_12_col_9_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.253452573,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101364228,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/checkout.rs:13:26: replace < with == in Till::ring",
+          "package": "shop",
+          "file": "src/checkout.rs",
+          "function": {
+            "function_name": "Till::ring",
+            "return_type": "-> String",
+            "span": {
+              "start": {
+                "line": 11,
+                "column": 5
+              },
+              "end": {
+                "line": 19,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 13,
+              "column": 26
+            },
+            "end": {
+              "line": 13,
+              "column": 27
+            }
+          },
+          "replacement": "==",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__checkout.rs_line_13_col_26.log",
+      "diff_path": "diff/src__checkout.rs_line_13_col_26.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.35496211,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101265577,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/checkout.rs:13:26: replace < with > in Till::ring",
+          "package": "shop",
+          "file": "src/checkout.rs",
+          "function": {
+            "function_name": "Till::ring",
+            "return_type": "-> String",
+            "span": {
+              "start": {
+                "line": 11,
+                "column": 5
+              },
+              "end": {
+                "line": 19,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 13,
+              "column": 26
+            },
+            "end": {
+              "line": 13,
+              "column": 27
+            }
+          },
+          "replacement": ">",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__checkout.rs_line_13_col_26_001.log",
+      "diff_path": "diff/src__checkout.rs_line_13_col_26_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.253225003,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.051014615,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/checkout.rs:13:26: replace < with <= in Till::ring",
+          "package": "shop",
+          "file": "src/checkout.rs",
+          "function": {
+            "function_name": "Till::ring",
+            "return_type": "-> String",
+            "span": {
+              "start": {
+                "line": 11,
+                "column": 5
+              },
+              "end": {
+                "line": 19,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 13,
+              "column": 26
+            },
+            "end": {
+              "line": 13,
+              "column": 27
+            }
+          },
+          "replacement": "<=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__checkout.rs_line_13_col_26_002.log",
+      "diff_path": "diff/src__checkout.rs_line_13_col_26_002.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.204941431,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.051097379,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/checkout.rs:13:61: replace += with -= in Till::ring",
+          "package": "shop",
+          "file": "src/checkout.rs",
+          "function": {
+            "function_name": "Till::ring",
+            "return_type": "-> String",
+            "span": {
+              "start": {
+                "line": 11,
+                "column": 5
+              },
+              "end": {
+                "line": 19,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 13,
+              "column": 61
+            },
+            "end": {
+              "line": 13,
+              "column": 63
+            }
+          },
+          "replacement": "-=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__checkout.rs_line_13_col_61.log",
+      "diff_path": "diff/src__checkout.rs_line_13_col_61.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.206039109,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101448865,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/checkout.rs:13:61: replace += with *= in Till::ring",
+          "package": "shop",
+          "file": "src/checkout.rs",
+          "function": {
+            "function_name": "Till::ring",
+            "return_type": "-> String",
+            "span": {
+              "start": {
+                "line": 11,
+                "column": 5
+              },
+              "end": {
+                "line": 19,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 13,
+              "column": 61
+            },
+            "end": {
+              "line": 13,
+              "column": 63
+            }
+          },
+          "replacement": "*=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "Timeout",
+      "log_path": "log/src__checkout.rs_line_13_col_61_001.log",
+      "diff_path": "diff/src__checkout.rs_line_13_col_61_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.254302104,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 20.017889622,
+          "process_status": "Timeout",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/checkout.rs:16:41: replace > with == in Till::ring",
+          "package": "shop",
+          "file": "src/checkout.rs",
+          "function": {
+            "function_name": "Till::ring",
+            "return_type": "-> String",
+            "span": {
+              "start": {
+                "line": 11,
+                "column": 5
+              },
+              "end": {
+                "line": 19,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 16,
+              "column": 41
+            },
+            "end": {
+              "line": 16,
+              "column": 42
+            }
+          },
+          "replacement": "==",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__checkout.rs_line_16_col_41.log",
+      "diff_path": "diff/src__checkout.rs_line_16_col_41.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.251636405,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101361313,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/checkout.rs:16:41: replace > with < in Till::ring",
+          "package": "shop",
+          "file": "src/checkout.rs",
+          "function": {
+            "function_name": "Till::ring",
+            "return_type": "-> String",
+            "span": {
+              "start": {
+                "line": 11,
+                "column": 5
+              },
+              "end": {
+                "line": 19,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 16,
+              "column": 41
+            },
+            "end": {
+              "line": 16,
+              "column": 42
+            }
+          },
+          "replacement": "<",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__checkout.rs_line_16_col_41_001.log",
+      "diff_path": "diff/src__checkout.rs_line_16_col_41_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.503066796,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101221273,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/checkout.rs:16:41: replace > with >= in Till::ring",
+          "package": "shop",
+          "file": "src/checkout.rs",
+          "function": {
+            "function_name": "Till::ring",
+            "return_type": "-> String",
+            "span": {
+              "start": {
+                "line": 11,
+                "column": 5
+              },
+              "end": {
+                "line": 19,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 16,
+              "column": 41
+            },
+            "end": {
+              "line": 16,
+              "column": 42
+            }
+          },
+          "replacement": ">=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__checkout.rs_line_16_col_41_002.log",
+      "diff_path": "diff/src__checkout.rs_line_16_col_41_002.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.251770696,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101355663,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/checkout.rs:23:31: replace pay -> bool with true",
+          "package": "shop",
+          "file": "src/checkout.rs",
+          "function": {
+            "function_name": "pay",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 22,
+                "column": 1
+              },
+              "end": {
+                "line": 23,
+                "column": 43
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 23,
+              "column": 31
+            },
+            "end": {
+              "line": 23,
+              "column": 41
+            }
+          },
+          "replacement": "true",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__checkout.rs_line_23_col_31.log",
+      "diff_path": "diff/src__checkout.rs_line_23_col_31.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.259410211,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101311853,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/checkout.rs:23:31: replace pay -> bool with false",
+          "package": "shop",
+          "file": "src/checkout.rs",
+          "function": {
+            "function_name": "pay",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 22,
+                "column": 1
+              },
+              "end": {
+                "line": 23,
+                "column": 43
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 23,
+              "column": 31
+            },
+            "end": {
+              "line": 23,
+              "column": 41
+            }
+          },
+          "replacement": "false",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__checkout.rs_line_23_col_31_001.log",
+      "diff_path": "diff/src__checkout.rs_line_23_col_31_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.254795303,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101270386,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/checkout.rs:23:38: replace > with == in pay",
+          "package": "shop",
+          "file": "src/checkout.rs",
+          "function": {
+            "function_name": "pay",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 22,
+                "column": 1
+              },
+              "end": {
+                "line": 23,
+                "column": 43
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 23,
+              "column": 38
+            },
+            "end": {
+              "line": 23,
+              "column": 39
+            }
+          },
+          "replacement": "==",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__checkout.rs_line_23_col_38.log",
+      "diff_path": "diff/src__checkout.rs_line_23_col_38.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.252749956,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101329959,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/checkout.rs:23:38: replace > with < in pay",
+          "package": "shop",
+          "file": "src/checkout.rs",
+          "function": {
+            "function_name": "pay",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 22,
+                "column": 1
+              },
+              "end": {
+                "line": 23,
+                "column": 43
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 23,
+              "column": 38
+            },
+            "end": {
+              "line": 23,
+              "column": 39
+            }
+          },
+          "replacement": "<",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__checkout.rs_line_23_col_38_001.log",
+      "diff_path": "diff/src__checkout.rs_line_23_col_38_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.255181532,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101248648,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/checkout.rs:23:38: replace > with >= in pay",
+          "package": "shop",
+          "file": "src/checkout.rs",
+          "function": {
+            "function_name": "pay",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 22,
+                "column": 1
+              },
+              "end": {
+                "line": 23,
+                "column": 43
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 23,
+              "column": 38
+            },
+            "end": {
+              "line": 23,
+              "column": 39
+            }
+          },
+          "replacement": ">=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__checkout.rs_line_23_col_38_002.log",
+      "diff_path": "diff/src__checkout.rs_line_23_col_38_002.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.255742994,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101245429,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/money.rs:8:9: replace <impl fmt::Display for Money>::fmt -> fmt::Result with Ok(Default::default())",
+          "package": "shop",
+          "file": "src/money.rs",
+          "function": {
+            "function_name": "<impl fmt::Display for Money>::fmt",
+            "return_type": "-> fmt::Result",
+            "span": {
+              "start": {
+                "line": 7,
+                "column": 5
+              },
+              "end": {
+                "line": 9,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 8,
+              "column": 9
+            },
+            "end": {
+              "line": 8,
+              "column": 58
+            }
+          },
+          "replacement": "Ok(Default::default())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__money.rs_line_8_col_9.log",
+      "diff_path": "diff/src__money.rs_line_8_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.253189902,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.1013982,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/money.rs:13:35: replace Money::zero -> Self with Default::default()",
+          "package": "shop",
+          "file": "src/money.rs",
+          "function": {
+            "function_name": "Money::zero",
+            "return_type": "-> Self",
+            "span": {
+              "start": {
+                "line": 13,
+                "column": 5
+              },
+              "end": {
+                "line": 13,
+                "column": 45
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 13,
+              "column": 35
+            },
+            "end": {
+              "line": 13,
+              "column": 43
+            }
+          },
+          "replacement": "Default::default()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/src__money.rs_line_13_col_35.log",
+      "diff_path": "diff/src__money.rs_line_13_col_35.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.101194112,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/money.rs:16:9: replace Money::add -> Money with Default::default()",
+          "package": "shop",
+          "file": "src/money.rs",
+          "function": {
+            "function_name": "Money::add",
+            "return_type": "-> Money",
+            "span": {
+              "start": {
+                "line": 15,
+                "column": 5
+              },
+              "end": {
+                "line": 17,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 16,
+              "column": 9
+            },
+            "end": {
+              "line": 16,
+              "column": 32
+            }
+          },
+          "replacement": "Default::default()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/src__money.rs_line_16_col_9.log",
+      "diff_path": "diff/src__money.rs_line_16_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.101130028,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/money.rs:16:22: replace + with - in Money::add",
+          "package": "shop",
+          "file": "src/money.rs",
+          "function": {
+            "function_name": "Money::add",
+            "return_type": "-> Money",
+            "span": {
+              "start": {
+                "line": 15,
+                "column": 5
+              },
+              "end": {
+                "line": 17,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 16,
+              "column": 22
+            },
+            "end": {
+              "line": 16,
+              "column": 23
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__money.rs_line_16_col_22.log",
+      "diff_path": "diff/src__money.rs_line_16_col_22.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.256166628,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101179788,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/money.rs:16:22: replace + with * in Money::add",
+          "package": "shop",
+          "file": "src/money.rs",
+          "function": {
+            "function_name": "Money::add",
+            "return_type": "-> Money",
+            "span": {
+              "start": {
+                "line": 15,
+                "column": 5
+              },
+              "end": {
+                "line": 17,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 16,
+              "column": 22
+            },
+            "end": {
+              "line": 16,
+              "column": 23
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__money.rs_line_16_col_22_001.log",
+      "diff_path": "diff/src__money.rs_line_16_col_22_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.253147765,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.050909681,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/money.rs:19:29: replace Money::cents -> u32 with 0",
+          "package": "shop",
+          "file": "src/money.rs",
+          "function": {
+            "function_name": "Money::cents",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 19,
+                "column": 5
+              },
+              "end": {
+                "line": 19,
+                "column": 37
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 19,
+              "column": 29
+            },
+            "end": {
+              "line": 19,
+              "column": 35
+            }
+          },
+          "replacement": "0",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__money.rs_line_19_col_29.log",
+      "diff_path": "diff/src__money.rs_line_19_col_29.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.253621614,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.10143752,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/money.rs:19:29: replace Money::cents -> u32 with 1",
+          "package": "shop",
+          "file": "src/money.rs",
+          "function": {
+            "function_name": "Money::cents",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 19,
+                "column": 5
+              },
+              "end": {
+                "line": 19,
+                "column": 37
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 19,
+              "column": 29
+            },
+            "end": {
+              "line": 19,
+              "column": 35
+            }
+          },
+          "replacement": "1",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__money.rs_line_19_col_29_001.log",
+      "diff_path": "diff/src__money.rs_line_19_col_29_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.255454876,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101343549,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/pricing.rs:7:9: replace Priced::label -> String with String::new()",
+          "package": "shop",
+          "file": "src/pricing.rs",
+          "function": {
+            "function_name": "Priced::label",
+            "return_type": "-> String",
+            "span": {
+              "start": {
+                "line": 6,
+                "column": 5
+              },
+              "end": {
+                "line": 9,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 7,
+              "column": 9
+            },
+            "end": {
+              "line": 8,
+              "column": 77
+            }
+          },
+          "replacement": "String::new()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__pricing.rs_line_7_col_9.log",
+      "diff_path": "diff/src__pricing.rs_line_7_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.254436701,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101178184,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/pricing.rs:7:9: replace Priced::label -> String with \"xyzzy\".into()",
+          "package": "shop",
+          "file": "src/pricing.rs",
+          "function": {
+            "function_name": "Priced::label",
+            "return_type": "-> String",
+            "span": {
+              "start": {
+                "line": 6,
+                "column": 5
+              },
+              "end": {
+                "line": 9,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 7,
+              "column": 9
+            },
+            "end": {
+              "line": 8,
+              "column": 77
+            }
+          },
+          "replacement": "\"xyzzy\".into()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__pricing.rs_line_7_col_9_001.log",
+      "diff_path": "diff/src__pricing.rs_line_7_col_9_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.255036108,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101405842,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/pricing.rs:8:14: replace == with != in Priced::label",
+          "package": "shop",
+          "file": "src/pricing.rs",
+          "function": {
+            "function_name": "Priced::label",
+            "return_type": "-> String",
+            "span": {
+              "start": {
+                "line": 6,
+                "column": 5
+              },
+              "end": {
+                "line": 9,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 8,
+              "column": 14
+            },
+            "end": {
+              "line": 8,
+              "column": 16
+            }
+          },
+          "replacement": "!=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__pricing.rs_line_8_col_14.log",
+      "diff_path": "diff/src__pricing.rs_line_8_col_14.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.256906423,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101367635,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/pricing.rs:13:30: replace Taxed::tax -> Money with Default::default()",
+          "package": "shop",
+          "file": "src/pricing.rs",
+          "function": {
+            "function_name": "Taxed::tax",
+            "return_type": "-> Money",
+            "span": {
+              "start": {
+                "line": 13,
+                "column": 5
+              },
+              "end": {
+                "line": 13,
+                "column": 58
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 13,
+              "column": 30
+            },
+            "end": {
+              "line": 13,
+              "column": 56
+            }
+          },
+          "replacement": "Default::default()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/src__pricing.rs_line_13_col_30.log",
+      "diff_path": "diff/src__pricing.rs_line_13_col_30.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.10129671,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/pricing.rs:13:51: replace / with % in Taxed::tax",
+          "package": "shop",
+          "file": "src/pricing.rs",
+          "function": {
+            "function_name": "Taxed::tax",
+            "return_type": "-> Money",
+            "span": {
+              "start": {
+                "line": 13,
+                "column": 5
+              },
+              "end": {
+                "line": 13,
+                "column": 58
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 13,
+              "column": 51
+            },
+            "end": {
+              "line": 13,
+              "column": 52
+            }
+          },
+          "replacement": "%",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__pricing.rs_line_13_col_51.log",
+      "diff_path": "diff/src__pricing.rs_line_13_col_51.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.252316306,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101130298,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/pricing.rs:13:51: replace / with * in Taxed::tax",
+          "package": "shop",
+          "file": "src/pricing.rs",
+          "function": {
+            "function_name": "Taxed::tax",
+            "return_type": "-> Money",
+            "span": {
+              "start": {
+                "line": 13,
+                "column": 5
+              },
+              "end": {
+                "line": 13,
+                "column": 58
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 13,
+              "column": 51
+            },
+            "end": {
+              "line": 13,
+              "column": 52
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__pricing.rs_line_13_col_51_001.log",
+      "diff_path": "diff/src__pricing.rs_line_13_col_51_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.254161963,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101048056,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/pricing.rs:17:5: replace discount -> Money with Default::default()",
+          "package": "shop",
+          "file": "src/pricing.rs",
+          "function": {
+            "function_name": "discount",
+            "return_type": "-> Money",
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 1
+              },
+              "end": {
+                "line": 23,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 17,
+              "column": 5
+            },
+            "end": {
+              "line": 22,
+              "column": 6
+            }
+          },
+          "replacement": "Default::default()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/src__pricing.rs_line_17_col_5.log",
+      "diff_path": "diff/src__pricing.rs_line_17_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.101223407,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/pricing.rs:19:9: delete match arm \"HALF\" in discount",
+          "package": "shop",
+          "file": "src/pricing.rs",
+          "function": {
+            "function_name": "discount",
+            "return_type": "-> Money",
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 1
+              },
+              "end": {
+                "line": 23,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 19,
+              "column": 9
+            },
+            "end": {
+              "line": 19,
+              "column": 38
+            }
+          },
+          "replacement": "",
+          "genre": "MatchArm"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__pricing.rs_line_19_col_9.log",
+      "diff_path": "diff/src__pricing.rs_line_19_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.251686181,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101302486,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/pricing.rs:20:25: replace match guard total.0 > 1000 with true in discount",
+          "package": "shop",
+          "file": "src/pricing.rs",
+          "function": {
+            "function_name": "discount",
+            "return_type": "-> Money",
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 1
+              },
+              "end": {
+                "line": 23,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 20,
+              "column": 25
+            },
+            "end": {
+              "line": 20,
+              "column": 39
+            }
+          },
+          "replacement": "true",
+          "genre": "MatchArmGuard"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__pricing.rs_line_20_col_25.log",
+      "diff_path": "diff/src__pricing.rs_line_20_col_25.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.254058429,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101277241,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/pricing.rs:20:25: replace match guard total.0 > 1000 with false in discount",
+          "package": "shop",
+          "file": "src/pricing.rs",
+          "function": {
+            "function_name": "discount",
+            "return_type": "-> Money",
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 1
+              },
+              "end": {
+                "line": 23,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 20,
+              "column": 25
+            },
+            "end": {
+              "line": 20,
+              "column": 39
+            }
+          },
+          "replacement": "false",
+          "genre": "MatchArmGuard"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__pricing.rs_line_20_col_25_001.log",
+      "diff_path": "diff/src__pricing.rs_line_20_col_25_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.253399926,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.10143096,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/pricing.rs:19:33: replace / with % in discount",
+          "package": "shop",
+          "file": "src/pricing.rs",
+          "function": {
+            "function_name": "discount",
+            "return_type": "-> Money",
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 1
+              },
+              "end": {
+                "line": 23,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 19,
+              "column": 33
+            },
+            "end": {
+              "line": 19,
+              "column": 34
+            }
+          },
+          "replacement": "%",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__pricing.rs_line_19_col_33.log",
+      "diff_path": "diff/src__pricing.rs_line_19_col_33.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.25422708,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101109724,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/pricing.rs:19:33: replace / with * in discount",
+          "package": "shop",
+          "file": "src/pricing.rs",
+          "function": {
+            "function_name": "discount",
+            "return_type": "-> Money",
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 1
+              },
+              "end": {
+                "line": 23,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 19,
+              "column": 33
+            },
+            "end": {
+              "line": 19,
+              "column": 34
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__pricing.rs_line_19_col_33_001.log",
+      "diff_path": "diff/src__pricing.rs_line_19_col_33_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.251402321,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101223529,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/pricing.rs:20:33: replace > with == in discount",
+          "package": "shop",
+          "file": "src/pricing.rs",
+          "function": {
+            "function_name": "discount",
+            "return_type": "-> Money",
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 1
+              },
+              "end": {
+                "line": 23,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 20,
+              "column": 33
+            },
+            "end": {
+              "line": 20,
+              "column": 34
+            }
+          },
+          "replacement": "==",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__pricing.rs_line_20_col_33.log",
+      "diff_path": "diff/src__pricing.rs_line_20_col_33.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.253589562,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101331244,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/pricing.rs:20:33: replace > with < in discount",
+          "package": "shop",
+          "file": "src/pricing.rs",
+          "function": {
+            "function_name": "discount",
+            "return_type": "-> Money",
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 1
+              },
+              "end": {
+                "line": 23,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 20,
+              "column": 33
+            },
+            "end": {
+              "line": 20,
+              "column": 34
+            }
+          },
+          "replacement": "<",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__pricing.rs_line_20_col_33_001.log",
+      "diff_path": "diff/src__pricing.rs_line_20_col_33_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.2538732,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101425662,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/pricing.rs:20:33: replace > with >= in discount",
+          "package": "shop",
+          "file": "src/pricing.rs",
+          "function": {
+            "function_name": "discount",
+            "return_type": "-> Money",
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 1
+              },
+              "end": {
+                "line": 23,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 20,
+              "column": 33
+            },
+            "end": {
+              "line": 20,
+              "column": 34
+            }
+          },
+          "replacement": ">=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__pricing.rs_line_20_col_33_002.log",
+      "diff_path": "diff/src__pricing.rs_line_20_col_33_002.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.255439474,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101381176,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/pricing.rs:20:57: replace - with + in discount",
+          "package": "shop",
+          "file": "src/pricing.rs",
+          "function": {
+            "function_name": "discount",
+            "return_type": "-> Money",
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 1
+              },
+              "end": {
+                "line": 23,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 20,
+              "column": 57
+            },
+            "end": {
+              "line": 20,
+              "column": 58
+            }
+          },
+          "replacement": "+",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__pricing.rs_line_20_col_57.log",
+      "diff_path": "diff/src__pricing.rs_line_20_col_57.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.202804913,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101164,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/pricing.rs:20:57: replace - with / in discount",
+          "package": "shop",
+          "file": "src/pricing.rs",
+          "function": {
+            "function_name": "discount",
+            "return_type": "-> Money",
+            "span": {
+              "start": {
+                "line": 16,
+                "column": 1
+              },
+              "end": {
+                "line": 23,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 20,
+              "column": 57
+            },
+            "end": {
+              "line": 20,
+              "column": 58
+            }
+          },
+          "replacement": "/",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__pricing.rs_line_20_col_57_001.log",
+      "diff_path": "diff/src__pricing.rs_line_20_col_57_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.202092595,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101250324,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/cli.rs:2:5: replace run with ()",
+          "package": "shop",
+          "file": "src/cli.rs",
+          "function": {
+            "function_name": "run",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 1,
+                "column": 1
+              },
+              "end": {
+                "line": 3,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 2,
+              "column": 5
+            },
+            "end": {
+              "line": 2,
+              "column": 27
+            }
+          },
+          "replacement": "()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__cli.rs_line_2_col_5.log",
+      "diff_path": "diff/src__cli.rs_line_2_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.251703988,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101498178,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/cart/basket.rs:11:9: replace Basket::add -> Result<(), String> with Ok(())",
+          "package": "shop",
+          "file": "src/cart/basket.rs",
+          "function": {
+            "function_name": "Basket::add",
+            "return_type": "-> Result<(), String>",
+            "span": {
+              "start": {
+                "line": 10,
+                "column": 5
+              },
+              "end": {
+                "line": 22,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 11,
+              "column": 9
+            },
+            "end": {
+              "line": 21,
+              "column": 15
+            }
+          },
+          "replacement": "Ok(())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__cart__basket.rs_line_11_col_9.log",
+      "diff_path": "diff/src__cart__basket.rs_line_11_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.25385079,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.051080619,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/cart/basket.rs:11:29: replace >= with < in Basket::add",
+          "package": "shop",
+          "file": "src/cart/basket.rs",
+          "function": {
+            "function_name": "Basket::add",
+            "return_type": "-> Result<(), String>",
+            "span": {
+              "start": {
+                "line": 10,
+                "column": 5
+              },
+              "end": {
+                "line": 22,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 11,
+              "column": 29
+            },
+            "end": {
+              "line": 11,
+              "column": 31
+            }
+          },
+          "replacement": "<",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__cart__basket.rs_line_11_col_29.log",
+      "diff_path": "diff/src__cart__basket.rs_line_11_col_29.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.2527629,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101442195,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/cart/basket.rs:15:36: replace && with || in Basket::add",
+          "package": "shop",
+          "file": "src/cart/basket.rs",
+          "function": {
+            "function_name": "Basket::add",
+            "return_type": "-> Result<(), String>",
+            "span": {
+              "start": {
+                "line": 10,
+                "column": 5
+              },
+              "end": {
+                "line": 22,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 15,
+              "column": 36
+            },
+            "end": {
+              "line": 15,
+              "column": 38
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__cart__basket.rs_line_15_col_36.log",
+      "diff_path": "diff/src__cart__basket.rs_line_15_col_36.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.257988836,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101048566,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/cart/basket.rs:15:27: replace == with != in Basket::add",
+          "package": "shop",
+          "file": "src/cart/basket.rs",
+          "function": {
+            "function_name": "Basket::add",
+            "return_type": "-> Result<(), String>",
+            "span": {
+              "start": {
+                "line": 10,
+                "column": 5
+              },
+              "end": {
+                "line": 22,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 15,
+              "column": 27
+            },
+            "end": {
+              "line": 15,
+              "column": 29
+            }
+          },
+          "replacement": "!=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__cart__basket.rs_line_15_col_27.log",
+      "diff_path": "diff/src__cart__basket.rs_line_15_col_27.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.255083756,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101471577,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/cart/basket.rs:15:43: replace > with == in Basket::add",
+          "package": "shop",
+          "file": "src/cart/basket.rs",
+          "function": {
+            "function_name": "Basket::add",
+            "return_type": "-> Result<(), String>",
+            "span": {
+              "start": {
+                "line": 10,
+                "column": 5
+              },
+              "end": {
+                "line": 22,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 15,
+              "column": 43
+            },
+            "end": {
+              "line": 15,
+              "column": 44
+            }
+          },
+          "replacement": "==",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__cart__basket.rs_line_15_col_43.log",
+      "diff_path": "diff/src__cart__basket.rs_line_15_col_43.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.251463805,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.10128975,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/cart/basket.rs:15:43: replace > with < in Basket::add",
+          "package": "shop",
+          "file": "src/cart/basket.rs",
+          "function": {
+            "function_name": "Basket::add",
+            "return_type": "-> Result<(), String>",
+            "span": {
+              "start": {
+                "line": 10,
+                "column": 5
+              },
+              "end": {
+                "line": 22,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 15,
+              "column": 43
+            },
+            "end": {
+              "line": 15,
+              "column": 44
+            }
+          },
+          "replacement": "<",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__cart__basket.rs_line_15_col_43_001.log",
+      "diff_path": "diff/src__cart__basket.rs_line_15_col_43_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.251260259,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101099499,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/cart/basket.rs:15:43: replace > with >= in Basket::add",
+          "package": "shop",
+          "file": "src/cart/basket.rs",
+          "function": {
+            "function_name": "Basket::add",
+            "return_type": "-> Result<(), String>",
+            "span": {
+              "start": {
+                "line": 10,
+                "column": 5
+              },
+              "end": {
+                "line": 22,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 15,
+              "column": 43
+            },
+            "end": {
+              "line": 15,
+              "column": 44
+            }
+          },
+          "replacement": ">=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__cart__basket.rs_line_15_col_43_002.log",
+      "diff_path": "diff/src__cart__basket.rs_line_15_col_43_002.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.256614395,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101350644,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/cart/basket.rs:16:26: replace += with -= in Basket::add",
+          "package": "shop",
+          "file": "src/cart/basket.rs",
+          "function": {
+            "function_name": "Basket::add",
+            "return_type": "-> Result<(), String>",
+            "span": {
+              "start": {
+                "line": 10,
+                "column": 5
+              },
+              "end": {
+                "line": 22,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 16,
+              "column": 26
+            },
+            "end": {
+              "line": 16,
+              "column": 28
+            }
+          },
+          "replacement": "-=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__cart__basket.rs_line_16_col_26.log",
+      "diff_path": "diff/src__cart__basket.rs_line_16_col_26.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.203823385,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101273269,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/cart/basket.rs:16:26: replace += with *= in Basket::add",
+          "package": "shop",
+          "file": "src/cart/basket.rs",
+          "function": {
+            "function_name": "Basket::add",
+            "return_type": "-> Result<(), String>",
+            "span": {
+              "start": {
+                "line": 10,
+                "column": 5
+              },
+              "end": {
+                "line": 22,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 16,
+              "column": 26
+            },
+            "end": {
+              "line": 16,
+              "column": 28
+            }
+          },
+          "replacement": "*=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__cart__basket.rs_line_16_col_26_001.log",
+      "diff_path": "diff/src__cart__basket.rs_line_16_col_26_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.253517632,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.051289933,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/cart/basket.rs:25:9: replace Basket::parse -> Result<u32, std::num::ParseIntError> with Ok(0)",
+          "package": "shop",
+          "file": "src/cart/basket.rs",
+          "function": {
+            "function_name": "Basket::parse",
+            "return_type": "-> Result<u32, std::num::ParseIntError>",
+            "span": {
+              "start": {
+                "line": 24,
+                "column": 5
+              },
+              "end": {
+                "line": 27,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 25,
+              "column": 9
+            },
+            "end": {
+              "line": 26,
+              "column": 14
+            }
+          },
+          "replacement": "Ok(0)",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__cart__basket.rs_line_25_col_9.log",
+      "diff_path": "diff/src__cart__basket.rs_line_25_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.25167029,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101251423,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/cart/basket.rs:25:9: replace Basket::parse -> Result<u32, std::num::ParseIntError> with Ok(1)",
+          "package": "shop",
+          "file": "src/cart/basket.rs",
+          "function": {
+            "function_name": "Basket::parse",
+            "return_type": "-> Result<u32, std::num::ParseIntError>",
+            "span": {
+              "start": {
+                "line": 24,
+                "column": 5
+              },
+              "end": {
+                "line": 27,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 25,
+              "column": 9
+            },
+            "end": {
+              "line": 26,
+              "column": 14
+            }
+          },
+          "replacement": "Ok(1)",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__cart__basket.rs_line_25_col_9_001.log",
+      "diff_path": "diff/src__cart__basket.rs_line_25_col_9_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.202738437,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101367151,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/cart/basket.rs:32:9: replace <impl Priced for Basket>::price -> Money with Default::default()",
+          "package": "shop",
+          "file": "src/cart/basket.rs",
+          "function": {
+            "function_name": "<impl Priced for Basket>::price",
+            "return_type": "-> Money",
+            "span": {
+              "start": {
+                "line": 31,
+                "column": 5
+              },
+              "end": {
+                "line": 35,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 32,
+              "column": 9
+            },
+            "end": {
+              "line": 34,
+              "column": 39
+            }
+          },
+          "replacement": "Default::default()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/src__cart__basket.rs_line_32_col_9.log",
+      "diff_path": "diff/src__cart__basket.rs_line_32_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.101173856,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/cart/basket.rs:33:66: replace * with + in <impl Priced for Basket>::price",
+          "package": "shop",
+          "file": "src/cart/basket.rs",
+          "function": {
+            "function_name": "<impl Priced for Basket>::price",
+            "return_type": "-> Money",
+            "span": {
+              "start": {
+                "line": 31,
+                "column": 5
+              },
+              "end": {
+                "line": 35,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 33,
+              "column": 66
+            },
+            "end": {
+              "line": 33,
+              "column": 67
+            }
+          },
+          "replacement": "+",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__cart__basket.rs_line_33_col_66.log",
+      "diff_path": "diff/src__cart__basket.rs_line_33_col_66.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.251585866,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101358264,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/cart/basket.rs:33:66: replace * with / in <impl Priced for Basket>::price",
+          "package": "shop",
+          "file": "src/cart/basket.rs",
+          "function": {
+            "function_name": "<impl Priced for Basket>::price",
+            "return_type": "-> Money",
+            "span": {
+              "start": {
+                "line": 31,
+                "column": 5
+              },
+              "end": {
+                "line": 35,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 33,
+              "column": 66
+            },
+            "end": {
+              "line": 33,
+              "column": 67
+            }
+          },
+          "replacement": "/",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__cart__basket.rs_line_33_col_66_001.log",
+      "diff_path": "diff/src__cart__basket.rs_line_33_col_66_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.202321842,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.050976974,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/cart/basket.rs:39:34: replace Line::total -> u32 with 0",
+          "package": "shop",
+          "file": "src/cart/basket.rs",
+          "function": {
+            "function_name": "Line::total",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 39,
+                "column": 5
+              },
+              "end": {
+                "line": 39,
+                "column": 59
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 39,
+              "column": 34
+            },
+            "end": {
+              "line": 39,
+              "column": 57
+            }
+          },
+          "replacement": "0",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__cart__basket.rs_line_39_col_34.log",
+      "diff_path": "diff/src__cart__basket.rs_line_39_col_34.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.203063556,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101242786,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/cart/basket.rs:39:34: replace Line::total -> u32 with 1",
+          "package": "shop",
+          "file": "src/cart/basket.rs",
+          "function": {
+            "function_name": "Line::total",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 39,
+                "column": 5
+              },
+              "end": {
+                "line": 39,
+                "column": 59
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 39,
+              "column": 34
+            },
+            "end": {
+              "line": 39,
+              "column": 57
+            }
+          },
+          "replacement": "1",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__cart__basket.rs_line_39_col_34_001.log",
+      "diff_path": "diff/src__cart__basket.rs_line_39_col_34_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.253680589,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101245627,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/cart/basket.rs:39:47: replace * with + in Line::total",
+          "package": "shop",
+          "file": "src/cart/basket.rs",
+          "function": {
+            "function_name": "Line::total",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 39,
+                "column": 5
+              },
+              "end": {
+                "line": 39,
+                "column": 59
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 39,
+              "column": 47
+            },
+            "end": {
+              "line": 39,
+              "column": 48
+            }
+          },
+          "replacement": "+",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__cart__basket.rs_line_39_col_47.log",
+      "diff_path": "diff/src__cart__basket.rs_line_39_col_47.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.252537617,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101308467,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/cart/basket.rs:39:47: replace * with / in Line::total",
+          "package": "shop",
+          "file": "src/cart/basket.rs",
+          "function": {
+            "function_name": "Line::total",
+            "return_type": "-> u32",
+            "span": {
+              "start": {
+                "line": 39,
+                "column": 5
+              },
+              "end": {
+                "line": 39,
+                "column": 59
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 39,
+              "column": 47
+            },
+            "end": {
+              "line": 39,
+              "column": 48
+            }
+          },
+          "replacement": "/",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__cart__basket.rs_line_39_col_47_001.log",
+      "diff_path": "diff/src__cart__basket.rs_line_39_col_47_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.253361828,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.101451144,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=shop@0.1.0"
+          ]
+        }
+      ]
+    }
+  ],
+  "total_mutants": 71,
+  "missed": 43,
+  "caught": 21,
+  "timeout": 1,
+  "unviable": 6,
+  "success": 0,
+  "start_time": "2026-12-25T22:57:59.495650076Z",
+  "end_time": "2026-12-25T22:58:51.24432698Z",
+  "cargo_mutants_version": "27.1.0"
+}

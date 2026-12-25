@@ -23,6 +23,8 @@ var Lang = lang.Language{
 	Name: "rust", Markers: []string{"Cargo.toml"}, Endings: []string{".rs"}, Scan: Scan,
 	Coverage: coverageCommand, Read: readCoverage, FileIDs: true,
 	CoverageHint: "Rust coverage needs cargo-llvm-cov (cargo install cargo-llvm-cov).",
+	Mutate:       mutateCommand, ReadMutants: readMutants,
+	MutateHint: "Rust's mutants are made by cargo-mutants (26 or later), which needs the repo's tests to pass.",
 }
 
 // metadata is the part of `cargo metadata` the scanner reads.

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -12,6 +14,7 @@ import (
 	"testing"
 
 	"uml-viewer-neo/internal/facts"
+	"uml-viewer-neo/internal/lang"
 	"uml-viewer-neo/internal/metrics"
 )
 
@@ -387,14 +390,23 @@ func TestAFileThatHasFunctionsOnlySinceTheMutationToolRanIsToldAsChanged(t *test
 }
 
 func TestMutateSaysWhichLanguageHasNoMutationToolYet(t *testing.T) {
-	dir := copySample(t, "rust")
-	out, errOut, p := scan(t, dir, "--mutate")
-	if !strings.Contains(errOut, "umlv: no mutation tool is known for rust yet, so it has no second lamps\n") || strings.Contains(out, "mutants") || p.Mutation != nil {
-		t.Fatalf("summary %q, stderr %q, mutation %+v", out, errOut, p.Mutation)
+	// every language umlv reads has one now: this is for the next, before its tool is known
+	next := part{src: lang.Source{Lang: lang.Language{Name: "zig"}, Root: "tools/fmt"}}
+	var said bytes.Buffer
+	if _, ok := mutate(context.Background(), options{mutate: true}, next, &said); ok || said.String() != "umlv: no mutation tool is known for zig (tools/fmt) yet, so it has no second lamps\n" {
+		t.Fatalf("read: %v, said %q", ok, said.String())
 	}
-	// and without --mutate nothing is said of it
-	if _, errOut, _ = scan(t, dir); strings.Contains(errOut, "mutation") {
-		t.Fatalf("without --mutate: stderr %q", errOut)
+	// and without --mutate nothing is said of it, nor at the scans of a served page after the first
+	for _, o := range []options{{}, {mutate: true, later: true}} {
+		said.Reset()
+		if _, ok := mutate(context.Background(), o, next, &said); ok || said.String() != "" {
+			t.Fatalf("with %+v: read: %v, said %q", o, ok, said.String())
+		}
+	}
+	for _, l := range languages {
+		if l.Mutate == nil || l.ReadMutants == nil || l.MutateHint == "" {
+			t.Errorf("%s has no mutation tool", l.Name)
+		}
 	}
 }
 
@@ -407,9 +419,10 @@ func TestASourceInASubFolderIsMutatedThereAndItsReportKeptInTheRepos(t *testing.
 		"src/lib.rs":        "pub fn run() -> i32 {\n    1\n}\n",
 	})
 	gremlins(t, "[ -f go.mod ] || { echo 'not run in the source' >&2; exit 3; }\n"+writes(t))
+	cargoMutants(t, "echo 'error: could not compile `tool`' >&2; exit 1")
 	out, errOut, p := scan(t, dir, "--mutate")
 	if !strings.Contains(errOut, "umlv: running gremlins unleash --output {report} in services/shop\n") ||
-		!strings.Contains(errOut, "umlv: no mutation tool is known for rust yet, so it has no second lamps\n") {
+		!strings.Contains(errOut, runsCargoMutants+"error: could not compile `tool`\numlv: the mutation tool exited with code 1; using whatever report it wrote\n") {
 		t.Fatalf("stderr %q", errOut)
 	}
 	// the Rust module's second lamp is unlit: its source has no report

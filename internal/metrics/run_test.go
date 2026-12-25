@@ -883,3 +883,32 @@ func TestAToolThatCouldNotBeStartedHasNothingGatheredOfIt(t *testing.T) {
 		t.Fatalf("err = %v, gathered %d times", err, called)
 	}
 }
+
+func TestAToolThatEndsWithItsVerdictEndedWell(t *testing.T) {
+	// cargo-mutants ends with 2 when a mutant was missed: that is what it found, and no failure of the run
+	root, called := t.TempDir(), 0
+	c := gathers("echo found > left.txt; exit 2", &called)
+	c.Verdict = []int{2, 3}
+	a, _ := begin(t, root, c)
+	if err := a.Run(context.Background(), &bytes.Buffer{}); err != nil || called != 1 {
+		t.Fatalf("err = %v, gathered %d times", err, called)
+	}
+	if _, err := a.Place(); err != nil {
+		t.Fatal(err)
+	}
+	if got := under(t, root)[".umlv/raw/r.txt"]; got != "gathered (failed false): found\n" {
+		t.Fatalf("report = %q", got)
+	}
+	// any other code is a failure still, and one that is told where to write is no different
+	c = Command{Args: []string{"sh", "-c", "echo report > {report}; exit $CODE"}, Report: ".umlv/raw/r.txt", Verdict: []int{2, 3}}
+	for code, fine := range map[string]bool{"0": true, "2": true, "3": true, "1": false, "4": false, "23": false} {
+		c.Env = []string{"CODE=" + code}
+		a, _ := begin(t, root, c)
+		err := a.Run(context.Background(), &bytes.Buffer{})
+		var exit *exec.ExitError
+		if failed := errors.As(err, &exit); failed == fine || (err != nil) == fine {
+			t.Errorf("exit %s: err = %v, want it to have ended well: %v", code, err, fine)
+		}
+		a.Drop()
+	}
+}
