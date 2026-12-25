@@ -224,7 +224,7 @@ children, and an Open link; a box that is both labels its module's grade
 "This module" to keep the two apart. A folder's mutants are spelled out the
 same way, pooled over all the functions inside, or "over the functions of 5
 of 6 modules inside" when a module there has no second lamp of its own, as
-one of a language with no mutation tool; on a page with second lamps the
+one of a source with no mutation report; on a page with second lamps the
 count of measured modules reads "5 of 6 modules have a grade", to say which
 lamp it is of. Both list what the box uses and what
 uses it. The card opens over the right of the stage,
@@ -520,7 +520,10 @@ that were killed:
   changed line, and the report would stand where the one of all the
   mutants did. gremlins and Stryker write the settings of a run into its
   report, so `umlv` can tell, and reads no such report: it says which
-  setting, and that source has no second lamps.
+  setting, and that source has no second lamps. cargo-mutants can be kept
+  to a part only on its command line, which is `umlv`'s to write, and its
+  outcomes say whether the run reached its end: those of one that did not
+  are refused.
 - **Where a mutant belongs.** A report tells a mutant by its file and
   line, and it belongs to the innermost function written on that line. A
   module's second lamp reads the mutants of all its functions together, a
@@ -568,7 +571,10 @@ that were killed:
   when the run ends. A run that is stopped leaves the report before it. A
   tool that ends badly having written its report, as gremlins does when
   the repo's own settings set a threshold the run is under, has the
-  report read all the same. A tool that runs to its end and writes none,
+  report read all the same. A tool that says what it found by how it
+  ends has not ended badly: cargo-mutants ends with 2 when a mutant was
+  missed and with 3 when one timed out, and nothing is said of either. A
+  tool that runs to its end and writes none,
   as gremlins does when the repo's tests fail before any mutant is tried,
   leaves none, as tests do: the report before it is removed, and the
   terminal says so. The tool has just found the repo in a state it cannot
@@ -586,7 +592,10 @@ that were killed:
   is of an earlier run, and nothing is gathered. Stryker writes its
   report at a path of its own, and `umlv` takes it when it was written
   since the run began, however the run ended; the one that was there
-  before is of an earlier run. A tool that was stopped has nothing
+  before is of an earlier run. cargo-mutants writes a folder of results
+  where it is told, and is told the run's own folder: the report is the
+  one file there that says how each mutant ended, and the rest goes with
+  the run's folder. A tool that was stopped has nothing
   gathered. What cannot be gathered is said, with what to do about it,
   and the run then counts as one that wrote no report.
 - **It takes long.** A mutation tool runs tests once for every mutant, so
@@ -596,11 +605,12 @@ that were killed:
   and how many to run at once are the tool's settings, which it reads
   from the repo's own file for them (`.gremlins.yaml`); the policy has no
   keys for mutation. (mutmut's are in `pyproject.toml` or `setup.cfg`,
-  Stryker's in `stryker.config.json` or one of its other names.)
+  Stryker's in `stryker.config.json` or one of its other names,
+  cargo-mutants' in `.cargo/mutants.toml`.)
 - **What it does not do yet.** The card counts a function's surviving
   mutants and does not list them: the tool's own report does, in
-  `.umlv/raw/`. Not every language has a mutation tool yet; with
-  `--mutate`, `umlv` says which sources have none.
+  `.umlv/raw/`. A language `umlv` comes to read before its mutation tool
+  is known has no second lamps, and with `--mutate`, `umlv` says so.
 
 ## Live
 
@@ -1084,7 +1094,7 @@ report under the repo's own `.umlv/raw/`, in a folder named after it, so
 | Go | `go.mod` | a package | `go list` and `go/parser`, inside the binary | `go test -coverprofile` | `gremlins unleash` |
 | TypeScript, JavaScript | `tsconfig.json`, `package.json` | a file | TypeScript's own parser, through `node` | vitest or jest, istanbul JSON; or Node's own `node --test`, lcov | `stryker run`, the repo's own, by `node` |
 | Python | `pyproject.toml`, `setup.py` | a file | Python's `ast`, through `python3` | `python3 -m pytest --cov`, coverage.py JSON | `mutmut run` |
-| Rust | `Cargo.toml` | a file | `cargo metadata` and a lexer of its own, inside the binary | `cargo llvm-cov --lcov` | not yet |
+| Rust | `Cargo.toml` | a file | `cargo metadata` and a lexer of its own, inside the binary | `cargo llvm-cov --lcov` | `cargo mutants --workspace` |
 
 Go's mutants are made by [gremlins](https://github.com/go-gremlins/gremlins),
 which is not part of Go: install it with
@@ -1251,6 +1261,82 @@ command line take the place of the repo's own, so a repo that uses jest
 has to keep the folder out itself (`testPathIgnorePatterns`), as it does
 for its own runs.
 
+Rust's mutants are made by [cargo-mutants](https://mutants.rs), which is
+not part of Cargo: install it with `cargo install --locked cargo-mutants`
+(26.0 or later, whose outcomes say when the run ended, and so whether it
+did). `umlv --mutate` runs `cargo mutants --workspace --output <the run's
+own folder>` in the source's folder. The settings are the repo's, from
+`.cargo/mutants.toml`. Two things are `umlv`'s. `--workspace`, so that
+every package of the workspace is mutated, as `cargo llvm-cov --workspace`
+takes the coverage of every one: left to itself cargo-mutants mutates only
+the package it is run in, and the other packages of a workspace whose root
+is a package would have no second lamps. And where its results go.
+cargo-mutants makes a folder, `mutants.out`, with a log and a diff for
+every mutant, in the repo unless it is told another place. `umlv` has it
+made in the run's own folder under `.umlv/running/`, keeps the one file of
+it that says how each mutant ended, `outcomes.json`, as
+`.umlv/raw/rust.mutants.json`, and clears the rest away with the run's
+folder. Nothing is left in the repo: cargo-mutants builds and tests in a
+copy of the workspace, which it makes outside the repo and removes when it
+ends, also when it is stopped.
+
+Where cargo-mutants is not installed, `umlv` says so, and does not run
+Cargo to be told that it has no such command. It looks where Cargo does:
+among the programs Cargo installed (`bin` in `CARGO_HOME`, which is
+`.cargo` in the person's home unless they say otherwise) and on `PATH`.
+
+cargo-mutants says what it found by how it ends, as well as in its
+outcomes:
+
+| cargo-mutants ends with | Which means | `umlv` |
+|---|---|---|
+| 0 | every mutant was caught | reads the outcomes |
+| 2 | a mutant was missed | reads the outcomes; says nothing of how it ended |
+| 3 | a mutant's tests timed out | the same |
+| 4 | the tests fail or hang as they are, so no mutant was tried | says how it ended; the outcomes are refused, which says why |
+| anything else | it could not run, as with settings it cannot read | says how it ended; with no outcomes there is no report |
+
+A cargo-mutants that finds nothing to mutate ends well and writes no
+outcomes. `umlv` says so, and that the examine and exclude settings of
+`.cargo/mutants.toml` can leave it nothing; there is no report. Of the
+outcomes `umlv` reads each mutant's file, the line its change starts on,
+and how it ended:
+
+| cargo-mutants says | `umlv` counts it as |
+|---|---|
+| `CaughtMutant` | killed |
+| `MissedMutant` | survived |
+| `Timeout`, or a word `umlv` does not know | not judged: neither way |
+| `Unviable` | no mutant |
+
+cargo-mutants runs all the tests on every mutant and does not ask which of
+them run a line, so it has no word for a mutant that no test runs: that one
+is missed, and counts as survived, which the lamp reads the same. It writes
+its outcomes again as each mutant ends, and the time the run ended only
+when it did. Outcomes without that time are of a run that was killed part
+way and are refused, as are those of a cargo-mutants before 26.0, which
+never say it. So are those of a run whose tests fail or hang as they are.
+
+The repo's settings can leave out files, or the mutants whose names match
+a pattern: the files left out have no mutants, so a module with functions
+in them has none judged and its second lamp is unlit. A run of the lines of
+a diff, of one shard, or of what an earlier run missed (`--in-diff`,
+`--shard`, `--iterate`) can only be asked for on the command line, so a
+run of `umlv`'s is never one. The outcomes do not say how a run was kept,
+though, so those of such a run that are put in the report's place by hand
+are read as whole.
+
+cargo-mutants names a file by its path from the root of the workspace,
+wherever it is run. Where the source's folder is a package below that root,
+`umlv` asks Cargo where the workspace starts (`cargo locate-project
+--workspace`), leaves out the mutants of the packages outside the folder,
+and tells the others by their paths in it. From such a folder `--workspace`
+still has the whole workspace mutated, as the coverage run has all of its
+tests run: scanning the workspace's root gives the lamps of all that the
+run pays for. A package that names a workspace which starts in a folder
+beside its own has no second lamps: cargo-mutants mutates only what is in
+the workspace's folder.
+
 The TypeScript and Python scanners are scripts carried inside the binary and
 piped into `node -` or `python3 -` on standard input, so nothing is written
 to disk. The TypeScript scanner also needs TypeScript's compiler library,
@@ -1334,8 +1420,8 @@ arrow is 1.5px, the selection border 2px, and a lamp 10px across.
 | `internal/lang/golang` | The Go scanner, inside the binary; the cover-profile reader; the gremlins report reader | `lang`, `facts`, `metrics` |
 | `internal/lang/typescript` | `tsscan.js` and a pinned TypeScript compiler, embedded; the istanbul reader; which test runner a project uses; what takes Stryker's report for the run's own, and its reader | `lang`, `facts`, `metrics` |
 | `internal/lang/python` | `pyscan.py`, embedded; the coverage.py reader; what gathers mutmut's results into one report, and its reader | `lang`, `facts`, `metrics` |
-| `internal/lang/rust` | The Rust scanner, inside the binary: `cargo metadata` for the packages, and a lexer and reader of its own for their files | `lang`, `facts`, `metrics` |
-| `internal/metrics` | Coverage units, the lcov reader, running a command and gathering its report where it does not write it where told, CRAP, module and folder stats and grades; mutants, whose function each belongs to, and the second lamp's grade | `facts` |
+| `internal/lang/rust` | The Rust scanner, inside the binary: `cargo metadata` for the packages, and a lexer and reader of its own for their files; what keeps cargo-mutants' outcomes of a run and clears away the rest, and their reader | `lang`, `facts`, `metrics` |
+| `internal/metrics` | Coverage units, the lcov reader, running a command, telling what its tool found from a failure in how it ends, and gathering its report where it does not write it where told, CRAP, module and folder stats and grades; mutants, whose function each belongs to, and the second lamp's grade | `facts` |
 | `internal/policy` | Read, default, write and apply the policy | `facts` |
 | `internal/page` | Build the page data, bundle the page code, write `index.html` | `facts`, `metrics`, `web` |
 | `internal/live` | For `--serve`: the stamp of a repo's files and the loop that watches it; the server that hands out the page and tells open copies of each scan | nothing |
@@ -1386,9 +1472,10 @@ would only be incomplete.
 | The coverage tool is not installed | Warn; name the package; continue unlit |
 | `--mutate`: the mutation tool is not installed | Warn; say how to install it; the page has no second lamps for that source in this run. The older report is kept, and read by the runs after |
 | `--mutate`: the mutation tool ends badly | Warn; use whatever report it wrote |
+| `--mutate`: the mutation tool ends with a code that says what it found, as cargo-mutants does with 2 when a mutant was missed | Read its report; say nothing of how it ended |
 | `--mutate`: the mutation tool runs to its end and writes no report, as when the tests fail before any mutant is tried | Remove the report before it, and say so; say that there is no report and what the tool needs; no second lamps for that source until it runs again |
-| `--mutate`: what a tool left cannot be gathered into a report, as with a mutmut before 3.9, one whose `mutants_dir` setting moves its folder, results cut short by a kill, or a Stryker that ends well with no report where it writes one by default | Say why, and what to do about it; remove the report before it, and say so; no second lamps for that source until it runs again |
-| `--mutate`: the report cannot be read, is of a run kept to a part of the mutants, or is of a version `umlv` does not read | Warn; say which; no second lamps for that source |
+| `--mutate`: what a tool left cannot be gathered into a report, as with a mutmut before 3.9, one whose `mutants_dir` setting moves its folder, results cut short by a kill, a Stryker that ends well with no report where it writes one by default, or a cargo-mutants that finds nothing to mutate | Say why, and what to do about it; remove the report before it, and say so; no second lamps for that source until it runs again |
+| `--mutate`: the report cannot be read, is of a run kept to a part of the mutants, of one that did not reach its end or whose tests fail with no mutant in the code, or is of a version `umlv` does not read | Warn; say which; no second lamps for that source |
 | `--mutate`: the tool tried mutants it could not judge, or left some untried | Say how many of each; they count neither way |
 | `--mutate`: a source's language has no mutation tool yet | Say so; its second lamps stay unlit, or the page has none when no source has a report |
 | A source file has changed since the mutation tool ran | Warn, naming up to three such files and counting the rest; leave the mutants of their functions out, and what has one of those functions without a second lamp |
@@ -1402,7 +1489,7 @@ format: a real Go profile from the sample repo, the lcov report Node's
 runner wrote for a sample project (a test runs Node again and checks that
 the fresh report covers the same functions), and coverage.py and istanbul files written
 by hand until real ones are captured. The Go package also has the reports gremlins
-wrote of its sample repo, from the module's folder and from a folder below it, the Python package the `.meta` files mutmut wrote of its own and the report `umlv` gathered of them, and the TypeScript package the report Stryker wrote of its own. All live in the package's own `testdata/`.
+wrote of its sample repo, from the module's folder and from a folder below it, the Python package the `.meta` files mutmut wrote of its own and the report `umlv` gathered of them, the TypeScript package the report Stryker wrote of its own, and the Rust package the outcomes cargo-mutants wrote of its own and of a package below the root of a workspace. (The Rust sample is there to be read and is not built as it is: for that run it was given serde's derive feature and a stand-in for tauri's `command` attribute, and the tests in its `tests/shop.rs`.) All live in the package's own `testdata/`.
 CRAP, stats and grading are table-driven, including the coverage edge
 cases. The page's `model.js` and `render.js` run under
 `node --test web/*.test.js` against the page data a Go test writes; the
@@ -1414,9 +1501,10 @@ the page draws shows up as a diff;
 `UPDATE_GOLDEN=1 node --test web/golden.test.js` writes the file again.
 Those tests are what `umlv --metrics` runs to grade the page's code in the
 self-check.
-`--mutate` is tested end to end with a stand-in for gremlins, for mutmut,
-put first on `PATH`, or for Stryker's program among the sample repo's
-packages, which writes what the real tool was captured writing, so the
+`--mutate` is tested end to end with a stand-in for gremlins, for mutmut
+or for cargo-mutants, put first on `PATH`, or for Stryker's program among
+the sample repo's packages, which writes what the real tool was captured
+writing, so the
 tests need no mutation tool installed; the real ones were run by hand
 against the sample repos.
 `--serve` is tested whole: a test starts it on a free port against a copy
@@ -1433,7 +1521,6 @@ repo, once in colour and once in greyscale.
 
 | Feature | Notes |
 |---|---|
-| Mutation testing for Rust | cargo-mutants; a report reader in the Rust package, lighting the second lamp as gremlins does for Go, mutmut for Python and Stryker for TypeScript |
 | Surviving mutants on the card | Which mutants survived in a function and what each changed, where today the card only counts them |
 | Mutating only what changed | A mutation run over the files changed since the last one, for big repos where a whole run takes too long |
 | The tests as part of what a run saw | Keep what the test files held as well as the code's, for both lamps, and leave unlit what a changed test could have measured otherwise; and have the page say when a report came from elsewhere and nothing can be told (`staleKnown` is in `data.json` only) |

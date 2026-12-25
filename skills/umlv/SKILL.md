@@ -21,8 +21,8 @@ umlv --mutate --no-open <repo>    # also runs the repo's mutation tool: can take
   A plain run reuses the last coverage report, so grades survive between runs, except for files
   that have changed since those tests ran (`stale` below).
 - `--mutate` runs the repo's mutation tool, which must be installed already (Go: gremlins;
-  Python: mutmut 3.9 or later; TypeScript and JavaScript: Stryker 7 or later, set up in the repo; none yet
-  for Rust), and gives each module a second
+  Python: mutmut 3.9 or later; TypeScript and JavaScript: Stryker 7 or later, set up in the repo;
+  Rust: cargo-mutants 26 or later), and gives each module a second
   grade: the share of its mutants the tests killed (`mutation`
   below). It runs the tests once for every mutant, so ask before running it. A plain run reuses
   the last mutation report. `--metrics` and `--mutate` can be passed together or apart: each
@@ -32,6 +32,8 @@ umlv --mutate --no-open <repo>    # also runs the repo's mutation tool: can take
   `reports/mutation/` be committed, where it writes the report `umlv` takes a copy of, or the
   `.stryker-tmp/` a stopped run leaves. Stryker must be in the repo's `node_modules`: if `umlv`
   says it is not installed, run `npm install` (or `npm init stryker@latest` to set it up).
+  cargo-mutants leaves nothing in the repo; it mutates every package of the Cargo workspace, so
+  scan the workspace's root.
 - Stdout is one summary line: how many modules, and how many of each grade. Once a mutation report
   exists it also counts the second grades, after `; mutants:`. When imports break the
   policy's dependency rule, a line on stderr says how many. So does one when files could not be
@@ -139,7 +141,11 @@ jq -r '.modules[] | .id as $from | (.breaks // [])[] | "\($from) -> \(.)"' "$D"
   `original`, `mutated`), or `.umlv/raw/python.mutants.json` (gathered by `umlv` from mutmut;
   `files[].mutants[]` with `name`, `line` and `exit_code`, where 0 is survived and 33 is no test;
   `mutmut show <name>` prints the change), or `.umlv/raw/typescript.mutants.json` (Stryker's JSON;
-  `files["<path>"].mutants[]` with `status`, `mutatorName`, `replacement` and `location`).
+  `files["<path>"].mutants[]` with `status`, `mutatorName`, `replacement` and `location`), or
+  `.umlv/raw/rust.mutants.json` (cargo-mutants' `outcomes.json`; `outcomes[]` with `summary` and,
+  under `scenario.Mutant`, `name`, which says the change in words, `file` and `span`). For Rust
+  `uncovered` is always 0: cargo-mutants runs every test on every mutant, so one that no test
+  runs is `survived`.
 - A file that does not parse has none of its functions in the scan. Its module names it under
   `unread`, and the module and the folders it is in are `unlit` until the file is mended: a line
   on stderr says which files, and `line` and `why` say where to look. JavaScript with Flow's type

@@ -51,12 +51,17 @@ type Coverage struct {
 // Missing, when set, names a tool the command needs and the repo has not
 // installed, which its language could tell before the run: Begin then
 // fails as it does for a program that is not on PATH.
+//
+// Verdict is the exit codes, besides 0, by which the tool says what it
+// found of the code, having run to its end: cargo-mutants ends with 2 when
+// a mutant was missed. A run that ends with one of them ended well.
 type Command struct {
 	Args, Env []string
 	Report    string
 	Note      string
 	Gather    func(dir string) func(report string, failed bool) error
 	Missing   string
+	Verdict   []int
 }
 
 // ReportIn is the report's place when the command runs in dir: where it is

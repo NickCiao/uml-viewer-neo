@@ -106,7 +106,9 @@ later), which keeps its work in a `mutants/` folder in your repo: add that to `.
 For TypeScript and JavaScript it is [Stryker](https://stryker-mutator.io), which you set up in
 the repo with `npm init stryker@latest` (version 7 or later); it writes a report of its own in
 `reports/mutation/`, and a run that is stopped leaves copies of the code in `.stryker-tmp/`: both
-belong in `.gitignore` too. Rust has no second lamp yet. Expect `--mutate` to take much longer than
+belong in `.gitignore` too. For Rust it is [cargo-mutants](https://mutants.rs)
+(`cargo install --locked cargo-mutants`, version 26 or later), which leaves nothing in your repo.
+Expect `--mutate` to take much longer than
 `--metrics`, because the tests run again for every mutant: a few seconds for the bakery, but
 minutes or hours for a big repo. The result is kept like the coverage report, so later runs reuse
 it until you ask again.

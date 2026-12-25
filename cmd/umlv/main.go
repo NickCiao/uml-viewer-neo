@@ -906,13 +906,14 @@ func (k job) read(root string, c metrics.Command) ([]byte, written, error) {
 var errNoReport = errors.New("no")
 
 var installHints = map[string]string{
-	"go":       "install Go from https://go.dev/dl",
-	"node":     "install Node.js from https://nodejs.org",
-	"python3":  "install Python 3 from https://www.python.org/downloads",
-	"cargo":    "install Rust from https://rustup.rs",
-	"gremlins": "install it with `go install github.com/go-gremlins/gremlins/cmd/gremlins@latest`",
-	"mutmut":   "install it in the repo's Python environment with `pip install mutmut`",
-	"stryker":  "run `npm install` if the repo's package.json lists @stryker-mutator/core; otherwise set it up in the repo with `npm init stryker@latest`, which installs it with the plugin for the repo's test runner",
+	"go":            "install Go from https://go.dev/dl",
+	"node":          "install Node.js from https://nodejs.org",
+	"python3":       "install Python 3 from https://www.python.org/downloads",
+	"cargo":         "install Rust from https://rustup.rs",
+	"cargo-mutants": "install it with `cargo install --locked cargo-mutants`",
+	"gremlins":      "install it with `go install github.com/go-gremlins/gremlins/cmd/gremlins@latest`",
+	"mutmut":        "install it in the repo's Python environment with `pip install mutmut`",
+	"stryker":       "run `npm install` if the repo's package.json lists @stryker-mutator/core; otherwise set it up in the repo with `npm init stryker@latest`, which installs it with the plugin for the repo's test runner",
 }
 
 // explain adds an install hint when the error is a missing tool.
