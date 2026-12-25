@@ -88,6 +88,10 @@ func coverageCommand(root string) metrics.Command {
 	switch namedRunner(root) {
 	case "vitest":
 		c.Args = []string{"npx", "vitest", "run", "--coverage.enabled", "--coverage.reporter=json", "--coverage.reportsDirectory={reportdir}"}
+		if _, err := os.Stat(filepath.Join(root, sandboxes)); err == nil {
+			// a Stryker run that failed left its copy of the repo, tests and all, which vitest would run as more tests
+			c.Args = append(c.Args, "--exclude="+sandboxes+"/**")
+		}
 	case "jest":
 		c.Args = []string{"npx", "jest", "--coverage", "--coverageReporters=json", "--coverageDirectory={reportdir}"}
 	default:

@@ -491,6 +491,20 @@ func TestBeginNamesAMissingProgram(t *testing.T) {
 	}
 }
 
+func TestBeginNamesAToolTheCommandsLanguageFoundMissing(t *testing.T) {
+	// The program is there, and the package it would run is not: npx would offer to fetch one of that name.
+	root := t.TempDir()
+	write(t, root, map[string]string{"r.txt": "the run before\n"})
+	_, err := Command{Args: []string{"sh", "-c", "echo ran > {report}"}, Report: "r.txt", Missing: "stryker"}.Begin(root, filepath.Join(t.TempDir(), "raw"))
+	var missing *facts.MissingToolError
+	if !errors.As(err, &missing) || missing.Tool != "stryker" {
+		t.Fatalf("err = %v", err)
+	}
+	if got := under(t, root); !reflect.DeepEqual(got, map[string]string{"r.txt": "the run before\n"}) {
+		t.Fatalf("the report before is %q", got)
+	}
+}
+
 func TestRunHandlesRelativeProgramPaths(t *testing.T) {
 	root := t.TempDir()
 	script := filepath.Join(root, "x.sh")

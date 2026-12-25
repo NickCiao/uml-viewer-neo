@@ -36,6 +36,8 @@ var Lang = lang.Language{
 	Endings: []string{".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"}, Scan: Scan,
 	Coverage: coverageCommand, Read: readCoverage, FileIDs: true,
 	CoverageHint: "vitest needs @vitest/coverage-v8 installed (npm install -D @vitest/coverage-v8); jest has coverage built in; Node's own test runner needs Node 20.11 or later.",
+	Mutate:       mutateCommand, ReadMutants: readMutants,
+	MutateHint: "TypeScript's and JavaScript's mutants are made by Stryker (7 or later), which needs the repo's tests to pass.",
 }
 
 // Scan reports the modules, imports and functions of the project at root.

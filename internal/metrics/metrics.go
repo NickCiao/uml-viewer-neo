@@ -47,11 +47,16 @@ type Coverage struct {
 // tool has run to its end, with the path the report is to be written to
 // and whether the tool ended badly. That writes the report there, of what
 // the tool left, or none when the tool left nothing of this run.
+//
+// Missing, when set, names a tool the command needs and the repo has not
+// installed, which its language could tell before the run: Begin then
+// fails as it does for a program that is not on PATH.
 type Command struct {
 	Args, Env []string
 	Report    string
 	Note      string
 	Gather    func(dir string) func(report string, failed bool) error
+	Missing   string
 }
 
 // ReportIn is the report's place when the command runs in dir: where it is

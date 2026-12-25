@@ -50,6 +50,9 @@ func (c Command) Begin(dir, scratch string) (*Attempt, error) {
 	if len(c.Args) == 0 {
 		return nil, errors.New("no coverage command")
 	}
+	if c.Missing != "" {
+		return nil, &facts.MissingToolError{Tool: c.Missing}
+	}
 	if err := findProgram(dir, c.Args[0]); err != nil {
 		return nil, err
 	}
