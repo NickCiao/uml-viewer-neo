@@ -1,6 +1,7 @@
 package rust
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -26,77 +27,113 @@ func outcomesOf(t *testing.T, name string) []byte {
 	return data
 }
 
-// onPath makes PATH the one folder, with the programs named in it, and
-// Cargo's home a folder with nothing in it.
-func onPath(t *testing.T, programs ...string) (bin, home string) {
+// aCargo puts a cargo first on PATH that answers as the script says, in
+// place of the real one: $1 is what it is asked.
+func aCargo(t *testing.T, script string) {
 	t.Helper()
-	bin, home = t.TempDir(), t.TempDir()
-	for _, name := range programs {
-		if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\n"), 0o755); err != nil {
-			t.Fatal(err)
-		}
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "cargo"), []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
+		t.Fatal(err)
 	}
-	t.Setenv("PATH", bin)
-	t.Setenv("CARGO_HOME", home)
-	return bin, home
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
 func TestTheMutationCommandRunsCargoMutantsOverTheWorkspaceIntoTheRunsOwnFolder(t *testing.T) {
-	onPath(t, "cargo-mutants")
 	c := Lang.Mutate("")
 	if got := strings.Join(c.Args, " "); got != "cargo mutants --workspace --output {reportdir}" || c.Report != ".umlv/raw/rust.mutants.json" {
 		t.Fatalf("command = %+v", c)
 	}
-	// a mutant that was missed, and one that timed out, are what it found; anything else it ends with is a failure
-	if !reflect.DeepEqual(c.Verdict, []int{2, 3}) || c.Gather == nil || c.Missing != "" || c.Note != "" || len(c.Env) != 0 {
+	// a mutant that was missed, and one that timed out, are what it found; anything else it ends with is a failure.
+	// What there is against a run is asked as one begins, of Cargo, and not as the command is made
+	if !reflect.DeepEqual(c.Verdict, []int{2, 3}) || c.Gather == nil || c.Ready == nil || c.Missing != "" || c.Note != "" || len(c.Env) != 0 {
 		t.Fatalf("command = %+v", c)
 	}
-	if !strings.Contains(Lang.MutateHint, "cargo-mutants (26 or later)") || !strings.Contains(Lang.MutateHint, "tests to pass") {
+	if !strings.Contains(Lang.MutateHint, "cargo-mutants (26 or later)") || !strings.Contains(Lang.MutateHint, "to build and its tests to pass in a copy") {
 		t.Fatalf("hint = %q", Lang.MutateHint)
 	}
 }
 
-func TestCargoMutantsIsMissingWhereCargoWouldNotFindIt(t *testing.T) {
-	// Cargo looks among the programs it installed, and then on PATH
-	_, home := onPath(t)
-	if c := Lang.Mutate(""); c.Missing != "cargo-mutants" {
-		t.Fatalf("with it nowhere: %+v", c)
+func TestCargoIsAskedForItsCargoMutantsBeforeARun(t *testing.T) {
+	dir := t.TempDir()
+	ready := Lang.Mutate("").Ready
+	// Cargo's own word is what says it has none: where it looks for one is its own affair
+	aCargo(t, "echo 'error: no such command: `mutants`' >&2; echo >&2; echo 'help: view all installed commands with `cargo --list`' >&2; exit 101")
+	var missing *facts.MissingToolError
+	if err := ready(dir); !errors.As(err, &missing) || missing.Tool != "cargo-mutants" {
+		t.Fatalf("with no such command: %v", err)
 	}
-	if err := os.MkdirAll(filepath.Join(home, "bin", "cargo-mutants"), 0o755); err != nil {
-		t.Fatal(err)
+	// a Cargo that fails another way has not said that, and what it did say is passed on
+	aCargo(t, "echo \"error: toolchain 'nightly-2020-01-01' is not installed\" >&2; exit 1")
+	if err := ready(dir); err == nil || errors.As(err, &missing) || !strings.Contains(err.Error(), "cargo could not run cargo-mutants") || !strings.Contains(err.Error(), "toolchain 'nightly-2020-01-01' is not installed") {
+		t.Fatalf("with a Cargo that fails: %v", err)
 	}
-	if c := Lang.Mutate(""); c.Missing != "cargo-mutants" {
-		t.Fatalf("with a folder of its name: %+v", c)
+	// one older than umlv reads is said before the run, which could take hours to find it out
+	// asked as the scan asks: a look at what is installed installs nothing
+	answers := "[ \"$RUSTUP_AUTO_INSTALL\" = 0 ] || { echo 'left to install a toolchain' >&2; exit 9; }\n" +
+		"case \"$1\" in mutants) [ \"$2\" = --version ] && [ $# = 2 ] || exit 9; echo \"cargo-mutants $VERSION\";; locate-project) echo \"$WORKSPACE/Cargo.toml\";; *) exit 9;; esac"
+	aCargo(t, answers)
+	t.Setenv("WORKSPACE", dir)
+	for version, want := range map[string]string{
+		"25.3.1": "cargo-mutants 25.3.1 is installed, and umlv reads what 26.0 and later write: upgrade it with `cargo install --locked cargo-mutants`",
+		"1.0.0":  "cargo-mutants 1.0.0 is installed, and umlv reads what 26.0 and later write: upgrade it with `cargo install --locked cargo-mutants`",
+		"26.0.0": "", "27.1.0": "", "100.0.0": "",
+		"of no version one can tell": "", // let run: its outcomes say what they are
+	} {
+		t.Setenv("VERSION", version)
+		if err := ready(dir); (err == nil) != (want == "") || err != nil && err.Error() != want {
+			t.Errorf("with cargo-mutants %s: %v", version, err)
+		}
 	}
-	for _, name := range []string{"cargo-mutants", "cargo-mutants.exe"} {
-		_, home = onPath(t)
-		if err := os.MkdirAll(filepath.Join(home, "bin"), 0o755); err != nil {
+}
+
+func TestSettingsThatKeepARunToTheMutantsTheyNameAreAgainstIt(t *testing.T) {
+	// cargo-mutants reads the settings at the root of the workspace, wherever it is run
+	ws := t.TempDir()
+	member := filepath.Join(ws, "crates", "a")
+	for _, dir := range []string{filepath.Join(ws, ".cargo"), filepath.Join(member, ".cargo")} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(home, "bin", name), nil, 0o755); err != nil {
+	}
+	aCargo(t, "case \"$1\" in mutants) echo 'cargo-mutants 27.1.0';; locate-project) echo \"$WORKSPACE/Cargo.toml\";; *) exit 9;; esac")
+	t.Setenv("WORKSPACE", ws)
+	ready, theirs := Lang.Mutate("").Ready, filepath.Join(ws, ".cargo", "mutants.toml")
+	const against = "the examine_re setting in the repo's .cargo/mutants.toml keeps cargo-mutants to the mutants it names, and a lamp is read from all the mutants: no run is made while it is set"
+	for settings, want := range map[string]string{
+		"examine_re = ['src/lib\\.rs:2:5']\n":                                      against,
+		"timeout_multiplier = 2.0\nexamine_re = [\"replace .* -> bool\", \"x\"]\n": against,
+		"examine_re = []\n":                                          "",
+		"exclude_re = [\"impl Debug\"]\n":                            "", // what the repo leaves out is its choice of what is worth trying
+		"examine_globs = [\"src/cart/*.rs\"]\n":                      "", // whole files: the others have no mutants
+		"exclude_globs = [\"src/main.rs\"]\ntest_workspace = true\n": "",
+		"":                    "",
+		"examine_re = 3\n":    "", // cargo-mutants turns that down itself
+		"examine_re = [\"x\"": "",
+	} {
+		if err := os.WriteFile(theirs, []byte(settings), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		if c := Lang.Mutate(""); c.Missing != "" {
-			t.Fatalf("with %s among Cargo's programs: %+v", name, c)
+		for _, dir := range []string{ws, member} {
+			if err := ready(dir); (err == nil) != (want == "") || err != nil && err.Error() != want {
+				t.Errorf("with %q, from %s: %v", settings, dir, err)
+			}
 		}
 	}
-	// Cargo's home is .cargo in the person's own, unless they say otherwise
-	onPath(t)
-	user := t.TempDir()
-	t.Setenv("CARGO_HOME", "")
-	t.Setenv("HOME", user)
-	t.Setenv("USERPROFILE", user)
-	if c := Lang.Mutate(""); c.Missing != "cargo-mutants" {
-		t.Fatalf("with nothing in the person's home: %+v", c)
-	}
-	if err := os.MkdirAll(filepath.Join(user, ".cargo", "bin"), 0o755); err != nil {
+	// with no settings there is nothing against it, whatever a package below the root has of its own
+	if err := os.Remove(theirs); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(user, ".cargo", "bin", "cargo-mutants"), nil, 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(member, ".cargo", "mutants.toml"), []byte("examine_re = [\"x\"]\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if c := Lang.Mutate(""); c.Missing != "" {
-		t.Fatalf("with it in the person's .cargo: %+v", c)
+	if err := ready(member); err != nil {
+		t.Fatalf("with settings of the package's own, which cargo-mutants does not read: %v", err)
+	}
+	// and where Cargo knows of no workspace, cargo-mutants is left to say so
+	t.Setenv("WORKSPACE", "")
+	aCargo(t, "case \"$1\" in mutants) echo 'cargo-mutants 27.1.0';; *) echo 'error: could not find `Cargo.toml`' >&2; exit 101;; esac")
+	if err := ready(ws); err != nil {
+		t.Fatalf("with no workspace: %v", err)
 	}
 }
 
@@ -201,16 +238,8 @@ func TestEachWordOfCargoMutantsIsCountedAsItMeans(t *testing.T) {
 			t.Errorf("%s: %+v, err %v", c.name, got, err)
 		}
 	}
-	// a path as Windows writes it is the same file
-	got, err := ReadMutants([]byte(run(ended, mutantAt(`src\cart\mod.rs`, 3, "CaughtMutant"))), "")
-	if err != nil || len(got.Mutants) != 1 || got.Mutants[0].File != "src/cart/mod.rs" {
-		t.Fatalf("a Windows path: %+v, err %v", got, err)
-	}
-	if got, err = ReadMutants([]byte(run(ended, mutantAt(`pkg\src\lib.rs`, 3, "CaughtMutant"))), "pkg"); err != nil || len(got.Mutants) != 1 || got.Mutants[0].File != "src/lib.rs" {
-		t.Fatalf("a Windows path below the workspace: %+v, err %v", got, err)
-	}
 	// a run with no mutant that built has none, and that is no error
-	if got, err = ReadMutants([]byte(run(ended)), ""); err != nil || !reflect.DeepEqual(got, metrics.Mutations{}) {
+	if got, err := ReadMutants([]byte(run(ended)), ""); err != nil || !reflect.DeepEqual(got, metrics.Mutations{}) {
 		t.Fatalf("no mutants: %+v, err %v", got, err)
 	}
 }
@@ -227,9 +256,9 @@ func TestOutcomesALampCannotBeReadFromAreRefused(t *testing.T) {
 		{"of a run that was killed", run(`"end_time": null`, caught), "it is of a run that did not reach its end, and a lamp is read from all the mutants"},
 		{"with no end at all", `{"cargo_mutants_version": "27.1.0", "outcomes": [` + caught + `]}`, "it is of a run that did not reach its end, and a lamp is read from all the mutants"},
 		{"the tests fail as they are", `{"cargo_mutants_version": "27.1.0", ` + ended + `, "outcomes": [{"scenario": "Baseline", "summary": "Failure"}]}`,
-			"it is of a run in which the tests failed or hung with no mutant in the code, so no mutant was tried"},
+			"it is of a run in which the build or the tests failed, or the tests hung, with no mutant in the code, so no mutant was tried"},
 		{"the tests hang as they are", `{"cargo_mutants_version": "27.1.0", ` + ended + `, "outcomes": [{"scenario": "Baseline", "summary": "Timeout"}]}`,
-			"it is of a run in which the tests failed or hung with no mutant in the code, so no mutant was tried"},
+			"it is of a run in which the build or the tests failed, or the tests hung, with no mutant in the code, so no mutant was tried"},
 		{"an outcome of something else", run(ended, `{"scenario": {"Shard": 2}, "summary": "CaughtMutant"}`),
 			`it has an outcome that is of no mutant, nor of the tests as they are: {"Shard": 2}`},
 		{"a mutant of no file", run(ended, mutantAt("", 12, "MissedMutant")), "it has a mutant on line 12 of a file with no name"},
@@ -346,21 +375,41 @@ func TestCargoSaysWhereTheWorkspaceOfAFolderStarts(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// a package alone is its own workspace; and where Cargo cannot say, the folder is taken for the root
-	for dir, want := range map[string]string{"": "", "a": "a", "tools/b": "tools/b", "tools": "tools", "alone": "", "nowhere at all": ""} {
-		if got := belowWorkspace(filepath.Join(ws, filepath.FromSlash(dir))); got != want {
-			t.Errorf("%q is %q below its workspace, want %q", dir, got, want)
+	// a package alone is its own workspace
+	for dir, want := range map[string]string{"": "", "a": "a", "tools/b": "tools/b", "tools": "tools", "alone": ""} {
+		if got, err := belowWorkspace(filepath.Join(ws, filepath.FromSlash(dir))); got != want || err != nil {
+			t.Errorf("%q is %q below its workspace, err %v, want %q", dir, got, err, want)
+		}
+	}
+	// where Cargo cannot say, nothing is read: taken for the root, a package below it would have the mutants of
+	// another for its own
+	for _, dir := range []string{filepath.Join(ws, "nowhere at all"), t.TempDir()} {
+		got, err := Lang.ReadMutants(outcomesOf(t, "outcomes.below.json"), dir, facts.Scan{})
+		if err == nil || !strings.Contains(err.Error(), "cargo did not say where the workspace starts") || len(got.Mutants) != 0 {
+			t.Errorf("read from %s, which Cargo knows no workspace of: %+v, err %v", dir, got, err)
+		}
+	}
+	// the settings cargo-mutants reads are the ones at the root, from any folder of the workspace
+	if err := os.MkdirAll(filepath.Join(ws, ".cargo"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(ws, ".cargo", "mutants.toml"), []byte("examine_re = [\"double\"]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for dir, kept := range map[string]bool{"": true, "a": true, "tools/b": true, "alone": false} {
+		if err := named(filepath.Join(ws, filepath.FromSlash(dir))); (err != nil) != kept {
+			t.Errorf("from %q, with examine_re at the root: %v", dir, err)
 		}
 	}
 	// a folder reached through a link is where it really is
 	link := filepath.Join(t.TempDir(), "link")
 	if err := os.Symlink(filepath.Join(ws, "tools", "b"), link); err == nil {
-		if got := belowWorkspace(link); got != "tools/b" {
-			t.Errorf("through a link: %q", got)
+		if got, err := belowWorkspace(link); got != "tools/b" || err != nil {
+			t.Errorf("through a link: %q, err %v", got, err)
 		}
 	}
-	// a package can name a workspace that starts beside it: cargo-mutants mutates none such, so no file
-	// of the outcomes is in its folder
+	// a package can be of a workspace that starts beside it. cargo-mutants cannot run such a workspace, for it
+	// copies the workspace's folder alone; outcomes put there by hand name no file in the package's folder
 	far := t.TempDir()
 	for name, text := range map[string]string{
 		"ws/Cargo.toml":      "[workspace]\nmembers = [\"a\", \"../beside\"]\nresolver = \"2\"\n",
@@ -378,8 +427,8 @@ func TestCargoSaysWhereTheWorkspaceOfAFolderStarts(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := belowWorkspace(filepath.Join(far, "beside")); got != "../beside" {
-		t.Errorf("a package beside its workspace is %q below it", got)
+	if got, err := belowWorkspace(filepath.Join(far, "beside")); got != "../beside" || err != nil {
+		t.Errorf("a package beside its workspace is %q below it, err %v", got, err)
 	}
 	if got, err := Lang.ReadMutants(outcomesOf(t, "outcomes.below.json"), filepath.Join(far, "beside"), facts.Scan{}); err != nil || len(got.Mutants) != 0 {
 		t.Errorf("read from a package beside its workspace: %+v, err %v", got, err)

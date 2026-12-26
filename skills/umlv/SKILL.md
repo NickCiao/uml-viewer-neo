@@ -33,7 +33,9 @@ umlv --mutate --no-open <repo>    # also runs the repo's mutation tool: can take
   `.stryker-tmp/` a stopped run leaves. Stryker must be in the repo's `node_modules`: if `umlv`
   says it is not installed, run `npm install` (or `npm init stryker@latest` to set it up).
   cargo-mutants leaves nothing in the repo; it mutates every package of the Cargo workspace, so
-  scan the workspace's root.
+  scan the workspace's root. `umlv` makes no run while the repo's `.cargo/mutants.toml` sets
+  `examine_re`, which keeps a run to the mutants it names: it says so, and the setting has to
+  come out first.
 - Stdout is one summary line: how many modules, and how many of each grade. Once a mutation report
   exists it also counts the second grades, after `; mutants:`. When imports break the
   policy's dependency rule, a line on stderr says how many. So does one when files could not be
@@ -143,9 +145,12 @@ jq -r '.modules[] | .id as $from | (.breaks // [])[] | "\($from) -> \(.)"' "$D"
   `mutmut show <name>` prints the change), or `.umlv/raw/typescript.mutants.json` (Stryker's JSON;
   `files["<path>"].mutants[]` with `status`, `mutatorName`, `replacement` and `location`), or
   `.umlv/raw/rust.mutants.json` (cargo-mutants' `outcomes.json`; `outcomes[]` with `summary` and,
-  under `scenario.Mutant`, `name`, which says the change in words, `file` and `span`). For Rust
-  `uncovered` is always 0: cargo-mutants runs every test on every mutant, so one that no test
-  runs is `survived`.
+  under `scenario.Mutant`, `file`, `span`, `replacement` and, from cargo-mutants 26.1, `name`,
+  which says the change in words). For Rust `uncovered` is always 0: cargo-mutants does not tell
+  a mutant no test runs from one the tests run and miss, so both are `survived`. In a workspace
+  it runs only the tests of the package a mutant is in, so code that is tested from another
+  package can be fully covered and have every mutant survive; `test_workspace = true` in the
+  repo's `.cargo/mutants.toml` has all the workspace's tests run on every mutant.
 - A file that does not parse has none of its functions in the scan. Its module names it under
   `unread`, and the module and the folders it is in are `unlit` until the file is mended: a line
   on stderr says which files, and `line` and `why` say where to look. JavaScript with Flow's type

@@ -896,9 +896,20 @@ func TestAToolThatEndsWithItsVerdictEndedWell(t *testing.T) {
 	if _, err := a.Place(); err != nil {
 		t.Fatal(err)
 	}
-	if got := under(t, root)[".umlv/raw/r.txt"]; got != "gathered (failed false): found\n" {
+	// what gathers the report is told the code as it is, a failure, and is to gather all the same
+	if got := under(t, root)[".umlv/raw/r.txt"]; got != "gathered (failed true): found\n" {
 		t.Fatalf("report = %q", got)
 	}
+	// with nothing gathered the tool found nothing, and its code is of a failure: a usage error can have the same one
+	called = 0
+	c = gathers("exit 2", &called)
+	c.Verdict = []int{2, 3}
+	a, _ = begin(t, root, c)
+	var code *exec.ExitError
+	if err := a.Run(context.Background(), &bytes.Buffer{}); !errors.As(err, &code) || code.ExitCode() != 2 || called != 1 {
+		t.Fatalf("with no report: err = %v, gathered %d times", err, called)
+	}
+	a.Drop()
 	// any other code is a failure still, and one that is told where to write is no different
 	c = Command{Args: []string{"sh", "-c", "echo report > {report}; exit $CODE"}, Report: ".umlv/raw/r.txt", Verdict: []int{2, 3}}
 	for code, fine := range map[string]bool{"0": true, "2": true, "3": true, "1": false, "4": false, "23": false} {
@@ -910,5 +921,49 @@ func TestAToolThatEndsWithItsVerdictEndedWell(t *testing.T) {
 			t.Errorf("exit %s: err = %v, want it to have ended well: %v", code, err, fine)
 		}
 		a.Drop()
+	}
+	// and one that writes no report has not ended well, whatever its code
+	c = Command{Args: []string{"sh", "-c", "exit 3"}, Report: ".umlv/raw/r.txt", Verdict: []int{2, 3}}
+	a, _ = begin(t, root, c)
+	if err := a.Run(context.Background(), &bytes.Buffer{}); !errors.As(err, &code) || code.ExitCode() != 3 {
+		t.Fatalf("with no report written: err = %v", err)
+	}
+	a.Drop()
+}
+
+func TestACommandIsAskedWhetherItCanBeRunBeforeItIs(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, map[string]string{".umlv/raw/r.txt": "of the run before\n"})
+	asked, unfit := "", errors.New("the tool is too old")
+	c := Command{Args: []string{"sh", "-c", "echo ran > ran.txt; echo new > {report}"}, Report: ".umlv/raw/r.txt", Ready: func(dir string) error {
+		asked = dir
+		return unfit
+	}}
+	// what is against the run is why it does not begin: nothing is run, and the report before it stays
+	if a, err := c.Begin(root, filepath.Join(t.TempDir(), "raw")); a != nil || err != unfit || asked != root {
+		t.Fatalf("begin = %v, %v, asked of %q", a, err, asked)
+	}
+	if got := under(t, root); len(got) != 1 || got[".umlv/raw/r.txt"] != "of the run before\n" {
+		t.Fatalf("left = %v", got)
+	}
+	// a program that is not there is said first, and the command is not asked of it
+	asked = ""
+	c.Args[0] = "no-such-program-at-all"
+	var missing *facts.MissingToolError
+	if _, err := c.Begin(root, filepath.Join(t.TempDir(), "raw")); !errors.As(err, &missing) || asked != "" {
+		t.Fatalf("with no program: %v, asked of %q", err, asked)
+	}
+	// with nothing against it, it runs as any other
+	c.Args[0] = "sh"
+	c.Ready = func(string) error { return nil }
+	a, _ := begin(t, root, c)
+	if err := a.Run(context.Background(), &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Place(); err != nil {
+		t.Fatal(err)
+	}
+	if got := under(t, root); got[".umlv/raw/r.txt"] != "new\n" || got["ran.txt"] != "ran\n" {
+		t.Fatalf("after the run: %v", got)
 	}
 }

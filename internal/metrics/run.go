@@ -57,6 +57,11 @@ func (c Command) Begin(dir, scratch string) (*Attempt, error) {
 	if err := findProgram(dir, c.Args[0]); err != nil {
 		return nil, err
 	}
+	if c.Ready != nil {
+		if err := c.Ready(dir); err != nil {
+			return nil, err
+		}
+	}
 	a, place := &Attempt{c: c, dir: dir}, c.ReportIn(dir)
 	if c.Gather != nil {
 		a.gather = c.Gather(dir)
@@ -115,12 +120,12 @@ func (a *Attempt) staged() string {
 // command's output still open. That is waited for no longer than Teardown
 // either, and a command that ended well has ended well all the same.
 //
-// A tool that ends with one of the command's Verdict codes has said what
-// it found, and ended well.
-//
 // A command whose report is gathered has it gathered when it ran to its
 // end, well or badly, and was not stopped. What could not be gathered
 // comes back as a *GatherError.
+//
+// A tool that ends with one of the command's Verdict codes and has its
+// report has said what it found, and ended well.
 func (a *Attempt) Run(ctx context.Context, out io.Writer) error {
 	report := a.c.ReportIn(a.dir)
 	if a.own != "" {
@@ -138,14 +143,19 @@ func (a *Attempt) Run(ctx context.Context, out io.Writer) error {
 	cmd.Cancel = func() error { return passOn(ctx, cmd.Process) }
 	cmd.WaitDelay = Teardown
 	ran := cmd.Run()
-	if errors.Is(ran, exec.ErrWaitDelay) || a.c.verdict(ran) {
+	if errors.Is(ran, exec.ErrWaitDelay) {
 		ran = nil
 	}
-	return a.gathered(ctx, report, ran)
+	ran = a.gathered(ctx, report, ran)
+	if _, err := os.Stat(report); err == nil && a.c.verdict(ran) {
+		ran = nil
+	}
+	return ran
 }
 
 // verdict is whether the command ended with an exit code by which its
-// tool says what it found, which is no failure of the run.
+// tool says what it found, which is no failure of the run when the report
+// of what it found is there.
 func (c Command) verdict(ran error) bool {
 	var exit *exec.ExitError
 	return errors.As(ran, &exit) && slices.Contains(c.Verdict, exit.ExitCode())

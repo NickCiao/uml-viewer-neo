@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/BurntSushi/toml"
+
 	"uml-viewer-neo/internal/facts"
 	"uml-viewer-neo/internal/metrics"
 )
@@ -25,39 +27,79 @@ import (
 // which is what it found and no failure: only a run that could not be
 // made, as when the tests fail with no mutant in the code, is one.
 func mutateCommand(string) metrics.Command {
-	c := metrics.Command{
+	return metrics.Command{
 		Args:    []string{"cargo", "mutants", "--workspace", "--output", "{reportdir}"},
 		Report:  ".umlv/raw/rust.mutants.json",
+		Ready:   fit,
 		Gather:  afterCargoMutants,
 		Verdict: []int{2, 3},
 	}
-	if !installed() {
-		c.Missing = "cargo-mutants"
-	}
-	return c
 }
 
-// installed is whether Cargo would find cargo-mutants: it looks for a
-// command of its own that is not built in among its installed programs,
-// and then on PATH.
-func installed() bool {
-	if _, err := exec.LookPath(program); err == nil {
-		return true
-	}
-	home := os.Getenv("CARGO_HOME")
-	if home == "" {
-		user, err := os.UserHomeDir()
-		if err != nil {
-			return false
+// oldest is the first cargo-mutants whose outcomes say which wrote them
+// and when the run ended, and so whether it did.
+const oldest = 26
+
+// fit is what there is against a run of cargo-mutants in the folder,
+// asked as one is about to begin. Cargo has no such command, which it is
+// asked and not guessed at; or the cargo-mutants it has is older than
+// umlv reads, which a run of hours would else find out at its end; or the
+// repo's settings keep a run to the mutants they name. A version that
+// cannot be told is let run: its outcomes say what they are.
+func fit(dir string) error {
+	version, err := asked(dir, "mutants", "--version")
+	switch major := 0; {
+	case err != nil && strings.Contains(version, "no such command"):
+		return &facts.MissingToolError{Tool: program}
+	case err != nil:
+		return fmt.Errorf("cargo could not run cargo-mutants (%v): %s", err, said(version))
+	default:
+		if n, _ := fmt.Sscanf(version, program+" %d", &major); n == 1 && major < oldest {
+			return fmt.Errorf("%s is installed, and umlv reads what %d.0 and later write: upgrade it with `cargo install --locked cargo-mutants`", strings.TrimSpace(version), oldest)
 		}
-		home = filepath.Join(user, ".cargo")
 	}
-	for _, name := range []string{program, program + ".exe"} {
-		if st, err := os.Stat(filepath.Join(home, "bin", name)); err == nil && !st.IsDir() {
-			return true
-		}
+	return named(dir)
+}
+
+// asked is what Cargo answers in the folder: what it printed, or of a
+// failure, what it said of why. It is told to install nothing, as the
+// scan tells it.
+func asked(dir string, args ...string) (string, error) {
+	cmd := exec.Command("cargo", args...)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "RUSTUP_AUTO_INSTALL=0")
+	out, err := cmd.Output()
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		return string(exit.Stderr), err
 	}
-	return false
+	return string(out), err
+}
+
+// settings is what umlv reads of the repo's settings for cargo-mutants,
+// which it takes from .cargo/mutants.toml at the root of the workspace.
+type settings struct {
+	ExamineRe []string `toml:"examine_re"`
+}
+
+// named is what there is against a run under the repo's settings. Its
+// examine_re keeps cargo-mutants to the mutants whose names match, and a
+// name has the line and the column in it: a lamp would speak for a whole
+// function on the word of the few that were named, and the outcomes do
+// not say that the run was so kept. Settings that leave mutants out are
+// the repo's choice of what is worth trying. A file that cannot be read
+// is cargo-mutants' to turn down, as is a folder Cargo knows no
+// workspace of.
+func named(dir string) error {
+	root, err := workspace(dir)
+	if err != nil {
+		return nil
+	}
+	var s settings
+	if _, err := toml.DecodeFile(filepath.Join(root, ".cargo", "mutants.toml"), &s); err != nil || len(s.ExamineRe) == 0 {
+		return nil
+	}
+	return errors.New("the examine_re setting in the repo's .cargo/mutants.toml keeps cargo-mutants to the mutants it names, and a lamp is read from all the mutants: no run is made while it is set")
 }
 
 // program is the program Cargo runs for `cargo mutants`. theirFolder is
@@ -73,7 +115,9 @@ const (
 // run's own folder: its outcomes, as they are. The rest of what it wrote
 // there, a log and a diff for every mutant, is cleared away with the
 // folder. A cargo-mutants that ended badly and wrote no outcomes has said
-// why itself; one that ended well and wrote none found nothing to mutate.
+// why itself, and that is any way but well: a code that tells of mutants
+// missed tells of nothing with no outcomes. One that ended well and wrote
+// none found nothing to mutate.
 func afterCargoMutants(string) func(report string, failed bool) error {
 	return func(report string, failed bool) error {
 		theirs := filepath.Join(filepath.Dir(report), theirFolder)
@@ -151,11 +195,11 @@ func ReadMutants(data []byte, below string) (metrics.Mutations, error) {
 		case json.Unmarshal(o.Scenario, &tests) == nil && o.Summary == "Success":
 			continue // the tests as they are, which passed
 		case json.Unmarshal(o.Scenario, &tests) == nil:
-			return metrics.Mutations{}, errors.New("it is of a run in which the tests failed or hung with no mutant in the code, so no mutant was tried")
+			return metrics.Mutations{}, errors.New("it is of a run in which the build or the tests failed, or the tests hung, with no mutant in the code, so no mutant was tried")
 		case json.Unmarshal(o.Scenario, &s) != nil || s.Mutant == nil:
 			return metrics.Mutations{}, fmt.Errorf("it has an outcome that is of no mutant, nor of the tests as they are: %s", o.Scenario)
 		}
-		named, line := strings.ReplaceAll(s.Mutant.File, `\`, "/"), s.Mutant.Span.Start.Line
+		named, line := s.Mutant.File, s.Mutant.Span.Start.Line // with forward slashes on every system
 		file, in := inFolder(named, below)
 		fate, judged := fates[o.Summary]
 		switch {
@@ -183,32 +227,44 @@ func inFolder(file, below string) (string, bool) {
 }
 
 // readMutants reads the outcomes for the source at root. Where its
-// workspace starts is Cargo's to say.
+// workspace starts is Cargo's to say, and with no word of it the files
+// cannot be told: a package below the root would be given the mutants of
+// another.
 func readMutants(data []byte, root string, _ facts.Scan) (metrics.Mutations, error) {
-	return ReadMutants(data, belowWorkspace(root))
+	below, err := belowWorkspace(root)
+	if err != nil {
+		return metrics.Mutations{}, err
+	}
+	return ReadMutants(data, below)
 }
 
 // belowWorkspace is the folder's path from the root of the workspace it
-// is in, with forward slashes, and "" where it is that root or Cargo
-// cannot say: a package alone is a workspace of its own. A package can
-// name a workspace that starts in a folder beside its own, and is then
-// told by the way there from that root, which is the start of no file's
-// name: cargo-mutants mutates no package outside the workspace's folder.
-func belowWorkspace(root string) string {
+// is in, with forward slashes, and "" where it is that root: a package
+// alone is a workspace of its own. A member that lies outside the
+// workspace's folder is told by the way there from the root, which is the
+// start of no file's name; cargo-mutants cannot run such a workspace at
+// all, for it copies the workspace's folder alone.
+func belowWorkspace(root string) (string, error) {
 	root, err := filepath.Abs(root)
 	if err != nil {
-		return ""
+		return "", err
 	}
-	cmd := exec.Command("cargo", "locate-project", "--workspace", "--message-format", "plain")
-	cmd.Dir = root
-	cmd.Env = append(os.Environ(), "RUSTUP_AUTO_INSTALL=0") // as the scan asks: nothing is installed to read a report
-	manifest, err := cmd.Output()
+	top, err := workspace(root)
 	if err != nil {
-		return ""
+		return "", err
 	}
-	rel, err := filepath.Rel(real(filepath.Dir(strings.TrimSpace(string(manifest)))), real(root))
+	rel, err := filepath.Rel(real(top), real(root))
 	if err != nil || rel == "." {
-		return ""
+		return "", err
 	}
-	return filepath.ToSlash(rel)
+	return filepath.ToSlash(rel), nil
+}
+
+// workspace is the root of the workspace the folder is in, as Cargo says.
+func workspace(dir string) (string, error) {
+	manifest, err := asked(dir, "locate-project", "--workspace", "--message-format", "plain")
+	if err != nil {
+		return "", fmt.Errorf("cargo did not say where the workspace starts, by which the files are named (%v): %s", err, said(manifest))
+	}
+	return filepath.Dir(strings.TrimSpace(manifest)), nil
 }
