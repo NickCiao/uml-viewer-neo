@@ -52,15 +52,25 @@ type Coverage struct {
 // installed, which its language could tell before the run: Begin then
 // fails as it does for a program that is not on PATH.
 //
+// Ready, when set, is asked as the run begins, with the folder the tool
+// runs in, what there is against running it there as things are: a tool
+// that is not installed, or is too old for its report to be read, or
+// settings of the repo's that would keep the run to a part. Begin fails
+// with what it says, and nothing is run. It is asked of a command that is
+// about to run and of no other, so it can take the time to ask the tool.
+//
 // Verdict is the exit codes, besides 0, by which the tool says what it
 // found of the code, having run to its end: cargo-mutants ends with 2 when
-// a mutant was missed. A run that ends with one of them ended well.
+// a mutant was missed. A run that ends with one of them and has its
+// report ended well; with no report it found nothing, and the code is of
+// a failure.
 type Command struct {
 	Args, Env []string
 	Report    string
 	Note      string
 	Gather    func(dir string) func(report string, failed bool) error
 	Missing   string
+	Ready     func(dir string) error
 	Verdict   []int
 }
 

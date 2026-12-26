@@ -18,15 +18,20 @@ import (
 // one, which no test needs installed, and with it a cargo that runs it for
 // `cargo mutants`, as Cargo does, and is the real one for all else, which
 // the scan needs. It does what the script says: $OUT is the folder umlv
-// told it to make its mutants.out in.
-func cargoMutants(t *testing.T, script string) {
+// told it to make its mutants.out in. Asked for its version, it is the
+// one the outcomes in testdata were written by.
+func cargoMutants(t *testing.T, script string) { cargoMutantsOf(t, "27.1.0", script) }
+
+// cargoMutantsOf is cargoMutants for a cargo-mutants of the version given.
+func cargoMutantsOf(t *testing.T, version, script string) {
 	t.Helper()
 	cargo, err := exec.LookPath("cargo")
 	if err != nil {
 		t.Skip("no cargo to read the Rust package with")
 	}
 	bin := t.TempDir()
-	asRun := "[ \"$1\" = mutants ] && [ \"$2\" = --workspace ] && [ \"$3\" = --output ] && [ $# = 4 ] || { echo \"not as cargo-mutants is run: $*\" >&2; exit 1; }\nOUT=\"$4\"\n"
+	asRun := "[ \"$*\" = 'mutants --version' ] && { echo 'cargo-mutants " + version + "'; exit 0; }\n" +
+		"[ \"$1\" = mutants ] && [ \"$2\" = --workspace ] && [ \"$3\" = --output ] && [ $# = 4 ] || { echo \"not as cargo-mutants is run: $*\" >&2; exit 1; }\nOUT=\"$4\"\n"
 	for name, text := range map[string]string{
 		"cargo-mutants": asRun + script + "\n",
 		"cargo":         fmt.Sprintf("[ \"$1\" = mutants ] && exec \"$(dirname \"$0\")/cargo-mutants\" \"$@\"\nexec '%s' \"$@\"\n", cargo),
@@ -69,7 +74,7 @@ func outcomesOf(mutants ...string) string {
 
 const (
 	runsCargoMutants = "umlv: running cargo mutants --workspace --output {reportdir}\n"
-	rustNeeds        = "Rust's mutants are made by cargo-mutants (26 or later), which needs the repo's tests to pass.\n"
+	rustNeeds        = "Rust's mutants are made by cargo-mutants (26 or later), which needs the workspace to build and its tests to pass in a copy of its folder.\n"
 	rustLamps        = "mutants: 6 red, 1 amber, 0 green, 1 unlit"
 	rustReport       = ".umlv/raw/rust.mutants.json"
 	noRustReport     = "umlv: the mutation tool wrote no mutation report, so the one before it is removed\n"
@@ -161,7 +166,7 @@ func TestHowCargoMutantsEndsSaysWhatItFoundOrThatItFailed(t *testing.T) {
 		{"an error of its own, with its outcomes whole", missed + "\nexit 70", "umlv: the mutation tool exited with code 70; using whatever report it wrote\n", true},
 		{"the tests fail as they are", `mkdir -p "$OUT/mutants.out" && echo '{"cargo_mutants_version": "27.1.0", "end_time": "t", "outcomes": [{"scenario": "Baseline", "summary": "Failure"}]}' > "$OUT/mutants.out/outcomes.json"; exit 4`,
 			"umlv: the mutation tool exited with code 4; using whatever report it wrote\n" +
-				"umlv: could not read the mutation report: it is of a run in which the tests failed or hung with no mutant in the code, so no mutant was tried\n", false},
+				"umlv: could not read the mutation report: it is of a run in which the build or the tests failed, or the tests hung, with no mutant in the code, so no mutant was tried\n", false},
 		// its outcomes are written again as each mutant ends: one that is killed leaves those of the mutants so far
 		{"killed part way", `mkdir -p "$OUT/mutants.out" && echo '{"cargo_mutants_version": "27.1.0", "end_time": null, "outcomes": [{"scenario": "Baseline", "summary": "Success"}]}' > "$OUT/mutants.out/outcomes.json"; kill -9 $$`,
 			"umlv: could not read the mutation report: it is of a run that did not reach its end, and a lamp is read from all the mutants\n", false},
@@ -189,6 +194,9 @@ func TestACargoMutantsThatWritesNoOutcomesHasNoneReadOfTheRunBefore(t *testing.T
 			"umlv: cargo-mutants wrote no outcomes, as it does when it finds no mutant to try: the examine and exclude settings of the repo's .cargo/mutants.toml can leave it none\n" + noRustReport},
 		{"the repo's settings cannot be read", "echo 'Error: parse toml' >&2; exit 1",
 			"umlv: the mutation tool exited with code 1; using whatever report it wrote\n" + noRustReport + "umlv: no mutation report at "},
+		// the code that tells of a mutant missed tells of none without the outcomes: it is of a failure, as any other
+		{"it ends as if a mutant were missed, with no outcomes", "echo 'error: unexpected argument' >&2; exit 2",
+			"umlv: the mutation tool exited with code 2; using whatever report it wrote\n" + noRustReport + "umlv: no mutation report at "},
 	} {
 		dir := copySample(t, "rust")
 		cargoMutants(t, outcomes(rustOutcomes(t, "outcomes.json")))
@@ -199,7 +207,7 @@ func TestACargoMutantsThatWritesNoOutcomesHasNoneReadOfTheRunBefore(t *testing.T
 			t.Errorf("%s: summary %q, stderr %q, mutation %+v", c.name, out, errOut, p.Mutation)
 		}
 		// what the tool needs is said of one that failed, and not of one that said why it has no outcomes
-		if failed := strings.Contains(c.script, "exit 1"); strings.HasSuffix(errOut, ". "+rustNeeds) != failed {
+		if failed := strings.Contains(c.script, "exit "); strings.HasSuffix(errOut, ". "+rustNeeds) != failed {
 			t.Errorf("%s: stderr %q", c.name, errOut)
 		}
 		if found := calledIn(t, dir, "mutants.out"); len(found) != 0 {
@@ -256,11 +264,11 @@ func TestARustSourceInASubFolderIsMutatedThereAndNothingIsLeftInIt(t *testing.T)
 }
 
 func TestMutateWithoutCargoMutantsSaysHowToInstallIt(t *testing.T) {
+	cargo, _ := exec.LookPath("cargo") // the real one, before a stand-in is put in front of it
 	dir := copySample(t, "rust")
 	cargoMutants(t, outcomes(rustOutcomes(t, "outcomes.json")))
 	scan(t, dir, "--mutate") // an older report is in place
 	// a PATH with Cargo on it, which the scan needs, and nothing else: and nothing among Cargo's own programs
-	cargo, _ := exec.LookPath("cargo")
 	bin := t.TempDir()
 	if err := os.WriteFile(filepath.Join(bin, "cargo"), []byte(fmt.Sprintf("#!/bin/sh\nexec '%s' \"$@\"\n", cargo)), 0o755); err != nil {
 		t.Fatal(err)
@@ -269,12 +277,56 @@ func TestMutateWithoutCargoMutantsSaysHowToInstallIt(t *testing.T) {
 	t.Setenv("CARGO_HOME", t.TempDir())
 	out, errOut, p := scan(t, dir, "--mutate")
 	const missing = "umlv: cargo-mutants is not installed or not on PATH; install it with `cargo install --locked cargo-mutants`\n"
-	// Cargo is not run to be told that it has no such command, and the older report is not read
+	// Cargo is asked for its cargo-mutants and says it has none: no run is made, and the older report is not read
 	if errOut != runsCargoMutants+missing || strings.Contains(out, "mutants") || p.Mutation != nil {
 		t.Fatalf("summary %q, stderr %q, mutation %+v", out, errOut, p.Mutation)
 	}
 	// it is kept all the same, for the tool never ran: the scans after read it as before
 	if out, errOut, _ = scan(t, dir); !strings.Contains(out, rustLamps) || errOut != "" {
 		t.Fatalf("read again: summary %q, stderr %q", out, errOut)
+	}
+}
+
+func TestWhatIsAgainstARunOfCargoMutantsIsSaidBeforeItAndNothingIsRun(t *testing.T) {
+	const (
+		tooOld = "umlv: cargo-mutants 25.3.1 is installed, and umlv reads what 26.0 and later write: upgrade it with `cargo install --locked cargo-mutants`\n"
+		named  = "umlv: the examine_re setting in the repo's .cargo/mutants.toml keeps cargo-mutants to the mutants it names, and a lamp is read from all the mutants: no run is made while it is set\n"
+	)
+	for _, c := range []struct{ name, version, settings, said string }{
+		// its outcomes would not say whether the run reached its end, which a run of hours would find out at its end
+		{"a cargo-mutants older than umlv reads", "25.3.1", "", tooOld},
+		// a run kept to the mutants a pattern names would light a lamp on the word of those few
+		{"settings that keep a run to the mutants they name", "27.1.0", "examine_re = ['src/money\\.rs:16']\n", named},
+	} {
+		dir := copySample(t, "rust")
+		cargoMutants(t, outcomes(rustOutcomes(t, "outcomes.json")))
+		scan(t, dir, "--mutate") // an older report is in place
+		before, err := os.ReadFile(filepath.Join(dir, rustReport))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.settings != "" {
+			if err := os.MkdirAll(filepath.Join(dir, ".cargo"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, ".cargo", "mutants.toml"), []byte(c.settings), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		ran := filepath.Join(t.TempDir(), "ran.txt")
+		cargoMutantsOf(t, c.version, "echo ran > '"+ran+"'; "+outcomesOf("src/money.rs:16 CaughtMutant"))
+		out, errOut, p := scan(t, dir, "--mutate")
+		if errOut != runsCargoMutants+c.said || strings.Contains(out, "mutants") || p.Mutation != nil {
+			t.Errorf("%s: summary %q, stderr %q, mutation %+v", c.name, out, errOut, p.Mutation)
+		}
+		// nothing was found out: no run was made, and the older report is kept as it was
+		after, _ := os.ReadFile(filepath.Join(dir, rustReport))
+		if _, err := os.Stat(ran); err == nil || !bytes.Equal(after, before) {
+			t.Errorf("%s: ran: %v, report kept: %v", c.name, err == nil, bytes.Equal(after, before))
+		}
+		// the scans after read it as before
+		if out, errOut, _ = scan(t, dir); !strings.Contains(out, rustLamps) || errOut != "" {
+			t.Errorf("%s: read again: summary %q, stderr %q", c.name, out, errOut)
+		}
 	}
 }

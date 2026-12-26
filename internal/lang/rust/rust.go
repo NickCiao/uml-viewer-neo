@@ -24,7 +24,7 @@ var Lang = lang.Language{
 	Coverage: coverageCommand, Read: readCoverage, FileIDs: true,
 	CoverageHint: "Rust coverage needs cargo-llvm-cov (cargo install cargo-llvm-cov).",
 	Mutate:       mutateCommand, ReadMutants: readMutants,
-	MutateHint: "Rust's mutants are made by cargo-mutants (26 or later), which needs the repo's tests to pass.",
+	MutateHint: "Rust's mutants are made by cargo-mutants (26 or later), which needs the workspace to build and its tests to pass in a copy of its folder.",
 }
 
 // metadata is the part of `cargo metadata` the scanner reads.
